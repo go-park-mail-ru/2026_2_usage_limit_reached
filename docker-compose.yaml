@@ -2,8 +2,6 @@ services:
   db:
     image: postgres:16-alpine
     container_name: postgres
-    ports:
-      - "127.0.0.1:5432:5432"
     env_file:
       - .env
     environment:
@@ -48,13 +46,13 @@ services:
       - ./configs/s3.json:/etc/seaweedfs/s3.json:ro
       - seaweedfsdata:/data
 
-  identity:
+  app:
     build:
       context: .
-      dockerfile: deployments/identity/Dockerfile
+      dockerfile: Dockerfile
     command: ["--config-file", "/etc/app/config.yaml"]
     ports:
-      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:${HTTP_PORT}:${HTTP_PORT}"
     env_file:
       - .env
     depends_on:
@@ -63,43 +61,7 @@ services:
       seaweedfs:
         condition: service_healthy
     volumes:
-      - ./configs/identity.yaml:/etc/app/config.yaml:ro
-    restart: unless-stopped
-  
-  content:
-    build:
-      context: .
-      dockerfile: deployments/content/Dockerfile
-    command: ["--config-file", "/etc/app/config.yaml"]
-    ports:
-      - "127.0.0.1:8082:8082"
-    env_file:
-      - .env
-    depends_on:
-      db_migrate:
-        condition: service_completed_successfully
-      seaweedfs:
-        condition: service_healthy
-    volumes:
-      - ./configs/content.yaml:/etc/app/config.yaml:ro
-    restart: unless-stopped
-
-  monetization:
-    build:
-      context: .
-      dockerfile: deployments/monetization/Dockerfile
-    command: ["--config-file", "/etc/app/config.yaml"]
-    ports:
-      - "127.0.0.1:8083:8083"
-    env_file:
-      - .env
-    depends_on:
-      db_migrate:
-        condition: service_completed_successfully
-      seaweedfs:
-        condition: service_healthy
-    volumes:
-      - ./configs/monetization.yaml:/etc/app/config.yaml:ro
+      - ./configs/prod.yaml:/etc/app/config.yaml:ro
     restart: unless-stopped
 
 volumes:

@@ -2,16 +2,15 @@ package middleware
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"net/http"
 
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/authn"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/jwt"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
 )
 
 type TokenVerifier interface {
-	VerifyToken(ctx context.Context, token string) (*authn.User, error)
+	Verify(tokenString string) (json.RawMessage, error)
 }
 
 type ctxKey struct{}
@@ -25,23 +24,19 @@ func AuthMiddleware(verifier TokenVerifier) func(http.Handler) http.Handler {
 				return
 			}
 
-			user, err := verifier.VerifyToken(r.Context(), cookie.Value)
+			rawPayload, err := verifier.Verify(cookie.Value)
 			if err != nil {
-				if errors.Is(err, authn.ErrUnavailable) {
-					response.ErrorServiceUnavailable(w)
-					return
-				}
-
 				response.ErrorUnauthorized(w)
 				return
 			}
 
-			if user == nil {
+			var payload jwt.UserPayload
+			if err := json.Unmarshal(rawPayload, &payload); err != nil {
 				response.ErrorUnauthorized(w)
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), ctxKey{}, user)
+			ctx := context.WithValue(r.Context(), ctxKey{}, &payload)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
@@ -50,25 +45,20 @@ func AuthMiddleware(verifier TokenVerifier) func(http.Handler) http.Handler {
 func OptionalAuthMiddleware(verifier TokenVerifier) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			cookie, err := r.Cookie(jwt.CookieName)
-			if err != nil {
-				next.ServeHTTP(w, r)
-				return
+			if cookie, err := r.Cookie(jwt.CookieName); err == nil {
+				if rawPayload, err := verifier.Verify(cookie.Value); err == nil {
+					var payload jwt.UserPayload
+					if err := json.Unmarshal(rawPayload, &payload); err == nil {
+						r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, &payload))
+					}
+				}
 			}
-
-			user, err := verifier.VerifyToken(r.Context(), cookie.Value)
-			if err != nil || user == nil {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			ctx := context.WithValue(r.Context(), ctxKey{}, user)
-			next.ServeHTTP(w, r.WithContext(ctx))
+			next.ServeHTTP(w, r)
 		})
 	}
 }
 
-func UserInfoFromContext(ctx context.Context) (*authn.User, bool) {
-	user, ok := ctx.Value(ctxKey{}).(*authn.User)
+func UserInfoFromContext(ctx context.Context) (*jwt.UserPayload, bool) {
+	user, ok := ctx.Value(ctxKey{}).(*jwt.UserPayload)
 	return user, ok
 }

@@ -2,12 +2,12 @@ package middleware_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/authn"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/jwt"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/google/uuid"
@@ -15,80 +15,84 @@ import (
 )
 
 type MockTokenVerifier struct {
-	VerifyFunc func(ctx context.Context, token string) (*authn.User, error)
+	VerifyFunc func(tokenString string) (json.RawMessage, error)
 }
 
-func (m *MockTokenVerifier) VerifyToken(ctx context.Context, token string) (*authn.User, error) {
+func (m *MockTokenVerifier) Verify(tokenString string) (json.RawMessage, error) {
 	if m.VerifyFunc != nil {
-		return m.VerifyFunc(ctx, token)
+		return m.VerifyFunc(tokenString)
 	}
-
-	return nil, errors.New("invalid token")
+	return nil, nil
 }
 
 func TestAuthMiddleware(t *testing.T) {
-	userID := uuid.New()
-	validUser := &authn.User{ID: userID, Role: "user"}
+	expectedUserPayload := jwt.UserPayload{UserID: uuid.New(), Username: "user", Email: "email@example.com", Role: "user"}
+	validPayload, _ := json.Marshal(expectedUserPayload)
 
 	tests := []struct {
 		name           string
 		cookie         *http.Cookie
-		mockVerify     func(ctx context.Context, token string) (*authn.User, error)
+		mockVerify     func(tokenString string) (json.RawMessage, error)
 		expectedStatus int
 		expectNextCall bool
 	}{
 		{
-			name:   "valid token",
-			cookie: &http.Cookie{Name: jwt.CookieName, Value: "valid-jwt-token"},
-			mockVerify: func(context.Context, string) (*authn.User, error) {
-				return validUser, nil
+			name: "Success - valid token and payload",
+			cookie: &http.Cookie{
+				Name:  jwt.CookieName,
+				Value: "valid-jwt-token",
+			},
+			mockVerify: func(tokenString string) (json.RawMessage, error) {
+				return json.RawMessage(validPayload), nil
 			},
 			expectedStatus: http.StatusOK,
 			expectNextCall: true,
 		},
 		{
-			name:           "no cookie",
+			name:           "No Cookie in request",
 			cookie:         nil,
 			mockVerify:     nil,
 			expectedStatus: http.StatusUnauthorized,
+			expectNextCall: false,
 		},
 		{
-			name:   "invalid token",
-			cookie: &http.Cookie{Name: jwt.CookieName, Value: "bad-token"},
-			mockVerify: func(context.Context, string) (*authn.User, error) {
-				return nil, authn.ErrInvalidToken
+			name: "Verifier returns error (invalid/expired token)",
+			cookie: &http.Cookie{
+				Name:  jwt.CookieName,
+				Value: "bad-token",
+			},
+			mockVerify: func(tokenString string) (json.RawMessage, error) {
+				return nil, errors.New("token verification failed")
 			},
 			expectedStatus: http.StatusUnauthorized,
+			expectNextCall: false,
 		},
 		{
-			name:   "empty user",
-			cookie: &http.Cookie{Name: jwt.CookieName, Value: "empty-token"},
-			mockVerify: func(context.Context, string) (*authn.User, error) {
-				return nil, nil
+			name: "Corrupted/Invalid JSON payload",
+			cookie: &http.Cookie{
+				Name:  jwt.CookieName,
+				Value: "token-with-bad-payload",
+			},
+			mockVerify: func(tokenString string) (json.RawMessage, error) {
+				return json.RawMessage(`{not-a-valid-json`), nil
 			},
 			expectedStatus: http.StatusUnauthorized,
-		},
-		{
-			name:   "auth service unavailable",
-			cookie: &http.Cookie{Name: jwt.CookieName, Value: "valid-jwt-token"},
-			mockVerify: func(context.Context, string) (*authn.User, error) {
-				return nil, authn.ErrUnavailable
-			},
-			expectedStatus: http.StatusServiceUnavailable,
+			expectNextCall: false,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mw := middleware.AuthMiddleware(&MockTokenVerifier{VerifyFunc: tt.mockVerify})
+			verifier := &MockTokenVerifier{VerifyFunc: tt.mockVerify}
+			mw := middleware.AuthMiddleware(verifier)
 
 			nextCalled := false
 			nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				nextCalled = true
 
-				user, ok := middleware.UserInfoFromContext(r.Context())
+				extractedUserPayload, ok := middleware.UserInfoFromContext(r.Context())
 				require.True(t, ok)
-				require.Equal(t, userID, user.ID)
+				require.Equal(t, expectedUserPayload, *extractedUserPayload, "expected user payload %v, got %v", expectedUserPayload, *extractedUserPayload)
 
 				w.WriteHeader(http.StatusOK)
 			})
@@ -97,97 +101,22 @@ func TestAuthMiddleware(t *testing.T) {
 			if tt.cookie != nil {
 				req.AddCookie(tt.cookie)
 			}
-			recorder := httptest.NewRecorder()
+			w := httptest.NewRecorder()
 
-			mw(nextHandler).ServeHTTP(recorder, req)
+			mw(nextHandler).ServeHTTP(w, req)
 
-			require.Equal(t, tt.expectedStatus, recorder.Code)
+			require.Equal(t, tt.expectedStatus, w.Code)
 			require.Equal(t, tt.expectNextCall, nextCalled)
 		})
 	}
 }
 
-func TestOptionalAuthMiddleware(t *testing.T) {
-	userID := uuid.New()
-	validUser := &authn.User{ID: userID, Role: "user"}
-
-	tests := []struct {
-		name       string
-		cookie     *http.Cookie
-		mockVerify func(ctx context.Context, token string) (*authn.User, error)
-		expectUser bool
-	}{
-		{
-			name:   "valid token",
-			cookie: &http.Cookie{Name: jwt.CookieName, Value: "valid-jwt-token"},
-			mockVerify: func(context.Context, string) (*authn.User, error) {
-				return validUser, nil
-			},
-			expectUser: true,
-		},
-		{
-			name:   "invalid token",
-			cookie: &http.Cookie{Name: jwt.CookieName, Value: "bad-token"},
-			mockVerify: func(context.Context, string) (*authn.User, error) {
-				return nil, authn.ErrInvalidToken
-			},
-		},
-		{
-			name:       "no cookie",
-			cookie:     nil,
-			mockVerify: nil,
-		},
-		{
-			name:   "auth service unavailable",
-			cookie: &http.Cookie{Name: jwt.CookieName, Value: "valid-jwt-token"},
-			mockVerify: func(context.Context, string) (*authn.User, error) {
-				return nil, authn.ErrUnavailable
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			mw := middleware.OptionalAuthMiddleware(&MockTokenVerifier{VerifyFunc: tt.mockVerify})
-
-			var (
-				nextCalled bool
-				gotUser    *authn.User
-			)
-			nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				nextCalled = true
-				gotUser, _ = middleware.UserInfoFromContext(r.Context())
-				w.WriteHeader(http.StatusOK)
-			})
-
-			req := httptest.NewRequest(http.MethodGet, "/public", nil)
-			if tt.cookie != nil {
-				req.AddCookie(tt.cookie)
-			}
-			recorder := httptest.NewRecorder()
-
-			mw(nextHandler).ServeHTTP(recorder, req)
-
-			require.Equal(t, http.StatusOK, recorder.Code)
-			require.True(t, nextCalled)
-
-			if tt.expectUser {
-				require.NotNil(t, gotUser)
-				require.Equal(t, userID, gotUser.ID)
-				return
-			}
-
-			require.Nil(t, gotUser)
-		})
-	}
-}
-
 func TestUserFromContext_NotFound(t *testing.T) {
-	user, ok := middleware.UserInfoFromContext(context.Background())
-
-	var nilUser *authn.User
+	ctx := context.Background()
+	user, ok := middleware.UserInfoFromContext(ctx)
+	var nilPayload *jwt.UserPayload
 	require.False(t, ok)
-	require.Equal(t, nilUser, user, "expected nil, got %v", user)
+	require.Equal(t, nilPayload, user, "expected nil, got %v", user)
 }
 
 func TestCORSMiddleware(t *testing.T) {

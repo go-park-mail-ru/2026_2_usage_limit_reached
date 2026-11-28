@@ -21,10 +21,15 @@ INSERT INTO author (id, bio, category, created_at) VALUES
   ('2b24348d-73d4-503d-8b54-5820b4da94b2', 'Путешествую по северу России с рюкзаком и камерой. Маршруты, бюджеты и честные впечатления.', 'Путешествия', '2026-09-03 12:30:00+03'),
   ('23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'Гитарист и автор песен. Объясняю теорию простыми словами и показываю, как записывать музыку дома.', 'Музыка', '2026-09-04 12:30:00+03');
 
--- Платные уровни подписки (нужны для закрытых постов)
-INSERT INTO subscription_type (id, author_id, name, description, level, created_at) VALUES
-  ('6a394c25-9dfe-51f6-abab-a59eae31b724', '0b3adb2f-ede5-544d-83c1-9810168d00f1', 'Друг студии', 'Доступ к разборам палитры и видеоурокам по скетчингу.', 1, '2026-09-20 10:00:00+03'),
-  ('8e21101c-6c49-5fd9-b9ea-70f1df168b1d', '6b030622-ac23-5cab-8db2-707c04a38fe8', 'Сторонник', 'Закрытые разборы кода и материалы с практикой на Go и PostgreSQL.', 1, '2026-09-20 10:00:00+03');
+-- Платные уровни подписки (нужны для закрытых постов и подписок)
+INSERT INTO subscription_type (id, author_id, name, description, created_at) VALUES
+  ('6a394c25-9dfe-51f6-abab-a59eae31b724', '0b3adb2f-ede5-544d-83c1-9810168d00f1', 'Друг студии', 'Доступ к разборам палитры и видеоурокам по скетчингу.', '2026-09-20 10:00:00+03'),
+  ('8e21101c-6c49-5fd9-b9ea-70f1df168b1d', '6b030622-ac23-5cab-8db2-707c04a38fe8', 'Сторонник', 'Закрытые разборы кода и материалы с практикой на Go и PostgreSQL.', '2026-09-20 10:00:00+03');
+
+-- Тарифные планы
+INSERT INTO billing_plan (id, subscription_type_id, interval_unit, interval_count, amount_minor, currency, created_at) VALUES
+  ('a1b2c3d4-1111-5222-8333-444455556661', '6a394c25-9dfe-51f6-abab-a59eae31b724', 'month', 1, 30000, 'RUB', '2026-09-20 10:05:00+03'),
+  ('a1b2c3d4-1111-5222-8333-444455556662', '8e21101c-6c49-5fd9-b9ea-70f1df168b1d', 'month', 1, 50000, 'RUB', '2026-09-20 10:05:00+03');
 
 -- Посты (опубликованные и черновики)
 INSERT INTO post (id, author_id, title, body, status, published_at, created_at, updated_at) VALUES
@@ -80,10 +85,10 @@ Keyset-пагинация запоминает последнюю строку �
   ('e0c89885-ffe9-5bd6-9131-d8245d4d74c2', '23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'Текст новой песни (черновик)', 'Куплет 1: «Осень входит в город тихо, без звонка...»
 Припев пока не придумал, думаю про тему возвращения домой.', 'draft', NULL, '2026-11-06 21:40:00+03', '2026-11-06 23:40:00+03');
 
--- Закрытые посты: доступ только по подписке
--- INSERT INTO post_access (post_id, subscription_type_id) VALUES
---   ('386117b2-a107-57c8-bdd6-caa5f9866775', '6a394c25-9dfe-51f6-abab-a59eae31b724'),
---   ('34a6c8b8-cb6f-54f1-bd19-7aac06c4f7bb', '8e21101c-6c49-5fd9-b9ea-70f1df168b1d');
+-- Закрытые посты: расписание доступа по подписке
+INSERT INTO post_access_stage (post_id, starts_at, subscription_type_id) VALUES
+  ('386117b2-a107-57c8-bdd6-caa5f9866775', '2026-10-27 12:05:00+03', '6a394c25-9dfe-51f6-abab-a59eae31b724'),
+  ('34a6c8b8-cb6f-54f1-bd19-7aac06c4f7bb', '2026-11-02 11:00:00+03', '8e21101c-6c49-5fd9-b9ea-70f1df168b1d');
 
 -- Лайки
 INSERT INTO post_like (id, post_id, user_id, created_at) VALUES
@@ -157,67 +162,97 @@ INSERT INTO notification (id, user_id, event_kind, post_like_id, scheduled_at, s
   ('e0354525-64ed-5948-a9b7-4f7f24a32dc4', '23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'post_liked', '9a139083-27e4-5b27-9c73-f25b2d42b1c8', '2026-10-10 21:29:00+03', '2026-10-10 21:29:00+03', '2026-10-10 22:29:00+03', '2026-10-10 21:28:00+03'),
   ('21505cce-df82-57c8-8402-2f6bf9d6ec3e', '23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'post_liked', '2f50d5fb-0f40-52bb-82cb-2553c1a2c656', '2026-10-24 21:53:00+03', '2026-10-24 21:53:00+03', '2026-10-24 22:53:00+03', '2026-10-24 21:52:00+03');
 
--- Донаты. Порядок как в реальном потоке: заказ pending -> донат -> успешная попытка -> заказ paid.
+-- Донаты. Порядок как в реальном потоке: заказ pending -> донат -> успешная попытка -> заказ paid, donation.paid = true.
 -- (составной FK credited_attempt_id требует, чтобы попытка существовала до перевода заказа в paid)
 -- донат #1: ivan_petrov -> anna_kornilova, 150 RUB, paid
 INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
 VALUES ('5011be83-87bd-5a13-8257-459b58966209', '6bbf55c1-0e52-5387-91c1-a10750956d18', '6bbf55c1-0e52-5387-91c1-a10750956d18:seed-donation-1', 'donation', 'manual', 15000, 'RUB', 'pending', '2026-10-15 12:00:00+03');
-INSERT INTO donation (payment_order_id, author_id, message, is_anonymous, created_at)
-VALUES ('5011be83-87bd-5a13-8257-459b58966209', '0b3adb2f-ede5-544d-83c1-9810168d00f1', 'Спасибо за скетчбук-челлендж! Вдохновляет рисовать каждый день.', false, '2026-10-15 12:00:00+03');
+INSERT INTO donation (payment_order_id, donor_id, author_id, message, is_anonymous, paid, created_at)
+VALUES ('5011be83-87bd-5a13-8257-459b58966209', '6bbf55c1-0e52-5387-91c1-a10750956d18', '0b3adb2f-ede5-544d-83c1-9810168d00f1', 'Спасибо за скетчбук-челлендж! Вдохновляет рисовать каждый день.', false, false, '2026-10-15 12:00:00+03');
 INSERT INTO payment_attempt (id, payment_order_id, provider, external_transaction_id, status, charged_amount_minor, charged_currency, completed_at, created_at)
 VALUES ('04d86cc7-29a8-5664-9dbe-82fa66ba847d', '5011be83-87bd-5a13-8257-459b58966209', 'mock', 'mock_tx_seed_1', 'succeeded', 15000, 'RUB', '2026-10-15 12:00:03+03', '2026-10-15 12:00:00+03');
 UPDATE payment_order SET status = 'paid', paid_at = '2026-10-15 12:00:03+03', credited_attempt_id = '04d86cc7-29a8-5664-9dbe-82fa66ba847d' WHERE id = '5011be83-87bd-5a13-8257-459b58966209';
+UPDATE donation SET paid = true WHERE payment_order_id = '5011be83-87bd-5a13-8257-459b58966209';
 INSERT INTO notification (id, user_id, event_kind, donation_id, scheduled_at, sent_at, created_at)
 VALUES ('13ced53c-cd72-5827-8e51-0c4231446f7d', '0b3adb2f-ede5-544d-83c1-9810168d00f1', 'donation_received', '5011be83-87bd-5a13-8257-459b58966209', '2026-10-15 12:00:03+03', '2026-10-15 12:00:03+03', '2026-10-15 12:00:03+03');
 
 -- донат #2: olga_smirnova -> maxim_orlov, 300 RUB, paid
 INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
 VALUES ('07d0e50d-8ee7-52ed-993f-abbe04707b3f', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e:seed-donation-2', 'donation', 'manual', 30000, 'RUB', 'pending', '2026-10-20 09:20:00+03');
-INSERT INTO donation (payment_order_id, author_id, message, is_anonymous, created_at)
-VALUES ('07d0e50d-8ee7-52ed-993f-abbe04707b3f', '6b030622-ac23-5cab-8db2-707c04a38fe8', 'Отличный разбор пагинации, пригодилось на работе.', false, '2026-10-20 09:20:00+03');
+INSERT INTO donation (payment_order_id, donor_id, author_id, message, is_anonymous, paid, created_at)
+VALUES ('07d0e50d-8ee7-52ed-993f-abbe04707b3f', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', '6b030622-ac23-5cab-8db2-707c04a38fe8', 'Отличный разбор пагинации, пригодилось на работе.', false, false, '2026-10-20 09:20:00+03');
 INSERT INTO payment_attempt (id, payment_order_id, provider, external_transaction_id, status, charged_amount_minor, charged_currency, completed_at, created_at)
 VALUES ('14d8ad4c-b1ca-5438-851c-44cab7b5a146', '07d0e50d-8ee7-52ed-993f-abbe04707b3f', 'mock', 'mock_tx_seed_2', 'succeeded', 30000, 'RUB', '2026-10-20 09:20:03+03', '2026-10-20 09:20:00+03');
 UPDATE payment_order SET status = 'paid', paid_at = '2026-10-20 09:20:03+03', credited_attempt_id = '14d8ad4c-b1ca-5438-851c-44cab7b5a146' WHERE id = '07d0e50d-8ee7-52ed-993f-abbe04707b3f';
+UPDATE donation SET paid = true WHERE payment_order_id = '07d0e50d-8ee7-52ed-993f-abbe04707b3f';
 INSERT INTO notification (id, user_id, event_kind, donation_id, scheduled_at, sent_at, created_at)
 VALUES ('4e1b79cf-45a3-5cb5-8dca-28d0692c24a7', '6b030622-ac23-5cab-8db2-707c04a38fe8', 'donation_received', '07d0e50d-8ee7-52ed-993f-abbe04707b3f', '2026-10-20 09:20:03+03', '2026-10-20 09:20:03+03', '2026-10-20 09:20:03+03');
 
 -- донат #3: sergey_nikitin -> elena_sokolova, 500 RUB, paid
 INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
 VALUES ('9f271b80-8dc6-5787-9ba6-4496337c9cd2', '926b4e9a-1064-559e-bd35-644550b97d68', '926b4e9a-1064-559e-bd35-644550b97d68:seed-donation-3', 'donation', 'manual', 50000, 'RUB', 'pending', '2026-10-25 18:05:00+03');
-INSERT INTO donation (payment_order_id, author_id, message, is_anonymous, created_at)
-VALUES ('9f271b80-8dc6-5787-9ba6-4496337c9cd2', '2b24348d-73d4-503d-8b54-5820b4da94b2', 'На новый рюкзак для следующего похода :)', true, '2026-10-25 18:05:00+03');
+INSERT INTO donation (payment_order_id, donor_id, author_id, message, is_anonymous, paid, created_at)
+VALUES ('9f271b80-8dc6-5787-9ba6-4496337c9cd2', '926b4e9a-1064-559e-bd35-644550b97d68', '2b24348d-73d4-503d-8b54-5820b4da94b2', 'На новый рюкзак для следующего похода :)', true, false, '2026-10-25 18:05:00+03');
 INSERT INTO payment_attempt (id, payment_order_id, provider, external_transaction_id, status, charged_amount_minor, charged_currency, completed_at, created_at)
 VALUES ('e68d8024-11c6-574d-b5fb-fad506477968', '9f271b80-8dc6-5787-9ba6-4496337c9cd2', 'mock', 'mock_tx_seed_3', 'succeeded', 50000, 'RUB', '2026-10-25 18:05:03+03', '2026-10-25 18:05:00+03');
 UPDATE payment_order SET status = 'paid', paid_at = '2026-10-25 18:05:03+03', credited_attempt_id = 'e68d8024-11c6-574d-b5fb-fad506477968' WHERE id = '9f271b80-8dc6-5787-9ba6-4496337c9cd2';
+UPDATE donation SET paid = true WHERE payment_order_id = '9f271b80-8dc6-5787-9ba6-4496337c9cd2';
 INSERT INTO notification (id, user_id, event_kind, donation_id, scheduled_at, sent_at, created_at)
 VALUES ('472849a8-a6c8-5391-8819-18dcf7572425', '2b24348d-73d4-503d-8b54-5820b4da94b2', 'donation_received', '9f271b80-8dc6-5787-9ba6-4496337c9cd2', '2026-10-25 18:05:03+03', '2026-10-25 18:05:03+03', '2026-10-25 18:05:03+03');
 
 -- донат #4: maria_belova -> dmitry_volkov, 100 RUB, paid
 INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
 VALUES ('57fe660c-28d4-5f48-81fa-b3f728fb4e23', '7e470975-fe84-5670-9a25-19c4411ca8f6', '7e470975-fe84-5670-9a25-19c4411ca8f6:seed-donation-4', 'donation', 'manual', 10000, 'RUB', 'pending', '2026-10-26 20:30:00+03');
-INSERT INTO donation (payment_order_id, author_id, message, is_anonymous, created_at)
-VALUES ('57fe660c-28d4-5f48-81fa-b3f728fb4e23', '23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'Ваш урок про три аккорда — супер!', false, '2026-10-26 20:30:00+03');
+INSERT INTO donation (payment_order_id, donor_id, author_id, message, is_anonymous, paid, created_at)
+VALUES ('57fe660c-28d4-5f48-81fa-b3f728fb4e23', '7e470975-fe84-5670-9a25-19c4411ca8f6', '23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'Ваш урок про три аккорда — супер!', false, false, '2026-10-26 20:30:00+03');
 INSERT INTO payment_attempt (id, payment_order_id, provider, external_transaction_id, status, charged_amount_minor, charged_currency, completed_at, created_at)
 VALUES ('14de85a5-6bab-5094-bb56-1de55c0620b8', '57fe660c-28d4-5f48-81fa-b3f728fb4e23', 'mock', 'mock_tx_seed_4', 'succeeded', 10000, 'RUB', '2026-10-26 20:30:03+03', '2026-10-26 20:30:00+03');
 UPDATE payment_order SET status = 'paid', paid_at = '2026-10-26 20:30:03+03', credited_attempt_id = '14de85a5-6bab-5094-bb56-1de55c0620b8' WHERE id = '57fe660c-28d4-5f48-81fa-b3f728fb4e23';
+UPDATE donation SET paid = true WHERE payment_order_id = '57fe660c-28d4-5f48-81fa-b3f728fb4e23';
 INSERT INTO notification (id, user_id, event_kind, donation_id, scheduled_at, sent_at, created_at)
 VALUES ('d631735a-6894-5af5-90f3-0655e343ceb5', '23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'donation_received', '57fe660c-28d4-5f48-81fa-b3f728fb4e23', '2026-10-26 20:30:03+03', '2026-10-26 20:30:03+03', '2026-10-26 20:30:03+03');
 
 -- донат #5: ivan_petrov -> maxim_orlov, 200 RUB, paid
 INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
 VALUES ('28b71c76-c41a-5e9f-99fb-4613f32ddae6', '6bbf55c1-0e52-5387-91c1-a10750956d18', '6bbf55c1-0e52-5387-91c1-a10750956d18:seed-donation-5', 'donation', 'manual', 20000, 'RUB', 'pending', '2026-11-03 14:45:00+03');
-INSERT INTO donation (payment_order_id, author_id, message, is_anonymous, created_at)
-VALUES ('28b71c76-c41a-5e9f-99fb-4613f32ddae6', '6b030622-ac23-5cab-8db2-707c04a38fe8', NULL, false, '2026-11-03 14:45:00+03');
+INSERT INTO donation (payment_order_id, donor_id, author_id, message, is_anonymous, paid, created_at)
+VALUES ('28b71c76-c41a-5e9f-99fb-4613f32ddae6', '6bbf55c1-0e52-5387-91c1-a10750956d18', '6b030622-ac23-5cab-8db2-707c04a38fe8', NULL, false, false, '2026-11-03 14:45:00+03');
 INSERT INTO payment_attempt (id, payment_order_id, provider, external_transaction_id, status, charged_amount_minor, charged_currency, completed_at, created_at)
 VALUES ('7c923986-7fe2-58e9-8e6c-bc5e5334569d', '28b71c76-c41a-5e9f-99fb-4613f32ddae6', 'mock', 'mock_tx_seed_5', 'succeeded', 20000, 'RUB', '2026-11-03 14:45:03+03', '2026-11-03 14:45:00+03');
 UPDATE payment_order SET status = 'paid', paid_at = '2026-11-03 14:45:03+03', credited_attempt_id = '7c923986-7fe2-58e9-8e6c-bc5e5334569d' WHERE id = '28b71c76-c41a-5e9f-99fb-4613f32ddae6';
+UPDATE donation SET paid = true WHERE payment_order_id = '28b71c76-c41a-5e9f-99fb-4613f32ddae6';
 INSERT INTO notification (id, user_id, event_kind, donation_id, scheduled_at, sent_at, created_at)
 VALUES ('12954690-c267-5650-84c5-fbd342d6f184', '6b030622-ac23-5cab-8db2-707c04a38fe8', 'donation_received', '28b71c76-c41a-5e9f-99fb-4613f32ddae6', '2026-11-03 14:45:03+03', '2026-11-03 14:45:03+03', '2026-11-03 14:45:03+03');
 
 -- донат #6: olga_smirnova -> anna_kornilova, 250 RUB, pending
 INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
 VALUES ('64ebeb3a-2110-56e9-b372-be4830219000', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e:seed-donation-6', 'donation', 'manual', 25000, 'RUB', 'pending', '2026-11-06 11:10:00+03');
-INSERT INTO donation (payment_order_id, author_id, message, is_anonymous, created_at)
-VALUES ('64ebeb3a-2110-56e9-b372-be4830219000', '0b3adb2f-ede5-544d-83c1-9810168d00f1', 'С днём рождения блога!', false, '2026-11-06 11:10:00+03');
+INSERT INTO donation (payment_order_id, donor_id, author_id, message, is_anonymous, paid, created_at)
+VALUES ('64ebeb3a-2110-56e9-b372-be4830219000', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', '0b3adb2f-ede5-544d-83c1-9810168d00f1', 'С днём рождения блога!', false, false, '2026-11-06 11:10:00+03');
 INSERT INTO payment_attempt (id, payment_order_id, provider, status, created_at)
 VALUES ('f4b52c80-2620-5a4c-b37b-aea746a95a5a', '64ebeb3a-2110-56e9-b372-be4830219000', 'mock', 'created', '2026-11-06 11:10:00+03');
+
+-- Подписки. Порядок: подписка pending -> заказ pending -> период -> успешная попытка -> заказ paid, подписка active.
+-- подписка #1: ivan_petrov -> maxim_orlov (тариф «Сторонник», 500 RUB / мес), active
+INSERT INTO subscription (id, user_id, billing_plan_id, status, started_at, created_at)
+VALUES ('b1000001-0000-5000-8000-000000000001', '6bbf55c1-0e52-5387-91c1-a10750956d18', 'a1b2c3d4-1111-5222-8333-444455556662', 'pending', '2026-10-18 15:00:00+03', '2026-10-18 15:00:00+03');
+INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
+VALUES ('c1000001-0000-5000-8000-000000000001', '6bbf55c1-0e52-5387-91c1-a10750956d18', '6bbf55c1-0e52-5387-91c1-a10750956d18:seed-sub-1', 'subscription_period', 'manual', 50000, 'RUB', 'pending', '2026-10-18 15:00:00+03');
+INSERT INTO subscription_period (payment_order_id, subscription_id, billing_plan_id, period_start, request_action, expected_current_tier_id, post_id, created_at)
+VALUES ('c1000001-0000-5000-8000-000000000001', 'b1000001-0000-5000-8000-000000000001', 'a1b2c3d4-1111-5222-8333-444455556662', '2026-10-18 15:00:03+03', 'subscribe', NULL, NULL, '2026-10-18 15:00:00+03');
+INSERT INTO payment_attempt (id, payment_order_id, provider, external_transaction_id, status, charged_amount_minor, charged_currency, completed_at, created_at)
+VALUES ('d1000001-0000-5000-8000-000000000001', 'c1000001-0000-5000-8000-000000000001', 'mock', 'mock_tx_seed_sub_1', 'succeeded', 50000, 'RUB', '2026-10-18 15:00:03+03', '2026-10-18 15:00:00+03');
+UPDATE payment_order SET status = 'paid', paid_at = '2026-10-18 15:00:03+03', credited_attempt_id = 'd1000001-0000-5000-8000-000000000001' WHERE id = 'c1000001-0000-5000-8000-000000000001';
+UPDATE subscription SET status = 'active' WHERE id = 'b1000001-0000-5000-8000-000000000001';
+
+-- подписка #2: olga_smirnova -> anna_kornilova (тариф «Друг студии», 300 RUB / мес), active
+INSERT INTO subscription (id, user_id, billing_plan_id, status, started_at, created_at)
+VALUES ('b1000002-0000-5000-8000-000000000002', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', 'a1b2c3d4-1111-5222-8333-444455556661', 'pending', '2026-10-25 11:00:00+03', '2026-10-25 11:00:00+03');
+INSERT INTO payment_order (id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, created_at)
+VALUES ('c1000002-0000-5000-8000-000000000002', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', '1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e:seed-sub-2', 'subscription_period', 'manual', 30000, 'RUB', 'pending', '2026-10-25 11:00:00+03');
+INSERT INTO subscription_period (payment_order_id, subscription_id, billing_plan_id, period_start, request_action, expected_current_tier_id, post_id, created_at)
+VALUES ('c1000002-0000-5000-8000-000000000002', 'b1000002-0000-5000-8000-000000000002', 'a1b2c3d4-1111-5222-8333-444455556661', '2026-10-25 11:00:03+03', 'subscribe', NULL, NULL, '2026-10-25 11:00:00+03');
+INSERT INTO payment_attempt (id, payment_order_id, provider, external_transaction_id, status, charged_amount_minor, charged_currency, completed_at, created_at)
+VALUES ('d1000002-0000-5000-8000-000000000002', 'c1000002-0000-5000-8000-000000000002', 'mock', 'mock_tx_seed_sub_2', 'succeeded', 30000, 'RUB', '2026-10-25 11:00:03+03', '2026-10-25 11:00:00+03');
+UPDATE payment_order SET status = 'paid', paid_at = '2026-10-25 11:00:03+03', credited_attempt_id = 'd1000002-0000-5000-8000-000000000002' WHERE id = 'c1000002-0000-5000-8000-000000000002';
+UPDATE subscription SET status = 'active' WHERE id = 'b1000002-0000-5000-8000-000000000002';

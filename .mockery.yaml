@@ -3,24 +3,29 @@ dir: "{{ .InterfaceDir }}/mock_{{ .InterfaceDir | dir | base }}_{{ .InterfaceDir
 pkgname: "mock_{{ .InterfaceDir | dir | base }}_{{ .InterfaceDir | base }}"
 filename: "mock_{{ .InterfaceName | snakecase }}.go"
 packages:
-  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/auth/usecase:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/usecase:
     interfaces:
-      UserUsecase:
+      Repository:
       TokenManager:
-  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/auth/delivery:
+      AvatarStorage:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/delivery/http:
     interfaces:
-      UseCase:
-  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/profile/usecase:
+      IdentityUsecase:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider:
     interfaces:
-      UserUsecase:
-      AuthorUsecase:
-      ProfileRepository:
-  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/profile/delivery:
-    interfaces:
-      ProfileUsecase:
-  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/author/usecase:
+      Provider:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase:
     interfaces:
       Repository:
-  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/user/usecase:
+      IdentityClient:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http:
     interfaces:
-      Repository:
+      ContentUsecase:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase:
+    interfaces:
+      MonetizationRepository:
+      PaymentRepository:
+      IdentityClient:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http:
+    interfaces:
+      MonetizationUsecase:

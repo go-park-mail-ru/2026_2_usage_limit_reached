@@ -20,8 +20,12 @@ type Post struct {
 	AuthorID    uuid.UUID
 	Title       string
 	Body        string
+	SearchText  string
 	Status      string
 	PublishedAt *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// Attachments — id медиа из маркеров body в порядке следования.
+	// Порядок элементов задаёт position связок post_block.
+	Attachments []uuid.UUID
 }

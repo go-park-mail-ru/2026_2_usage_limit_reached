@@ -26,15 +26,22 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", ErrUnauthorized)
 	}
 
-	body, err := uc.sanitizeBody(p.Body)
+	body, searchText, err := uc.prepareBody(p.Body)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
+	}
+
+	attachments, err := uc.extractAttachmentIDs(body)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
 	}
 
 	post := models.Post{
-		Title:  p.Title,
-		Body:   body,
-		Status: p.Status,
+		Title:       p.Title,
+		Body:        body,
+		SearchText:  searchText,
+		Status:      p.Status,
+		Attachments: attachments,
 	}
 	postID, err := uc.repo.CreatePost(ctx, userID, post)
 	if err != nil {
@@ -57,6 +64,8 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 		return nil, fmt.Errorf("%w: author user %s not found", ErrNotFound, post.Author.ID)
 	}
 	post.Author = *author
+	applyAttachmentURLs(post.Attachments)
+
 	return post, nil
 }
 
@@ -115,24 +124,30 @@ func (uc *ContentUsecase) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID,
 	return page, nil
 }
 
-func (uc *ContentUsecase) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) (*dto.TimedPostsPage, error) {
-	page, err := uc.getTimedPosts(ctx, uc.repo.GetNewPosts, userID, cursor, limit)
+func (uc *ContentUsecase) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) (*dto.TimedPostsPage, error) {
+	page, err := uc.getTimedPosts(ctx, func(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
+		return uc.repo.GetNewPosts(ctx, userID, cursor, limit, filters)
+	}, userID, cursor, limit)
 	if err != nil {
 		return nil, mapRepoError("get new posts", err)
 	}
 	return page, nil
 }
 
-func (uc *ContentUsecase) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) (*dto.TimedPostsPage, error) {
-	page, err := uc.getTimedPosts(ctx, uc.repo.GetOldPosts, userID, cursor, limit)
+func (uc *ContentUsecase) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) (*dto.TimedPostsPage, error) {
+	page, err := uc.getTimedPosts(ctx, func(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
+		return uc.repo.GetOldPosts(ctx, userID, cursor, limit, filters)
+	}, userID, cursor, limit)
 	if err != nil {
 		return nil, mapRepoError("get old posts", err)
 	}
 	return page, nil
 }
 
-func (uc *ContentUsecase) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int) (*dto.PopularPostsPage, error) {
-	page, err := uc.getPopularPosts(ctx, uc.repo.GetPopularPosts, userID, cursor, limit)
+func (uc *ContentUsecase) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int, filters dto.FeedFilters) (*dto.PopularPostsPage, error) {
+	page, err := uc.getPopularPosts(ctx, func(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error) {
+		return uc.repo.GetPopularPosts(ctx, userID, cursor, limit, filters)
+	}, userID, cursor, limit)
 	if err != nil {
 		return nil, mapRepoError("get popular posts", err)
 	}
@@ -333,20 +348,30 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return fmt.Errorf("%s: %w", "update post (unauthorized)", ErrUnauthorized)
 	}
 
-	body, err := uc.sanitizeBody(p.Body)
+	body, searchText, err := uc.prepareBody(p.Body)
+	if err != nil {
+		return fmt.Errorf("%s: %w", "update post", err)
+	}
+
+	attachments, err := uc.extractAttachmentIDs(body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", "update post", err)
 	}
 
 	post := models.Post{
-		ID:     postID,
-		Title:  p.Title,
-		Body:   body,
-		Status: p.Status,
+		ID:          postID,
+		Title:       p.Title,
+		Body:        body,
+		SearchText:  searchText,
+		Status:      p.Status,
+		Attachments: attachments,
 	}
-	if err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt); err != nil {
+	keys, err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt)
+	if err != nil {
 		return mapRepoError("update post", err)
 	}
+	uc.deleteDetachedMedia(ctx, keys)
+
 	return nil
 }
 
@@ -354,9 +379,12 @@ func (uc *ContentUsecase) DeletePost(ctx context.Context, userID *uuid.UUID, pos
 	if userID == nil {
 		return fmt.Errorf("%s: %w", "delete post (unauthorized)", ErrUnauthorized)
 	}
-	if err := uc.repo.DeletePost(ctx, userID, postID); err != nil {
+	keys, err := uc.repo.DeletePost(ctx, userID, postID)
+	if err != nil {
 		return mapRepoError("delete post", err)
 	}
+	uc.deleteDetachedMedia(ctx, keys)
+
 	return nil
 }
 
@@ -382,6 +410,20 @@ func (uc *ContentUsecase) DeletePostLike(ctx context.Context, userID *uuid.UUID,
 	return likes, nil
 }
 
+func (uc *ContentUsecase) prepareBody(raw string) (string, string, error) {
+	body, err := uc.sanitizeBody(raw)
+	if err != nil {
+		return "", "", err
+	}
+
+	searchText, err := uc.sanitizer.PlainText(body)
+	if err != nil {
+		return "", "", fmt.Errorf("sanitize body: %w", ErrValidation)
+	}
+
+	return body, searchText, nil
+}
+
 func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {
 	clean, err := uc.sanitizer.Sanitize(body)
 	if err != nil {
@@ -397,6 +439,27 @@ func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {
 	}
 
 	return clean, nil
+}
+
+// extractAttachmentIDs вынимает id вложений из маркеров санитизированного body
+func (uc *ContentUsecase) extractAttachmentIDs(body string) ([]uuid.UUID, error) {
+	attachments, err := uc.sanitizer.AttachmentIDs(body)
+	if err != nil {
+		return nil, fmt.Errorf("extract attachments: %w: %w", ErrValidation, err)
+	}
+
+	if len(attachments) > uc.attLimits.MaxPostAttachments() {
+		return nil, fmt.Errorf("extract attachments: %w: too many attachments", ErrValidation)
+	}
+
+	return attachments, nil
+}
+
+// applyAttachmentURLs проставляет вложениям маршрут выдачи файла
+func applyAttachmentURLs(attachments []*dto.Attachment) {
+	for _, attachment := range attachments {
+		attachment.URL = attachmentURLPrefix + "/" + attachment.ID.String()
+	}
 }
 
 func (uc *ContentUsecase) enrichPostsAuthorsInfo(ctx context.Context, posts []*dto.PostPreview) ([]*dto.PostPreview, error) {

@@ -42,7 +42,19 @@ type BioRules struct {
 }
 
 type CategoryRules struct {
-	MaxLen int `mapstructure:"max_len"`
+	MaxLen  int      `mapstructure:"max_len"`
+	Allowed []string `mapstructure:"allowed"`
+}
+
+type SearchRules struct {
+	MinLen        int `mapstructure:"min_len"`
+	MaxLen        int `mapstructure:"max_len"`
+	MaxCategories int `mapstructure:"max_categories"`
+}
+
+type FeedRules struct {
+	DefaultLimit int `mapstructure:"default_limit"`
+	MaxLimit     int `mapstructure:"max_limit"`
 }
 
 type PasswordRules struct {
@@ -61,6 +73,15 @@ type PostRules struct {
 	MaxSanitizedBodyLen  int             `mapstructure:"max_sanitized_body_len"`
 	MaxSanitizeExpansion int             `mapstructure:"max_sanitize_expansion"`
 	AllowedPostStatus    map[string]bool `mapstructure:"allowed_post_status"`
+}
+
+type MediaRules struct {
+	MaxImageSize       int64 `mapstructure:"max_image_size"`
+	MaxVideoSize       int64 `mapstructure:"max_video_size"`
+	MaxAudioSize       int64 `mapstructure:"max_audio_size"`
+	MaxFileSize        int64 `mapstructure:"max_file_size"`
+	MaxPostAttachments int   `mapstructure:"max_post_attachments"`
+	MaxPendingMedia    int   `mapstructure:"max_pending_media"`
 }
 
 type PaymentRules struct {
@@ -91,8 +112,11 @@ type ValidationConfig struct {
 	Password         PasswordRules         `mapstructure:"password"`
 	Email            EmailRules            `mapstructure:"email"`
 	Post             PostRules             `mapstructure:"post"`
+	Media            MediaRules            `mapstructure:"media"`
 	Payment          PaymentRules          `mapstructure:"payment"`
 	Donation         DonationRules         `mapstructure:"donation"`
+	Search           SearchRules           `mapstructure:"search"`
+	Feed             FeedRules             `mapstructure:"feed"`
 	SubscriptionTier SubscriptionTierRules `mapstructure:"subscription_tier"`
 }
 
@@ -105,7 +129,10 @@ func DefaultConfig() ValidationConfig {
 		},
 		Nickname: NicknameRules{MaxLen: 64},
 		Bio:      BioRules{MaxLen: 1000},
-		Category: CategoryRules{MaxLen: 64},
+		Category: CategoryRules{
+			MaxLen:  64,
+			Allowed: []string{"Творчество", "Образование", "Технологии", "Игры", "Другое"},
+		},
 		Password: PasswordRules{MinLen: 8, MaxLen: 72},
 		Email: EmailRules{
 			MaxLen: 254,
@@ -118,6 +145,14 @@ func DefaultConfig() ValidationConfig {
 			MaxSanitizeExpansion: 10,
 			AllowedPostStatus:    map[string]bool{postPublishedStatus: true, postDraftStatus: true, postArchivedStatus: true},
 		},
+		Media: MediaRules{
+			MaxImageSize:       25 << 20, // 25 МиБ
+			MaxVideoSize:       1 << 30,  // 1 ГиБ
+			MaxAudioSize:       100 << 20,
+			MaxFileSize:        100 << 20,
+			MaxPostAttachments: 20,
+			MaxPendingMedia:    20,
+		},
 		Payment: PaymentRules{
 			RequestKeyLen:   36,
 			MinAmountMinor:  5,
@@ -127,6 +162,15 @@ func DefaultConfig() ValidationConfig {
 		},
 		Donation: DonationRules{
 			MaxMessageLen: 5000,
+		},
+		Search: SearchRules{
+			MinLen:        2,
+			MaxLen:        64,
+			MaxCategories: 5,
+		},
+		Feed: FeedRules{
+			DefaultLimit: 20,
+			MaxLimit:     50,
 		},
 		SubscriptionTier: SubscriptionTierRules{
 			MinNameLen:        3,
@@ -160,6 +204,13 @@ func (c ValidationConfig) Validate() error {
 		{"payment.request_key_len", c.Payment.RequestKeyLen},
 		{"payment.min_amount_minor", c.Payment.MinAmountMinor},
 		{"donation.max_message_len", c.Donation.MaxMessageLen},
+		{"media.max_post_attachments", c.Media.MaxPostAttachments},
+		{"media.max_pending_media", c.Media.MaxPendingMedia},
+		{"search.min_len", c.Search.MinLen},
+		{"search.max_len", c.Search.MaxLen},
+		{"search.max_categories", c.Search.MaxCategories},
+		{"feed.default_limit", c.Feed.DefaultLimit},
+		{"feed.max_limit", c.Feed.MaxLimit},
 		{"subscription_tier.min_name_len", c.SubscriptionTier.MinNameLen},
 		{"subscription_tier.max_name_len", c.SubscriptionTier.MaxNameLen},
 		{"subscription_tier.max_description_len", c.SubscriptionTier.MaxDescriptionLen},
@@ -167,6 +218,21 @@ func (c ValidationConfig) Validate() error {
 	for _, p := range positive {
 		if p.value <= 0 {
 			errs = append(errs, fmt.Errorf("validator: %s must be positive, got %d", p.name, p.value))
+		}
+	}
+
+	maxSizes := []struct {
+		name  string
+		value int64
+	}{
+		{"media.max_image_size", c.Media.MaxImageSize},
+		{"media.max_video_size", c.Media.MaxVideoSize},
+		{"media.max_audio_size", c.Media.MaxAudioSize},
+		{"media.max_file_size", c.Media.MaxFileSize},
+	}
+	for _, m := range maxSizes {
+		if m.value <= 0 {
+			errs = append(errs, fmt.Errorf("validator: %s must be positive, got %d", m.name, m.value))
 		}
 	}
 
@@ -181,6 +247,34 @@ func (c ValidationConfig) Validate() error {
 	if c.Password.MinLen > c.Password.MaxLen {
 		errs = append(errs, fmt.Errorf("validator: password.min_len (%d) > password.max_len (%d)", c.Password.MinLen, c.Password.MaxLen))
 	}
+	if c.Search.MinLen > c.Search.MaxLen {
+		errs = append(errs, fmt.Errorf("validator: search.min_len (%d) > search.max_len (%d)", c.Search.MinLen, c.Search.MaxLen))
+	}
+	if c.Feed.DefaultLimit > c.Feed.MaxLimit {
+		errs = append(errs, fmt.Errorf("validator: feed.default_limit (%d) > feed.max_limit (%d)", c.Feed.DefaultLimit, c.Feed.MaxLimit))
+	}
+	if len(c.Category.Allowed) == 0 {
+		errs = append(errs, errors.New("validator: category.allowed must not be empty"))
+	}
+
+	allowedCategories := make(map[string]struct{}, len(c.Category.Allowed))
+	for _, category := range c.Category.Allowed {
+		name := strings.TrimSpace(category)
+		if name == "" {
+			errs = append(errs, errors.New("validator: category.allowed must not contain empty values"))
+			continue
+		}
+
+		if utf8.RuneCountInString(name) > c.Category.MaxLen {
+			errs = append(errs, fmt.Errorf("validator: category %q exceeds category.max_len", name))
+		}
+
+		if _, ok := allowedCategories[name]; ok {
+			errs = append(errs, fmt.Errorf("validator: duplicate category %q in category.allowed", name))
+		}
+		allowedCategories[name] = struct{}{}
+	}
+
 	if c.Username.AllowedRunes == "" {
 		errs = append(errs, errors.New("validator: username.allowed_runes must not be empty"))
 	}
@@ -213,9 +307,10 @@ func (c ValidationConfig) Validate() error {
 }
 
 type Validator struct {
-	cfg          ValidationConfig
-	emailRegexp  *regexp.Regexp
-	allowedRunes map[rune]struct{}
+	cfg               ValidationConfig
+	emailRegexp       *regexp.Regexp
+	allowedRunes      map[rune]struct{}
+	allowedCategories map[string]struct{}
 }
 
 func NewValidator(valCfg ValidationConfig) (*Validator, error) {
@@ -230,7 +325,17 @@ func NewValidator(valCfg ValidationConfig) (*Validator, error) {
 		allowedRunes[r] = struct{}{}
 	}
 
-	return &Validator{valCfg, emailRegexp, allowedRunes}, nil
+	allowedCategories := make(map[string]struct{}, len(valCfg.Category.Allowed))
+	for _, category := range valCfg.Category.Allowed {
+		allowedCategories[strings.TrimSpace(category)] = struct{}{}
+	}
+
+	return &Validator{
+		cfg:               valCfg,
+		emailRegexp:       emailRegexp,
+		allowedRunes:      allowedRunes,
+		allowedCategories: allowedCategories,
+	}, nil
 }
 
 func (v Validator) IsValidEmail(email string) bool {
@@ -273,6 +378,29 @@ func (v Validator) IsValidBio(bio string) bool {
 func (v Validator) IsValidCategory(category string) bool {
 	length := len([]rune(strings.TrimSpace(category)))
 	return length > 0 && length <= v.cfg.Category.MaxLen
+}
+
+func (v Validator) IsAllowedCategory(category string) bool {
+	_, ok := v.allowedCategories[strings.TrimSpace(category)]
+	return ok
+}
+
+func (v Validator) IsValidSearchQuery(query string) bool {
+	length := utf8.RuneCountInString(strings.TrimSpace(query))
+
+	return length == 0 || (length >= v.cfg.Search.MinLen && length <= v.cfg.Search.MaxLen)
+}
+
+func (v Validator) MaxSearchCategories() int {
+	return v.cfg.Search.MaxCategories
+}
+
+func (v Validator) DefaultFeedLimit() int {
+	return v.cfg.Feed.DefaultLimit
+}
+
+func (v Validator) MaxFeedLimit() int {
+	return v.cfg.Feed.MaxLimit
 }
 
 func (v Validator) IsValidPassword(password string) bool {
@@ -328,6 +456,30 @@ func (v Validator) IsValidPaymentOrigin(origin string) bool {
 
 func (v Validator) IsValidDonationMessage(mes string) bool {
 	return len([]rune(strings.TrimSpace(mes))) < v.cfg.Donation.MaxMessageLen
+}
+
+func (v Validator) MaxImageSize() int64 {
+	return v.cfg.Media.MaxImageSize
+}
+
+func (v Validator) MaxVideoSize() int64 {
+	return v.cfg.Media.MaxVideoSize
+}
+
+func (v Validator) MaxAudioSize() int64 {
+	return v.cfg.Media.MaxAudioSize
+}
+
+func (v Validator) MaxFileSize() int64 {
+	return v.cfg.Media.MaxFileSize
+}
+
+func (v Validator) MaxPostAttachments() int {
+	return v.cfg.Media.MaxPostAttachments
+}
+
+func (v Validator) MaxPendingMedia() int {
+	return v.cfg.Media.MaxPendingMedia
 }
 
 func (v Validator) IsValidSubscriptionTierName(name string) bool {

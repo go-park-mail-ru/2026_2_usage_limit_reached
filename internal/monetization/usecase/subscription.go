@@ -20,10 +20,6 @@ const (
 )
 
 func (uc *MonetizationUsecase) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {
-	req = req.Normalize()
-	if err := req.Validate(uc.validator); err != nil {
-		return nil, fmt.Errorf("create subscription tier: %w: %w", ErrValidation, err)
-	}
 	if err := uc.checkActiveAuthor(ctx, authorID, "create subscription tier"); err != nil {
 		return nil, err
 	}
@@ -49,15 +45,7 @@ func (uc *MonetizationUsecase) CreateSubscriptionTier(ctx context.Context, autho
 	}, nil
 }
 
-func (uc *MonetizationUsecase) UpdateSubscriptionTier(
-	ctx context.Context,
-	authorID, tierID uuid.UUID,
-	req dto.UpdateSubscriptionTierRequest,
-) (*dto.SubscriptionTier, error) {
-	req = req.Normalize()
-	if err := req.Validate(uc.validator); err != nil {
-		return nil, fmt.Errorf("update subscription tier: %w: %w", ErrValidation, err)
-	}
+func (uc *MonetizationUsecase) UpdateSubscriptionTier(ctx context.Context, authorID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {
 	if err := uc.checkActiveAuthor(ctx, authorID, "update subscription tier"); err != nil {
 		return nil, err
 	}

@@ -76,14 +76,16 @@ func (r UpdateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	if !v.IsValidSubscriptionTierStatus(r.Status) {
 		errs = append(errs, fmt.Errorf("invalid tier status"))
 	}
-	if !v.IsValidSubscriptionTierName(r.Name) {
-		errs = append(errs, fmt.Errorf("invalid tier name"))
-	}
-	if !v.IsValidSubscriptionTierDescription(r.Description) {
-		errs = append(errs, fmt.Errorf("invalid tier description"))
-	}
-	if !v.IsValidPaymentAmountMinor(r.PriceMinor) || !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
-		errs = append(errs, fmt.Errorf("invalid tier price"))
+	if r.Status == TierStatusOpen {
+		if !v.IsValidSubscriptionTierName(r.Name) {
+			errs = append(errs, fmt.Errorf("invalid tier name"))
+		}
+		if !v.IsValidSubscriptionTierDescription(r.Description) {
+			errs = append(errs, fmt.Errorf("invalid tier description"))
+		}
+		if !v.IsValidPaymentAmountMinor(r.PriceMinor) || !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
+			errs = append(errs, fmt.Errorf("invalid tier price"))
+		}
 	}
 	if len(errs) == 0 {
 		return nil

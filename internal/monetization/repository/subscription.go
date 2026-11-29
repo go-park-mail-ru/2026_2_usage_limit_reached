@@ -19,15 +19,7 @@ const (
 	subscriptionTierCurrency   = "RUB"
 )
 
-func (r *MonetizationRepository) CreateSubscriptionTier(
-	ctx context.Context,
-	authorID uuid.UUID,
-	req dto.CreateSubscriptionTierRequest,
-) (*models.SubscriptionTier, error) {
-	if authorID == uuid.Nil || req.Name == "" || req.Description == "" || req.PriceMinor <= 0 {
-		return nil, models.ErrSubscriptionTierValidation
-	}
-
+func (r *MonetizationRepository) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*models.SubscriptionTier, error) {
 	tier := &models.SubscriptionTier{
 		AuthorID:    authorID,
 		Name:        req.Name,
@@ -108,16 +100,7 @@ func (r *MonetizationRepository) CreateSubscriptionTier(
 	return tier, nil
 }
 
-func (r *MonetizationRepository) UpdateSubscriptionTier(
-	ctx context.Context,
-	authorID, tierID uuid.UUID,
-	req dto.UpdateSubscriptionTierRequest,
-) (*models.SubscriptionTier, error) {
-	if authorID == uuid.Nil || tierID == uuid.Nil || req.Name == "" || req.Description == "" ||
-		req.PriceMinor <= 0 || (req.Status != "open" && req.Status != "archived") {
-		return nil, models.ErrSubscriptionTierValidation
-	}
-
+func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, authorID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*models.SubscriptionTier, error) {
 	tier := &models.SubscriptionTier{}
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		const selectTier = `
@@ -229,6 +212,10 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(
 			WHERE id = $1 AND author_id = $2
 			RETURNING retired_at, updated_at
 		`
+		if req.Status == "archived" {
+			req.Name = tier.Name
+			req.Description = tier.Description
+		}
 		if err := tx.QueryRow(ctx, updateTier, tierID, authorID, req.Name, req.Description, req.Status).
 			Scan(&tier.ArchivedAt, &tier.UpdatedAt); err != nil {
 			return mapSubscriptionTierConstraintError(err, false)

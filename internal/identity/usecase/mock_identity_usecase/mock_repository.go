@@ -7,6 +7,7 @@ package mock_identity_usecase
 import (
 	"context"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/models"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
@@ -46,6 +47,86 @@ type MockRepository_Expecter struct {
 
 func (_m *MockRepository) EXPECT() *MockRepository_Expecter {
 	return &MockRepository_Expecter{mock: &_m.Mock}
+}
+
+// CreateAuthor provides a mock function for the type MockRepository
+func (_mock *MockRepository) CreateAuthor(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.AuthorCard, error) {
+	ret := _mock.Called(ctx, id, bio, category)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAuthor")
+	}
+
+	var r0 *models.AuthorCard
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, *string) (*models.AuthorCard, error)); ok {
+		return returnFunc(ctx, id, bio, category)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, *string) *models.AuthorCard); ok {
+		r0 = returnFunc(ctx, id, bio, category)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.AuthorCard)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, *string) error); ok {
+		r1 = returnFunc(ctx, id, bio, category)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_CreateAuthor_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAuthor'
+type MockRepository_CreateAuthor_Call struct {
+	*mock.Call
+}
+
+// CreateAuthor is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - bio string
+//   - category *string
+func (_e *MockRepository_Expecter) CreateAuthor(ctx any, id any, bio any, category any) *MockRepository_CreateAuthor_Call {
+	return &MockRepository_CreateAuthor_Call{Call: _e.mock.On("CreateAuthor", ctx, id, bio, category)}
+}
+
+func (_c *MockRepository_CreateAuthor_Call) Run(run func(ctx context.Context, id uuid.UUID, bio string, category *string)) *MockRepository_CreateAuthor_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 *string
+		if args[3] != nil {
+			arg3 = args[3].(*string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CreateAuthor_Call) Return(authorCard *models.AuthorCard, err error) *MockRepository_CreateAuthor_Call {
+	_c.Call.Return(authorCard, err)
+	return _c
+}
+
+func (_c *MockRepository_CreateAuthor_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.AuthorCard, error)) *MockRepository_CreateAuthor_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CreateUser provides a mock function for the type MockRepository
@@ -112,6 +193,142 @@ func (_c *MockRepository_CreateUser_Call) Return(user1 *models.User, err error) 
 }
 
 func (_c *MockRepository_CreateUser_Call) RunAndReturn(run func(ctx context.Context, user models.User) (*models.User, error)) *MockRepository_CreateUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetProfileByID provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetProfileByID(ctx context.Context, id uuid.UUID) (*models.Profile, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProfileByID")
+	}
+
+	var r0 *models.Profile
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*models.Profile, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *models.Profile); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.Profile)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetProfileByID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProfileByID'
+type MockRepository_GetProfileByID_Call struct {
+	*mock.Call
+}
+
+// GetProfileByID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockRepository_Expecter) GetProfileByID(ctx any, id any) *MockRepository_GetProfileByID_Call {
+	return &MockRepository_GetProfileByID_Call{Call: _e.mock.On("GetProfileByID", ctx, id)}
+}
+
+func (_c *MockRepository_GetProfileByID_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockRepository_GetProfileByID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetProfileByID_Call) Return(profile *models.Profile, err error) *MockRepository_GetProfileByID_Call {
+	_c.Call.Return(profile, err)
+	return _c
+}
+
+func (_c *MockRepository_GetProfileByID_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (*models.Profile, error)) *MockRepository_GetProfileByID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetProfileByUsername provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetProfileByUsername(ctx context.Context, username string) (*models.Profile, error) {
+	ret := _mock.Called(ctx, username)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProfileByUsername")
+	}
+
+	var r0 *models.Profile
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*models.Profile, error)); ok {
+		return returnFunc(ctx, username)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *models.Profile); ok {
+		r0 = returnFunc(ctx, username)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.Profile)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, username)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetProfileByUsername_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProfileByUsername'
+type MockRepository_GetProfileByUsername_Call struct {
+	*mock.Call
+}
+
+// GetProfileByUsername is a helper method to define mock.On call
+//   - ctx context.Context
+//   - username string
+func (_e *MockRepository_Expecter) GetProfileByUsername(ctx any, username any) *MockRepository_GetProfileByUsername_Call {
+	return &MockRepository_GetProfileByUsername_Call{Call: _e.mock.On("GetProfileByUsername", ctx, username)}
+}
+
+func (_c *MockRepository_GetProfileByUsername_Call) Run(run func(ctx context.Context, username string)) *MockRepository_GetProfileByUsername_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetProfileByUsername_Call) Return(profile *models.Profile, err error) *MockRepository_GetProfileByUsername_Call {
+	_c.Call.Return(profile, err)
+	return _c
+}
+
+func (_c *MockRepository_GetProfileByUsername_Call) RunAndReturn(run func(ctx context.Context, username string) (*models.Profile, error)) *MockRepository_GetProfileByUsername_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -388,6 +605,92 @@ func (_c *MockRepository_GetUsersByIDs_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// SearchAuthors provides a mock function for the type MockRepository
+func (_mock *MockRepository) SearchAuthors(ctx context.Context, query string, categories []string, cursor *dto.AuthorSearchCursor, limit int) ([]*models.AuthorCard, error) {
+	ret := _mock.Called(ctx, query, categories, cursor, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SearchAuthors")
+	}
+
+	var r0 []*models.AuthorCard
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, *dto.AuthorSearchCursor, int) ([]*models.AuthorCard, error)); ok {
+		return returnFunc(ctx, query, categories, cursor, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []string, *dto.AuthorSearchCursor, int) []*models.AuthorCard); ok {
+		r0 = returnFunc(ctx, query, categories, cursor, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.AuthorCard)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []string, *dto.AuthorSearchCursor, int) error); ok {
+		r1 = returnFunc(ctx, query, categories, cursor, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_SearchAuthors_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SearchAuthors'
+type MockRepository_SearchAuthors_Call struct {
+	*mock.Call
+}
+
+// SearchAuthors is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query string
+//   - categories []string
+//   - cursor *dto.AuthorSearchCursor
+//   - limit int
+func (_e *MockRepository_Expecter) SearchAuthors(ctx any, query any, categories any, cursor any, limit any) *MockRepository_SearchAuthors_Call {
+	return &MockRepository_SearchAuthors_Call{Call: _e.mock.On("SearchAuthors", ctx, query, categories, cursor, limit)}
+}
+
+func (_c *MockRepository_SearchAuthors_Call) Run(run func(ctx context.Context, query string, categories []string, cursor *dto.AuthorSearchCursor, limit int)) *MockRepository_SearchAuthors_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 []string
+		if args[2] != nil {
+			arg2 = args[2].([]string)
+		}
+		var arg3 *dto.AuthorSearchCursor
+		if args[3] != nil {
+			arg3 = args[3].(*dto.AuthorSearchCursor)
+		}
+		var arg4 int
+		if args[4] != nil {
+			arg4 = args[4].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SearchAuthors_Call) Return(authorCards []*models.AuthorCard, err error) *MockRepository_SearchAuthors_Call {
+	_c.Call.Return(authorCards, err)
+	return _c
+}
+
+func (_c *MockRepository_SearchAuthors_Call) RunAndReturn(run func(ctx context.Context, query string, categories []string, cursor *dto.AuthorSearchCursor, limit int) ([]*models.AuthorCard, error)) *MockRepository_SearchAuthors_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateAvatarKey provides a mock function for the type MockRepository
 func (_mock *MockRepository) UpdateAvatarKey(ctx context.Context, id uuid.UUID, key *string) (*string, error) {
 	ret := _mock.Called(ctx, id, key)
@@ -530,6 +833,74 @@ func (_c *MockRepository_UpdateNickname_Call) Return(s string, err error) *MockR
 }
 
 func (_c *MockRepository_UpdateNickname_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, nickname string) (string, error)) *MockRepository_UpdateNickname_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateProfile provides a mock function for the type MockRepository
+func (_mock *MockRepository) UpdateProfile(ctx context.Context, upd models.ProfileUpdate) (*models.ProfileUpdateResult, error) {
+	ret := _mock.Called(ctx, upd)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateProfile")
+	}
+
+	var r0 *models.ProfileUpdateResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ProfileUpdate) (*models.ProfileUpdateResult, error)); ok {
+		return returnFunc(ctx, upd)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.ProfileUpdate) *models.ProfileUpdateResult); ok {
+		r0 = returnFunc(ctx, upd)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.ProfileUpdateResult)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.ProfileUpdate) error); ok {
+		r1 = returnFunc(ctx, upd)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_UpdateProfile_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateProfile'
+type MockRepository_UpdateProfile_Call struct {
+	*mock.Call
+}
+
+// UpdateProfile is a helper method to define mock.On call
+//   - ctx context.Context
+//   - upd models.ProfileUpdate
+func (_e *MockRepository_Expecter) UpdateProfile(ctx any, upd any) *MockRepository_UpdateProfile_Call {
+	return &MockRepository_UpdateProfile_Call{Call: _e.mock.On("UpdateProfile", ctx, upd)}
+}
+
+func (_c *MockRepository_UpdateProfile_Call) Run(run func(ctx context.Context, upd models.ProfileUpdate)) *MockRepository_UpdateProfile_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.ProfileUpdate
+		if args[1] != nil {
+			arg1 = args[1].(models.ProfileUpdate)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_UpdateProfile_Call) Return(profileUpdateResult *models.ProfileUpdateResult, err error) *MockRepository_UpdateProfile_Call {
+	_c.Call.Return(profileUpdateResult, err)
+	return _c
+}
+
+func (_c *MockRepository_UpdateProfile_Call) RunAndReturn(run func(ctx context.Context, upd models.ProfileUpdate) (*models.ProfileUpdateResult, error)) *MockRepository_UpdateProfile_Call {
 	_c.Call.Return(run)
 	return _c
 }

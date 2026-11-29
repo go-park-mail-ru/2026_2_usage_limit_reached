@@ -49,16 +49,17 @@ var avatarFormats = map[string]avatarFormat{
 type Repository interface {
 	CreateUser(ctx context.Context, user models.User) (*models.User, error)
 	UpdateNickname(ctx context.Context, id uuid.UUID, nickname string) (string, error)
+	UpdateProfile(ctx context.Context, upd models.ProfileUpdate) (*models.ProfileUpdateResult, error)
 	UpdateAvatarKey(ctx context.Context, id uuid.UUID, key *string) (*string, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error)
 	GetUserByEmail(ctx context.Context, email string) (*models.User, error)
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
 	GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]models.User, error)
+	GetProfileByID(ctx context.Context, id uuid.UUID) (*models.Profile, error)
+	GetProfileByUsername(ctx context.Context, username string) (*models.Profile, error)
 
-	SearchAuthors(ctx context.Context, query string, categories []string, cursor *dto.AuthorSearchCursor, limit int) ([]*models.Author, error)
-	CreateAuthor(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.Author, error)
-	GetAuthorByID(ctx context.Context, id uuid.UUID) (*models.Author, error)
-	UpdateAuthorDetails(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.Author, error)
+	SearchAuthors(ctx context.Context, query string, categories []string, cursor *dto.AuthorSearchCursor, limit int) ([]*models.AuthorCard, error)
+	CreateAuthor(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.AuthorCard, error)
 }
 
 type TokenManager interface {

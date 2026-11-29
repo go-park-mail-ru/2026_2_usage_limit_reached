@@ -16,15 +16,9 @@ import (
 
 const AuthorSearchPageSize = 20
 
-var authorRepoErrors = []struct{ from, to error }{
-	{models.ErrAuthorNotFound, ErrAuthorNotFound},
-}
-
 func mapAuthorRepoError(op string, err error) error {
-	for _, e := range authorRepoErrors {
-		if errors.Is(err, e.from) {
-			return fmt.Errorf("%s: %w", op, e.to)
-		}
+	if errors.Is(err, models.ErrAuthorNotFound) {
+		return fmt.Errorf("%s: %w", op, ErrAuthorNotFound)
 	}
 
 	return fmt.Errorf("%s: %w", op, err)
@@ -37,7 +31,7 @@ func (uc *Usecase) SearchAuthors(ctx context.Context, req dto.AuthorSearchReques
 
 	authors, err := uc.repo.SearchAuthors(ctx, req.Query, req.Categories, req.Cursor, AuthorSearchPageSize+1)
 	if err != nil {
-		return nil, fmt.Errorf("search authors: %w", err)
+		return nil, mapAuthorRepoError("search authors", err)
 	}
 
 	items := make([]*dto.AuthorSearchItem, 0, len(authors))
@@ -60,32 +54,6 @@ func (uc *Usecase) CreateAuthor(ctx context.Context, userID uuid.UUID, req dto.A
 	author, err := uc.repo.CreateAuthor(ctx, userID, req.Bio, req.Category)
 	if err != nil {
 		return nil, mapAuthorRepoError("create author", err)
-	}
-
-	return dto.ToAuthorMeResponse(author), nil
-}
-
-func (uc *Usecase) GetAuthor(ctx context.Context, userID uuid.UUID) (*dto.AuthorMeResponse, error) {
-	if _, err := uc.getActiveUser(ctx, userID); err != nil {
-		return nil, fmt.Errorf("get author: %w", err)
-	}
-
-	author, err := uc.repo.GetAuthorByID(ctx, userID)
-	if err != nil {
-		return nil, mapAuthorRepoError("get author", err)
-	}
-
-	return dto.ToAuthorMeResponse(author), nil
-}
-
-func (uc *Usecase) UpdateAuthor(ctx context.Context, userID uuid.UUID, req dto.AuthorCreateRequest) (*dto.AuthorMeResponse, error) {
-	if _, err := uc.getActiveUser(ctx, userID); err != nil {
-		return nil, fmt.Errorf("update author: %w", err)
-	}
-
-	author, err := uc.repo.UpdateAuthorDetails(ctx, userID, req.Bio, req.Category)
-	if err != nil {
-		return nil, mapAuthorRepoError("update author", err)
 	}
 
 	return dto.ToAuthorMeResponse(author), nil

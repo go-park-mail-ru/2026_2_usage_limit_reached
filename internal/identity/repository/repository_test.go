@@ -215,3 +215,67 @@ func TestRepository_GetUser_InvalidField(t *testing.T) {
 	require.Error(t, err)
 	require.NoError(t, pool.ExpectationsWereMet(), "запрос к БД не должен выполняться")
 }
+
+func TestRepository_GetProfileByUsername(t *testing.T) {
+	profileCols := []string{
+		"id", "username", "nickname", "email", "avatar_key", "status", "created_at", "updated_at",
+		"bio", "category",
+	}
+	category := "Игры"
+	bio := "Пишу о книгах"
+
+	t.Run("with author", func(t *testing.T) {
+		repo, pool := newTestRepository(t)
+		pool.ExpectQuery(testutils.SQLInOrder(
+			`LEFT JOIN author a ON a.id = u.id`,
+			"WHERE u.username = $1",
+		)).WithArgs("ivan001").WillReturnRows(
+			pgxmock.NewRows(profileCols).AddRow(
+				testUserID, "ivan001", "Иван", "ivan@example.test", nil, models.StatusActive, testTime, testTime,
+				&bio, &category,
+			),
+		)
+
+		profile, err := repo.GetProfileByUsername(context.Background(), "ivan001")
+
+		require.NoError(t, err)
+		require.Equal(t, testUserID, profile.User.ID)
+		require.NotNil(t, profile.Author)
+		require.Equal(t, &models.ProfileAuthor{Bio: "Пишу о книгах", Category: &category}, profile.Author)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("without author", func(t *testing.T) {
+		repo, pool := newTestRepository(t)
+		pool.ExpectQuery(testutils.SQLInOrder(
+			`LEFT JOIN author a ON a.id = u.id`,
+			"WHERE u.username = $1",
+		)).WithArgs("ivan001").WillReturnRows(
+			pgxmock.NewRows(profileCols).AddRow(
+				testUserID, "ivan001", "Иван", "ivan@example.test", nil, models.StatusActive, testTime, testTime,
+				nil, nil,
+			),
+		)
+
+		profile, err := repo.GetProfileByUsername(context.Background(), "ivan001")
+
+		require.NoError(t, err)
+		require.Equal(t, testUserID, profile.User.ID)
+		require.Nil(t, profile.Author)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		repo, pool := newTestRepository(t)
+		pool.ExpectQuery(testutils.SQLInOrder(
+			`LEFT JOIN author a ON a.id = u.id`,
+			"WHERE u.username = $1",
+		)).WithArgs("ivan001").WillReturnRows(pgxmock.NewRows(profileCols))
+
+		profile, err := repo.GetProfileByUsername(context.Background(), "ivan001")
+
+		require.ErrorIs(t, err, models.ErrUserNotFound)
+		require.Nil(t, profile)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+}

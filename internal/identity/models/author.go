@@ -8,7 +8,7 @@ import (
 
 var ErrAuthorNotFound = errors.New("author not found")
 
-type Author struct {
+type AuthorCard struct {
 	ID        uuid.UUID
 	Username  string
 	Nickname  string

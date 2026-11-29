@@ -16,7 +16,7 @@ type ProfileUserResponse struct {
 
 type ProfileResponse struct {
 	User   ProfileUserResponse `json:"user"`
-	Author *AuthorMeResponse   `json:"author,omitempty"`
+	Author *AuthorResponse     `json:"author,omitempty"`
 }
 
 type PublicProfileUserResponse struct {
@@ -29,16 +29,21 @@ type PublicProfileUserResponse struct {
 
 type PublicProfileResponse struct {
 	User   PublicProfileUserResponse `json:"user"`
-	Author *AuthorMeResponse         `json:"author,omitempty"`
+	Author *AuthorResponse           `json:"author,omitempty"`
 }
 
 type UpdateProfileRequest struct {
-	Nickname string `json:"nickname" example:"nickname_123"`
+	Nickname string               `json:"nickname" example:"nickname_123"`
+	Author   *AuthorCreateRequest `json:"author,omitempty"`
 }
 
 func (r UpdateProfileRequest) Validate(v *validator.Validator) error {
 	if !v.IsValidNickname(r.Nickname) {
 		return fmt.Errorf("%w: invalid nickname", validator.ErrValidation)
+	}
+
+	if r.Author != nil {
+		return r.Author.Validate(v)
 	}
 
 	return nil
@@ -48,7 +53,7 @@ type AvatarResponse struct {
 	AvatarURL string `json:"avatar_url" example:"/media/avatars/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000201.png"`
 }
 
-func ToProfileResponse(user *models.User, avatarURL *string, author *AuthorMeResponse) *ProfileResponse {
+func ToProfileResponse(user *models.User, avatarURL *string, author *AuthorResponse) *ProfileResponse {
 	if user == nil {
 		return nil
 	}
@@ -62,7 +67,7 @@ func ToProfileResponse(user *models.User, avatarURL *string, author *AuthorMeRes
 	}
 }
 
-func ToPublicProfileResponse(user *models.User, avatarURL *string, author *AuthorMeResponse) *PublicProfileResponse {
+func ToPublicProfileResponse(user *models.User, avatarURL *string, author *AuthorResponse) *PublicProfileResponse {
 	if user == nil {
 		return nil
 	}

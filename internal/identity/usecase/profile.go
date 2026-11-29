@@ -19,21 +19,28 @@ import (
 )
 
 func (uc *Usecase) GetMyProfile(ctx context.Context, userID uuid.UUID) (*dto.ProfileResponse, error) {
-	user, err := uc.getActiveUser(ctx, userID)
+	profile, err := uc.repo.GetProfileByID(ctx, userID)
 	if err != nil {
+		if errors.Is(err, models.ErrUserNotFound) {
+			return nil, fmt.Errorf("get profile: %w", ErrProfileNotFound)
+		}
+
 		return nil, fmt.Errorf("get profile: %w", err)
 	}
 
-	author, err := uc.authorBlock(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("get profile: %w", err)
+	if !dto.IsActiveStatus(profile.User.Status) {
+		return nil, fmt.Errorf("get profile: %w", ErrUserInactive)
 	}
 
-	return dto.ToProfileResponse(user, mediaurl.PublicPtr(uc.avatarBasePath, user.AvatarKey), author), nil
+	return dto.ToProfileResponse(
+		&profile.User,
+		mediaurl.PublicPtr(uc.avatarBasePath, profile.User.AvatarKey),
+		dto.ToAuthorResponse(profile.Author),
+	), nil
 }
 
 func (uc *Usecase) GetPublicProfile(ctx context.Context, username string) (*dto.PublicProfileResponse, error) {
-	user, err := uc.repo.GetUserByUsername(ctx, username)
+	profile, err := uc.repo.GetProfileByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, models.ErrUserNotFound) {
 			return nil, fmt.Errorf("get public profile: %w", ErrProfileNotFound)
@@ -42,16 +49,15 @@ func (uc *Usecase) GetPublicProfile(ctx context.Context, username string) (*dto.
 		return nil, fmt.Errorf("get public profile: %w", err)
 	}
 
-	if !dto.IsActiveStatus(user.Status) {
+	if !dto.IsActiveStatus(profile.User.Status) {
 		return nil, fmt.Errorf("get public profile: %w", ErrProfileNotFound)
 	}
 
-	author, err := uc.authorBlock(ctx, user.ID)
-	if err != nil {
-		return nil, fmt.Errorf("get public profile: %w", err)
-	}
-
-	return dto.ToPublicProfileResponse(user, mediaurl.PublicPtr(uc.avatarBasePath, user.AvatarKey), author), nil
+	return dto.ToPublicProfileResponse(
+		&profile.User,
+		mediaurl.PublicPtr(uc.avatarBasePath, profile.User.AvatarKey),
+		dto.ToAuthorResponse(profile.Author),
+	), nil
 }
 
 func (uc *Usecase) UpdateMyProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) (*dto.ProfileResponse, error) {
@@ -60,32 +66,29 @@ func (uc *Usecase) UpdateMyProfile(ctx context.Context, userID uuid.UUID, req dt
 		return nil, fmt.Errorf("update profile: %w", err)
 	}
 
-	nickname, err := uc.repo.UpdateNickname(ctx, userID, req.Nickname)
-	if err != nil {
-		return nil, fmt.Errorf("update profile: %w", err)
+	upd := models.ProfileUpdate{
+		UserID:   userID,
+		Nickname: req.Nickname,
+	}
+	if req.Author != nil {
+		upd.Author = &models.ProfileAuthor{
+			Bio:      req.Author.Bio,
+			Category: req.Author.Category,
+		}
 	}
 
-	user.Nickname = nickname
-
-	author, err := uc.authorBlock(ctx, userID)
+	result, err := uc.repo.UpdateProfile(ctx, upd)
 	if err != nil {
-		return nil, fmt.Errorf("update profile: %w", err)
-	}
-
-	return dto.ToProfileResponse(user, mediaurl.PublicPtr(uc.avatarBasePath, user.AvatarKey), author), nil
-}
-
-func (uc *Usecase) authorBlock(ctx context.Context, userID uuid.UUID) (*dto.AuthorMeResponse, error) {
-	author, err := uc.repo.GetAuthorByID(ctx, userID)
-	if err != nil {
-		if errors.Is(err, models.ErrAuthorNotFound) {
-			return nil, nil
+		if errors.Is(err, models.ErrUserNotFound) {
+			return nil, fmt.Errorf("update profile: %w", ErrProfileNotFound)
 		}
 
-		return nil, err
+		return nil, mapAuthorRepoError("update profile", err)
 	}
 
-	return dto.ToAuthorMeResponse(author), nil
+	user.Nickname = result.Nickname
+
+	return dto.ToProfileResponse(user, mediaurl.PublicPtr(uc.avatarBasePath, user.AvatarKey), dto.ToAuthorResponse(result.Author)), nil
 }
 
 func (uc *Usecase) getActiveUser(ctx context.Context, userID uuid.UUID) (*models.User, error) {

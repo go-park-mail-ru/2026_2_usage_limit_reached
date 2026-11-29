@@ -70,7 +70,7 @@ components:
     dto.ProfileResponse:
       properties:
         author:
-          $ref: '#/components/schemas/dto.AuthorMeResponse'
+          $ref: '#/components/schemas/internal_identity_dto.AuthorResponse'
         user:
           $ref: '#/components/schemas/dto.ProfileUserResponse'
       type: object
@@ -98,7 +98,7 @@ components:
     dto.PublicProfileResponse:
       properties:
         author:
-          $ref: '#/components/schemas/dto.AuthorMeResponse'
+          $ref: '#/components/schemas/internal_identity_dto.AuthorResponse'
         user:
           $ref: '#/components/schemas/dto.PublicProfileUserResponse'
       type: object
@@ -137,6 +137,8 @@ components:
       type: object
     dto.UpdateProfileRequest:
       properties:
+        author:
+          $ref: '#/components/schemas/dto.AuthorCreateRequest'
         nickname:
           example: nickname_123
           type: string
@@ -157,6 +159,15 @@ components:
       properties:
         csrf_token:
           example: q3VtX2Jhc2U2NHVybF9zYWx0X2FuZF9obWFjX3NpZ25hdHVyZV9leGFtcGxlXzAx
+          type: string
+      type: object
+    internal_identity_dto.AuthorResponse:
+      properties:
+        bio:
+          example: Пишу о книгах
+          type: string
+        category:
+          example: Творчество
           type: string
       type: object
     response.ErrorResponse:
@@ -223,46 +234,6 @@ paths:
       summary: Поиск авторов
       tags:
       - authors
-  /authors/me:
-    get:
-      description: Возвращает блок автора для страницы профиля. 404 означает, что
-        пользователь ещё не автор
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/dto.AuthorMeResponse'
-          description: Профиль автора
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пользователь неавторизован
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пользователь заблокирован или удалён
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пользователь не автор
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Внутренняя ошибка сервера
-      security:
-      - CookieAuth: []
-      summary: Мой профиль автора
-      tags:
-      - authors
     post:
       description: Создаёт профиль автора. Повторный вызов ничего не меняет и возвращает
         существующий профиль
@@ -324,67 +295,6 @@ paths:
       security:
       - CookieAuth: []
       summary: Стать автором
-      tags:
-      - authors
-    put:
-      description: Полностью заменяет bio и category текущего автора; отсутствие category
-        в теле очищает её. Пользователь должен быть автором
-      parameters:
-      - description: CSRF-токен из GET /csrf
-        in: header
-        name: X-CSRF-Token
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/dto.AuthorCreateRequest'
-              description: Новые данные автора
-              summary: request
-        description: Новые данные автора
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/dto.AuthorMeResponse'
-          description: Обновлённый профиль автора
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Ошибка валидации
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пользователь неавторизован
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пользователь заблокирован или удалён
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пользователь не автор
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-          description: Внутренняя ошибка сервера
-      security:
-      - CookieAuth: []
-      summary: Редактирование профиля автора
       tags:
       - authors
   /csrf:

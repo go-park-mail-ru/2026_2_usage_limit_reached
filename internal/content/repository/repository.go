@@ -12,6 +12,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -423,12 +424,18 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 
 const feedLockedExpr = `(pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1)`
 
+type feedCursor struct {
+	condition string
+	args      []any
+}
+
 func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
-	query, filterArgs := buildFeedQuery(
-		`AND ($2::timestamptz IS NULL OR (p.published_at, p.id) < ($2::timestamptz, $3::uuid))`,
+	query, args := buildFeedQuery(
+		userID,
+		timedFeedCursor(cursor, `AND ($2::timestamptz IS NULL OR (p.published_at, p.id) < ($2::timestamptz, $3::uuid))`),
 		`p.published_at DESC, p.id DESC`,
 		filters,
-		4,
+		limit,
 	)
 
 	r.logger.DebugContext(ctx, "executing query",
@@ -438,7 +445,7 @@ func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor 
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit, filterArgs)
+	posts, err := r.getFeedPosts(ctx, query, args)
 	if err != nil {
 		return nil, fmt.Errorf("get new posts error: %w", err)
 	}
@@ -446,11 +453,12 @@ func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor 
 }
 
 func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
-	query, filterArgs := buildFeedQuery(
-		`AND ($2::timestamptz IS NULL OR (p.published_at, p.id) > ($2::timestamptz, $3::uuid))`,
+	query, args := buildFeedQuery(
+		userID,
+		timedFeedCursor(cursor, `AND ($2::timestamptz IS NULL OR (p.published_at, p.id) > ($2::timestamptz, $3::uuid))`),
 		`p.published_at, p.id`,
 		filters,
-		4,
+		limit,
 	)
 
 	r.logger.DebugContext(ctx, "executing query",
@@ -460,7 +468,7 @@ func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor 
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit, filterArgs)
+	posts, err := r.getFeedPosts(ctx, query, args)
 	if err != nil {
 		return nil, fmt.Errorf("get old posts error: %w", err)
 	}
@@ -468,11 +476,12 @@ func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor 
 }
 
 func (r *Repository) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
-	query, filterArgs := buildFeedQuery(
-		`AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))`,
+	query, args := buildFeedQuery(
+		userID,
+		popularFeedCursor(cursor, `AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))`),
 		`p.likes_count DESC, p.published_at DESC, p.id DESC`,
 		filters,
-		5,
+		limit,
 	)
 
 	r.logger.DebugContext(ctx, "executing query",
@@ -482,15 +491,51 @@ func (r *Repository) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cur
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getPopularPosts(ctx, query, userID, cursor, limit, filterArgs)
+	posts, err := r.getFeedPosts(ctx, query, args)
 	if err != nil {
 		return nil, fmt.Errorf("get popular posts error: %w", err)
 	}
 	return posts, nil
 }
 
-func buildFeedQuery(cursorCondition, orderBy string, filters dto.FeedFilters, nextArg int) (string, []any) {
-	whereSQL, filterArgs, limitArg := buildFeedFilters(filters, nextArg)
+func timedFeedCursor(cursor *dto.TimedPostsCursor, condition string) feedCursor {
+	if cursor == nil {
+		return feedCursor{
+			condition: condition,
+			args:      []any{(*time.Time)(nil), (*uuid.UUID)(nil)},
+		}
+	}
+
+	return feedCursor{
+		condition: condition,
+		args:      []any{&cursor.PublishedOrUpdatedAt, &cursor.PostID},
+	}
+}
+
+func popularFeedCursor(cursor *dto.PopularPostsCursor, condition string) feedCursor {
+	if cursor == nil {
+		return feedCursor{
+			condition: condition,
+			args:      []any{(*int64)(nil), (*time.Time)(nil), (*uuid.UUID)(nil)},
+		}
+	}
+
+	return feedCursor{
+		condition: condition,
+		args:      []any{&cursor.Likes, &cursor.PublishedAt, &cursor.PostID},
+	}
+}
+
+func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filters dto.FeedFilters, limit int) (string, []any) {
+	args := make([]any, 0, 1+len(cursor.args)+5)
+	args = append(args, userID)
+	args = append(args, cursor.args...)
+
+	whereSQL, filterArgs := buildFeedFilters(filters, len(args)+1)
+	args = append(args, filterArgs...)
+
+	limitArg := len(args) + 1
+	args = append(args, limit)
 
 	query := `
 		WITH page AS (
@@ -499,7 +544,7 @@ func buildFeedQuery(cursorCondition, orderBy string, filters dto.FeedFilters, ne
 			FROM post p
 			LEFT JOIN post_access pa ON pa.post_id = p.id
 			WHERE p.status = 'published'
-				` + cursorCondition + `
+				` + cursor.condition + `
 				` + whereSQL + `
 			ORDER BY ` + orderBy + `
 			LIMIT $` + strconv.Itoa(limitArg) + `
@@ -513,15 +558,15 @@ func buildFeedQuery(cursorCondition, orderBy string, filters dto.FeedFilters, ne
 		ORDER BY ` + orderBy + `
 	`
 
-	return query, filterArgs
+	return query, args
 }
 
-func buildFeedFilters(filters dto.FeedFilters, nextArg int) (string, []any, int) {
+func buildFeedFilters(filters dto.FeedFilters, nextArg int) (string, []any) {
 	conditions := make([]string, 0, 3)
 	args := make([]any, 0, 3)
 
 	if filters.Query != "" {
-		args = append(args, "%"+escapeLike(filters.Query)+"%")
+		args = append(args, "%"+util.EscapeLike(filters.Query)+"%")
 		conditions = append(conditions, fmt.Sprintf(
 			"(p.title ILIKE $%d OR (NOT %s AND p.search_text ILIKE $%d))",
 			nextArg, feedLockedExpr, nextArg,
@@ -548,14 +593,19 @@ func buildFeedFilters(filters dto.FeedFilters, nextArg int) (string, []any, int)
 	}
 
 	if len(conditions) == 0 {
-		return "", args, nextArg
+		return "", args
 	}
 
-	return "AND " + strings.Join(conditions, " AND "), args, nextArg
+	return "AND " + strings.Join(conditions, " AND "), args
 }
 
-func escapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
+func (r *Repository) getFeedPosts(ctx context.Context, query string, args []any) ([]*dto.PostPreview, error) {
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	return scanPosts(rows)
 }
 
 func (r *Repository) getTimedPosts(ctx context.Context, query string, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filterArgs []any) ([]*dto.PostPreview, error) {
@@ -572,17 +622,7 @@ func (r *Repository) getTimedPosts(ctx context.Context, query string, userID *uu
 	args = append(args, filterArgs...)
 	args = append(args, limit)
 
-	rows, err := r.pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-
-	posts, err := scanPosts(rows)
-	if err != nil {
-		return nil, err
-	}
-
-	return posts, nil
+	return r.getFeedPosts(ctx, query, args)
 }
 
 func (r *Repository) getPopularPosts(ctx context.Context, query string, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int, filterArgs []any) ([]*dto.PostPreview, error) {
@@ -600,15 +640,7 @@ func (r *Repository) getPopularPosts(ctx context.Context, query string, userID *
 	args = append(args, filterArgs...)
 	args = append(args, limit)
 
-	rows, err := r.pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	posts, err := scanPosts(rows)
-	if err != nil {
-		return nil, err
-	}
-	return posts, nil
+	return r.getFeedPosts(ctx, query, args)
 }
 
 func scanPosts(rows pgx.Rows) ([]*dto.PostPreview, error) {

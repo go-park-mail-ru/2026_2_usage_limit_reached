@@ -124,7 +124,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).BecomeAuthor(
 			recorder,
-			newAuthorRequest(http.MethodPost, "/authors/me", `{"bio":"Пишу о книгах","category":"Творчество"}`, true),
+			newAuthorRequest(http.MethodPost, "/authors", `{"bio":"Пишу о книгах","category":"Творчество"}`, true),
 		)
 
 		require.Equal(t, http.StatusOK, recorder.Code)
@@ -142,7 +142,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).BecomeAuthor(
 			recorder,
-			newAuthorRequest(http.MethodPost, "/authors/me", `{"bio":`, true),
+			newAuthorRequest(http.MethodPost, "/authors", `{"bio":`, true),
 		)
 
 		require.Equal(t, http.StatusBadRequest, recorder.Code)
@@ -156,7 +156,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).BecomeAuthor(
 			recorder,
-			newAuthorRequest(http.MethodPost, "/authors/me", `{"bio":""}`, true),
+			newAuthorRequest(http.MethodPost, "/authors", `{"bio":""}`, true),
 		)
 
 		require.Equal(t, http.StatusBadRequest, recorder.Code)
@@ -170,7 +170,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).BecomeAuthor(
 			recorder,
-			newAuthorRequest(http.MethodPost, "/authors/me", `{"bio":"Пишу о книгах","category":"мусор"}`, true),
+			newAuthorRequest(http.MethodPost, "/authors", `{"bio":"Пишу о книгах","category":"мусор"}`, true),
 		)
 
 		require.Equal(t, http.StatusBadRequest, recorder.Code)
@@ -186,7 +186,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).BecomeAuthor(
 			recorder,
-			newAuthorRequest(http.MethodPost, "/authors/me", `{"bio":"Пишу о книгах"}`, true),
+			newAuthorRequest(http.MethodPost, "/authors", `{"bio":"Пишу о книгах"}`, true),
 		)
 
 		require.Equal(t, http.StatusForbidden, recorder.Code)
@@ -200,122 +200,9 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).BecomeAuthor(
 			recorder,
-			newAuthorRequest(http.MethodPost, "/authors/me", `{"bio":"Пишу о книгах"}`, false),
+			newAuthorRequest(http.MethodPost, "/authors", `{"bio":"Пишу о книгах"}`, false),
 		)
 
 		require.Equal(t, http.StatusUnauthorized, recorder.Code)
-	})
-}
-
-func TestAuthorHandler_GetMeAuthor(t *testing.T) {
-	t.Parallel()
-
-	userID := testUserID
-	category := "Игры"
-	author := &dto.AuthorMeResponse{ID: userID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу об играх", Category: &category}
-
-	t.Run("returns author block", func(t *testing.T) {
-		t.Parallel()
-
-		uc := mock_delivery_http.NewMockAuthorUsecase(t)
-		uc.EXPECT().GetAuthor(mock.Anything, userID).Return(author, nil)
-
-		recorder := httptest.NewRecorder()
-		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), nil).GetMeAuthor(
-			recorder,
-			newAuthorRequest(http.MethodGet, "/authors/me", "", true),
-		)
-
-		require.Equal(t, http.StatusOK, recorder.Code)
-
-		var got dto.AuthorMeResponse
-		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &got))
-		require.Equal(t, *author, got)
-	})
-
-	t.Run("not an author", func(t *testing.T) {
-		t.Parallel()
-
-		uc := mock_delivery_http.NewMockAuthorUsecase(t)
-		uc.EXPECT().GetAuthor(mock.Anything, userID).Return(nil, authorWrapped(identityuc.ErrAuthorNotFound))
-
-		recorder := httptest.NewRecorder()
-		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), nil).GetMeAuthor(
-			recorder,
-			newAuthorRequest(http.MethodGet, "/authors/me", "", true),
-		)
-
-		require.Equal(t, http.StatusNotFound, recorder.Code)
-	})
-
-	t.Run("unauthorized", func(t *testing.T) {
-		t.Parallel()
-
-		uc := mock_delivery_http.NewMockAuthorUsecase(t)
-
-		recorder := httptest.NewRecorder()
-		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), nil).GetMeAuthor(
-			recorder,
-			newAuthorRequest(http.MethodGet, "/authors/me", "", false),
-		)
-
-		require.Equal(t, http.StatusUnauthorized, recorder.Code)
-	})
-}
-
-func TestAuthorHandler_EditAuthor(t *testing.T) {
-	t.Parallel()
-
-	userID := testUserID
-	category := "Образование"
-	author := &dto.AuthorMeResponse{ID: userID, Username: "ivan001", Nickname: "Иван", Bio: "Новое био", Category: &category}
-
-	t.Run("replaces bio and category", func(t *testing.T) {
-		t.Parallel()
-
-		uc := mock_delivery_http.NewMockAuthorUsecase(t)
-		uc.EXPECT().UpdateAuthor(mock.Anything, userID, dto.AuthorCreateRequest{Bio: "Новое био", Category: &category}).Return(author, nil)
-
-		recorder := httptest.NewRecorder()
-		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).EditAuthor(
-			recorder,
-			newAuthorRequest(http.MethodPut, "/authors/me", `{"bio":"Новое био","category":"Образование"}`, true),
-		)
-
-		require.Equal(t, http.StatusOK, recorder.Code)
-
-		var got dto.AuthorMeResponse
-		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &got))
-		require.Equal(t, *author, got)
-	})
-
-	t.Run("empty bio", func(t *testing.T) {
-		t.Parallel()
-
-		uc := mock_delivery_http.NewMockAuthorUsecase(t)
-
-		recorder := httptest.NewRecorder()
-		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).EditAuthor(
-			recorder,
-			newAuthorRequest(http.MethodPut, "/authors/me", `{"bio":""}`, true),
-		)
-
-		require.Equal(t, http.StatusBadRequest, recorder.Code)
-	})
-
-	t.Run("not an author", func(t *testing.T) {
-		t.Parallel()
-
-		uc := mock_delivery_http.NewMockAuthorUsecase(t)
-		uc.EXPECT().UpdateAuthor(mock.Anything, userID, dto.AuthorCreateRequest{Bio: "Новое био"}).
-			Return(nil, authorWrapped(identityuc.ErrAuthorNotFound))
-
-		recorder := httptest.NewRecorder()
-		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).EditAuthor(
-			recorder,
-			newAuthorRequest(http.MethodPut, "/authors/me", `{"bio":"Новое био"}`, true),
-		)
-
-		require.Equal(t, http.StatusNotFound, recorder.Code)
 	})
 }

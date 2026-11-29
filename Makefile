@@ -10,7 +10,7 @@ export PATH := $(GOBIN):$(PATH)
 
 PROTO_FILES := $(shell find $(PROTO_ROOT) -name '*.proto' | sed 's|^$(PROTO_ROOT)/||' | sort)
 
-.PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content reindex-posts swagger-monetization
+.PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content reindex-posts swagger-monetization backfill-search-text
 
 # Генерирует Go-код в pkg/proto.
 # protoc должен быть установлен отдельно; плагины ставятся make tools.
@@ -41,12 +41,16 @@ swagger-identity:
 
 swagger-content:
 	@mkdir -p docs/content
-$(SWAG) init -g cmd/content/main.go -o docs/content $(SWAG_FLAGS) --tags posts
+	$(SWAG) init -g cmd/content/main.go -o docs/content $(SWAG_FLAGS) --tags posts
 
 swagger-monetization:
 	@mkdir -p docs/monetization
-$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions
+	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions
 
 # Пересчитывает post.search_text у существующих постов санитайзером из pkg/sanitizer
 reindex-posts:
 	go run ./cmd/reindex-posts --config-file=configs/content.yaml
+
+# Заполняет post.search_text у существующих постов батчами
+backfill-search-text:
+	go run ./cmd/backfill-search-text --config-file=configs/content.yaml

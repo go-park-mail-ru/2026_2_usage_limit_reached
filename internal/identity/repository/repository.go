@@ -80,6 +80,81 @@ func (r *Repository) UpdateNickname(ctx context.Context, id uuid.UUID, nickname 
 	return updated, nil
 }
 
+func (r *Repository) UpdateProfile(ctx context.Context, upd models.ProfileUpdate) (*models.ProfileUpdateResult, error) {
+	const (
+		updateNicknameQuery = `
+			UPDATE "user"
+			SET nickname = $2
+			WHERE id = $1
+			RETURNING nickname
+		`
+		updateAuthorQuery = `
+			UPDATE author
+			SET bio = $2, category = $3
+			WHERE id = $1
+			RETURNING bio, category
+		`
+		selectAuthorQuery = `
+			SELECT bio, category
+			FROM author
+			WHERE id = $1
+		`
+	)
+
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "update profile"),
+		slog.String("userID", upd.UserID.String()),
+		slog.Bool("updateAuthor", upd.Author != nil),
+	)
+
+	result := &models.ProfileUpdateResult{}
+
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, updateNicknameQuery, upd.UserID, upd.Nickname).Scan(&result.Nickname); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return models.ErrUserNotFound
+			}
+
+			return fmt.Errorf("update profile error: %w", err)
+		}
+
+		if upd.Author != nil {
+			var author models.ProfileAuthor
+
+			err := tx.QueryRow(ctx, updateAuthorQuery, upd.UserID, upd.Author.Bio, upd.Author.Category).
+				Scan(&author.Bio, &author.Category)
+			switch {
+			case err == nil:
+				result.Author = &author
+			case errors.Is(err, pgx.ErrNoRows):
+				return models.ErrAuthorNotFound
+			default:
+				return fmt.Errorf("update profile author error: %w", err)
+			}
+
+			return nil
+		}
+
+		var author models.ProfileAuthor
+
+		err := tx.QueryRow(ctx, selectAuthorQuery, upd.UserID).Scan(&author.Bio, &author.Category)
+		switch {
+		case err == nil:
+			result.Author = &author
+		case errors.Is(err, pgx.ErrNoRows):
+		default:
+			return fmt.Errorf("select profile author error: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return result, nil
+}
+
 func (r *Repository) UpdateAvatarKey(ctx context.Context, id uuid.UUID, key *string) (*string, error) {
 	const query = `
 		UPDATE "user" AS u
@@ -165,6 +240,65 @@ func (r *Repository) GetUserByUsername(ctx context.Context, username string) (*m
 
 func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
 	return r.getUser(ctx, EmailField, email)
+}
+
+const profileSelect = `
+	SELECT u.id, u.username, u.nickname, u.email, u.avatar_key, u.status, u.created_at, u.updated_at,
+	       a.bio, a.category
+	FROM "user" u
+	LEFT JOIN author a ON a.id = u.id
+`
+
+func (r *Repository) GetProfileByID(ctx context.Context, id uuid.UUID) (*models.Profile, error) {
+	r.logger.LogAttrs(ctx, slog.LevelDebug, "executing query",
+		slog.String("op", "get profile by id"),
+		slog.String("id", id.String()),
+	)
+
+	return scanProfile(r.pool.QueryRow(ctx, profileSelect+` WHERE u.id = $1`, id))
+}
+
+func (r *Repository) GetProfileByUsername(ctx context.Context, username string) (*models.Profile, error) {
+	r.logger.LogAttrs(ctx, slog.LevelDebug, "executing query",
+		slog.String("op", "get profile by username"),
+		slog.String("username", username),
+	)
+
+	return scanProfile(r.pool.QueryRow(ctx, profileSelect+` WHERE u.username = $1`, username))
+}
+
+func scanProfile(row pgx.Row) (*models.Profile, error) {
+	var (
+		profile  models.Profile
+		bio      *string
+		category *string
+	)
+
+	err := row.Scan(
+		&profile.User.ID,
+		&profile.User.Username,
+		&profile.User.Nickname,
+		&profile.User.Email,
+		&profile.User.AvatarKey,
+		&profile.User.Status,
+		&profile.User.CreatedAt,
+		&profile.User.UpdatedAt,
+		&bio,
+		&category,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, models.ErrUserNotFound
+		}
+
+		return nil, fmt.Errorf("get profile error: %w", err)
+	}
+
+	if bio != nil {
+		profile.Author = &models.ProfileAuthor{Bio: *bio, Category: category}
+	}
+
+	return &profile, nil
 }
 
 func (r *Repository) getUser(ctx context.Context, field string, v any) (*models.User, error) {

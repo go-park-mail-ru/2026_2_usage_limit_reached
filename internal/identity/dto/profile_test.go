@@ -36,7 +36,9 @@ func TestUpdateProfileRequest_Validate(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "Valid", req: dto.UpdateProfileRequest{Nickname: "Nick"}},
+		{name: "Valid with author", req: dto.UpdateProfileRequest{Nickname: "Nick", Author: &dto.AuthorCreateRequest{Bio: "Пишу о книгах"}}},
 		{name: "Empty nickname", req: dto.UpdateProfileRequest{Nickname: "  "}, wantErr: true},
+		{name: "Invalid author bio", req: dto.UpdateProfileRequest{Nickname: "Nick", Author: &dto.AuthorCreateRequest{Bio: ""}}, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -74,6 +76,14 @@ func TestToProfileResponse(t *testing.T) {
 		require.Equal(t, profileUserID, got.User.ID)
 		require.Equal(t, profileTime, got.User.CreatedAt)
 		require.Equal(t, &avatar, got.User.AvatarURL)
+	})
+
+	t.Run("Profile with author block", func(t *testing.T) {
+		author := &dto.AuthorResponse{Bio: "Пишу о книгах"}
+
+		got := dto.ToProfileResponse(newProfile(), nil, author)
+
+		require.Equal(t, author, got.Author)
 	})
 }
 

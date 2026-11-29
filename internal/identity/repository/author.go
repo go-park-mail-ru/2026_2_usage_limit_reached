@@ -10,11 +10,12 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func (r *Repository) SearchAuthors(ctx context.Context, query string, categories []string, cursor *dto.AuthorSearchCursor, limit int) ([]*models.Author, error) {
+func (r *Repository) SearchAuthors(ctx context.Context, query string, categories []string, cursor *dto.AuthorSearchCursor, limit int) ([]*models.AuthorCard, error) {
 	var (
 		nickname *string
 		id       *uuid.UUID
@@ -31,7 +32,7 @@ func (r *Repository) SearchAuthors(ctx context.Context, query string, categories
 	args := make([]any, 0, 5)
 
 	if query != "" {
-		args = append(args, "%"+escapeLike(query)+"%")
+		args = append(args, "%"+util.EscapeLike(query)+"%")
 		sqlQuery += fmt.Sprintf(" AND (u.username ILIKE $%d OR u.nickname ILIKE $%d)", len(args), len(args))
 	}
 
@@ -65,9 +66,9 @@ func (r *Repository) SearchAuthors(ctx context.Context, query string, categories
 	}
 	defer rows.Close()
 
-	authors := make([]*models.Author, 0)
+	authors := make([]*models.AuthorCard, 0)
 	for rows.Next() {
-		var author models.Author
+		var author models.AuthorCard
 		if err := rows.Scan(&author.ID, &author.Username, &author.Nickname, &author.Bio, &author.AvatarKey); err != nil {
 			return nil, fmt.Errorf("search authors scan error: %w", err)
 		}
@@ -82,7 +83,7 @@ func (r *Repository) SearchAuthors(ctx context.Context, query string, categories
 	return authors, nil
 }
 
-func (r *Repository) CreateAuthor(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.Author, error) {
+func (r *Repository) CreateAuthor(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.AuthorCard, error) {
 	const insert = `
 		INSERT INTO author (id, bio, category)
 		VALUES ($1, $2, $3)
@@ -104,7 +105,7 @@ func (r *Repository) CreateAuthor(ctx context.Context, id uuid.UUID, bio string,
 		return nil, fmt.Errorf("create author error: %w", err)
 	}
 
-	var author models.Author
+	var author models.AuthorCard
 	err := r.pool.QueryRow(ctx, selectAuthor, id).Scan(
 		&author.ID, &author.Username, &author.Nickname, &author.Bio, &author.Category,
 	)
@@ -117,68 +118,4 @@ func (r *Repository) CreateAuthor(ctx context.Context, id uuid.UUID, bio string,
 	}
 
 	return &author, nil
-}
-
-func (r *Repository) GetAuthorByID(ctx context.Context, id uuid.UUID) (*models.Author, error) {
-	const query = `
-		SELECT a.id, u.username, u.nickname, a.bio, a.category
-		FROM author a
-		JOIN "user" u ON u.id = a.id
-		WHERE a.id = $1
-	`
-
-	r.logger.DebugContext(ctx, "executing query",
-		slog.String("op", "get author"),
-		slog.String("author_id", id.String()),
-	)
-
-	var author models.Author
-	err := r.pool.QueryRow(ctx, query, id).Scan(
-		&author.ID, &author.Username, &author.Nickname, &author.Bio, &author.Category,
-	)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, models.ErrAuthorNotFound
-		}
-
-		return nil, fmt.Errorf("get author error: %w", err)
-	}
-
-	return &author, nil
-}
-
-func (r *Repository) UpdateAuthorDetails(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.Author, error) {
-	const query = `
-		WITH upd AS (
-			UPDATE author SET bio = $2, category = $3
-			WHERE id = $1
-			RETURNING id, bio, category
-		)
-		SELECT upd.id, u.username, u.nickname, upd.bio, upd.category
-		FROM upd
-		JOIN "user" u ON u.id = upd.id
-	`
-
-	r.logger.DebugContext(ctx, "executing query",
-		slog.String("op", "update author details"),
-		slog.String("author_id", id.String()),
-	)
-
-	var author models.Author
-	err := r.pool.QueryRow(ctx, query, id, bio, category).Scan(
-		&author.ID, &author.Username, &author.Nickname, &author.Bio, &author.Category,
-	)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, models.ErrAuthorNotFound
-		}
-
-		return nil, fmt.Errorf("update author details error: %w", err)
-	}
-
-	return &author, nil
-}
-
-func escapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
 }

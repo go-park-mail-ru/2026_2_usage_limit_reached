@@ -27,18 +27,16 @@ type CSRFHandler interface {
 type AuthorHandler interface {
 	SearchAuthors(w http.ResponseWriter, r *http.Request)
 	BecomeAuthor(w http.ResponseWriter, r *http.Request)
-	GetMeAuthor(w http.ResponseWriter, r *http.Request)
-	EditAuthor(w http.ResponseWriter, r *http.Request)
 }
 
-type Router struct {
+type Handlers struct {
 	Auth    AuthHandler
 	Profile ProfileHandler
 	CSRF    CSRFHandler
 	Author  AuthorHandler
 }
 
-func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
+func RegisterRoutes(public *mux.Router, private *mux.Router, deps Handlers) {
 	public.HandleFunc("/signup", deps.Auth.Register).Methods(http.MethodPost, http.MethodOptions)
 	public.HandleFunc("/login", deps.Auth.Login).Methods(http.MethodPost, http.MethodOptions)
 	public.HandleFunc("/csrf", deps.CSRF.GetToken).Methods(http.MethodGet, http.MethodOptions)
@@ -50,7 +48,5 @@ func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
 	private.HandleFunc("/profile/me", deps.Profile.UpdateMyProfile).Methods(http.MethodPut, http.MethodOptions)
 	private.HandleFunc("/profile/me/avatar", deps.Profile.UploadAvatar).Methods(http.MethodPut, http.MethodOptions)
 	private.HandleFunc("/profile/me/avatar", deps.Profile.DeleteAvatar).Methods(http.MethodDelete, http.MethodOptions)
-	private.HandleFunc("/authors/me", deps.Author.BecomeAuthor).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/authors/me", deps.Author.GetMeAuthor).Methods(http.MethodGet, http.MethodOptions)
-	private.HandleFunc("/authors/me", deps.Author.EditAuthor).Methods(http.MethodPut, http.MethodOptions)
+	private.HandleFunc("/authors", deps.Author.BecomeAuthor).Methods(http.MethodPost, http.MethodOptions)
 }

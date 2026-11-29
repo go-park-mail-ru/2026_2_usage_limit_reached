@@ -96,7 +96,12 @@ type AuthorMeResponse struct {
 	Category *string   `json:"category" example:"Творчество"`
 }
 
-func ToAuthorSearchItem(author *models.Author, avatarURL *string) *AuthorSearchItem {
+type AuthorResponse struct {
+	Bio      string  `json:"bio" example:"Пишу о книгах"`
+	Category *string `json:"category,omitempty" example:"Творчество"`
+}
+
+func ToAuthorSearchItem(author *models.AuthorCard, avatarURL *string) *AuthorSearchItem {
 	if author == nil {
 		return nil
 	}
@@ -110,7 +115,7 @@ func ToAuthorSearchItem(author *models.Author, avatarURL *string) *AuthorSearchI
 	}
 }
 
-func ToAuthorMeResponse(author *models.Author) *AuthorMeResponse {
+func ToAuthorMeResponse(author *models.AuthorCard) *AuthorMeResponse {
 	if author == nil {
 		return nil
 	}
@@ -119,6 +124,17 @@ func ToAuthorMeResponse(author *models.Author) *AuthorMeResponse {
 		ID:       author.ID,
 		Username: author.Username,
 		Nickname: author.Nickname,
+		Bio:      author.Bio,
+		Category: author.Category,
+	}
+}
+
+func ToAuthorResponse(author *models.ProfileAuthor) *AuthorResponse {
+	if author == nil {
+		return nil
+	}
+
+	return &AuthorResponse{
 		Bio:      author.Bio,
 		Category: author.Category,
 	}

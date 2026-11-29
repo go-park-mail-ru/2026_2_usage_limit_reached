@@ -20,7 +20,7 @@ var (
 	noID         = (*uuid.UUID)(nil)
 )
 
-func authorRows(items []*models.Author) *pgxmock.Rows {
+func authorRows(items []*models.AuthorCard) *pgxmock.Rows {
 	rows := pgxmock.NewRows(authorCols)
 	for _, item := range items {
 		rows.AddRow(item.ID, item.Username, item.Nickname, item.Bio, item.AvatarKey)
@@ -34,7 +34,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 
 	t.Run("by query, first page", func(t *testing.T) {
 		repo, pool := newTestRepository(t)
-		author := &models.Author{ID: firstID, Username: "ivan", Nickname: "Иван", Bio: "Био", AvatarKey: &avatarKey}
+		author := &models.AuthorCard{ID: firstID, Username: "ivan", Nickname: "Иван", Bio: "Био", AvatarKey: &avatarKey}
 
 		pool.ExpectQuery(testutils.SQLInOrder(
 			"SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key",
@@ -46,12 +46,12 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			"LIMIT $4",
 		)).
 			WithArgs("%иван%", noNickname, noID, 21).
-			WillReturnRows(authorRows([]*models.Author{author}))
+			WillReturnRows(authorRows([]*models.AuthorCard{author}))
 
 		got, err := repo.SearchAuthors(context.Background(), "иван", nil, nil, 21)
 
 		require.NoError(t, err)
-		require.Equal(t, []*models.Author{author}, got)
+		require.Equal(t, []*models.AuthorCard{author}, got)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 
@@ -59,7 +59,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 		repo, pool := newTestRepository(t)
 		categories := []string{"Творчество", "Образование"}
 		cursor := &dto.AuthorSearchCursor{Nickname: "иван", ID: firstID}
-		author := &models.Author{ID: firstID, Username: "ivan", Nickname: "Иван 2", Bio: "Био"}
+		author := &models.AuthorCard{ID: firstID, Username: "ivan", Nickname: "Иван 2", Bio: "Био"}
 
 		pool.ExpectQuery(testutils.SQLInOrder(
 			"SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key",
@@ -71,12 +71,12 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			"LIMIT $4",
 		)).
 			WithArgs(categories, &cursor.Nickname, &cursor.ID, 21).
-			WillReturnRows(authorRows([]*models.Author{author}))
+			WillReturnRows(authorRows([]*models.AuthorCard{author}))
 
 		got, err := repo.SearchAuthors(context.Background(), "", categories, cursor, 21)
 
 		require.NoError(t, err)
-		require.Equal(t, []*models.Author{author}, got)
+		require.Equal(t, []*models.AuthorCard{author}, got)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 
@@ -131,7 +131,7 @@ func TestRepository_CreateAuthor(t *testing.T) {
 		got, err := repo.CreateAuthor(context.Background(), authorID, "Пишу о книгах", &category)
 
 		require.NoError(t, err)
-		require.Equal(t, &models.Author{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, got)
+		require.Equal(t, &models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, got)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 
@@ -164,97 +164,6 @@ func TestRepository_CreateAuthor(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, "Старое био", got.Bio)
-		require.NoError(t, pool.ExpectationsWereMet())
-	})
-}
-
-func TestRepository_GetAuthorByID(t *testing.T) {
-	authorID := uuid.New()
-	category := "Игры"
-
-	query := testutils.SQLInOrder(
-		"SELECT a.id, u.username, u.nickname, a.bio, a.category",
-		`JOIN "user" u ON u.id = a.id`,
-		"WHERE a.id = $1",
-	)
-
-	t.Run("found", func(t *testing.T) {
-		repo, pool := newTestRepository(t)
-		pool.ExpectQuery(query).
-			WithArgs(authorID).
-			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Пишу об играх", &category))
-
-		got, err := repo.GetAuthorByID(context.Background(), authorID)
-
-		require.NoError(t, err)
-		require.Equal(t, &models.Author{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу об играх", Category: &category}, got)
-		require.NoError(t, pool.ExpectationsWereMet())
-	})
-
-	t.Run("not found", func(t *testing.T) {
-		repo, pool := newTestRepository(t)
-		pool.ExpectQuery(query).
-			WithArgs(authorID).
-			WillReturnRows(pgxmock.NewRows(authorMeCols))
-
-		got, err := repo.GetAuthorByID(context.Background(), authorID)
-
-		require.ErrorIs(t, err, models.ErrAuthorNotFound)
-		require.Nil(t, got)
-		require.NoError(t, pool.ExpectationsWereMet())
-	})
-}
-
-func TestRepository_UpdateAuthorDetails(t *testing.T) {
-	authorID := uuid.New()
-	category := "Игры"
-
-	updateQuery := testutils.SQLInOrder(
-		"WITH upd AS (",
-		"UPDATE author SET bio = $2, category = $3",
-		"WHERE id = $1",
-		"RETURNING id, bio, category",
-		")",
-		"SELECT upd.id, u.username, u.nickname, upd.bio, upd.category",
-		`JOIN "user" u ON u.id = upd.id`,
-	)
-
-	t.Run("updates and returns block", func(t *testing.T) {
-		repo, pool := newTestRepository(t)
-		pool.ExpectQuery(updateQuery).
-			WithArgs(authorID, "Новое био", &category).
-			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Новое био", &category))
-
-		got, err := repo.UpdateAuthorDetails(context.Background(), authorID, "Новое био", &category)
-
-		require.NoError(t, err)
-		require.Equal(t, &models.Author{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Новое био", Category: &category}, got)
-		require.NoError(t, pool.ExpectationsWereMet())
-	})
-
-	t.Run("clears category", func(t *testing.T) {
-		repo, pool := newTestRepository(t)
-		pool.ExpectQuery(updateQuery).
-			WithArgs(authorID, "Новое био", noCategory).
-			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Новое био", nil))
-
-		got, err := repo.UpdateAuthorDetails(context.Background(), authorID, "Новое био", nil)
-
-		require.NoError(t, err)
-		require.Nil(t, got.Category)
-		require.NoError(t, pool.ExpectationsWereMet())
-	})
-
-	t.Run("author row not found", func(t *testing.T) {
-		repo, pool := newTestRepository(t)
-		pool.ExpectQuery(updateQuery).
-			WithArgs(authorID, "Новое био", &category).
-			WillReturnRows(pgxmock.NewRows(authorMeCols))
-
-		got, err := repo.UpdateAuthorDetails(context.Background(), authorID, "Новое био", &category)
-
-		require.ErrorIs(t, err, models.ErrAuthorNotFound)
-		require.Nil(t, got)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 }

@@ -1206,6 +1206,74 @@ func (_c *MockRepository_GetPost_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// GetPostAccessRequirements provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error) {
+	ret := _mock.Called(ctx, postIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostAccessRequirements")
+	}
+
+	var r0 map[uuid.UUID]*uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)); ok {
+		return returnFunc(ctx, postIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) map[uuid.UUID]*uuid.UUID); ok {
+		r0 = returnFunc(ctx, postIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID]*uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, postIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPostAccessRequirements_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostAccessRequirements'
+type MockRepository_GetPostAccessRequirements_Call struct {
+	*mock.Call
+}
+
+// GetPostAccessRequirements is a helper method to define mock.On call
+//   - ctx context.Context
+//   - postIDs []uuid.UUID
+func (_e *MockRepository_Expecter) GetPostAccessRequirements(ctx any, postIDs any) *MockRepository_GetPostAccessRequirements_Call {
+	return &MockRepository_GetPostAccessRequirements_Call{Call: _e.mock.On("GetPostAccessRequirements", ctx, postIDs)}
+}
+
+func (_c *MockRepository_GetPostAccessRequirements_Call) Run(run func(ctx context.Context, postIDs []uuid.UUID)) *MockRepository_GetPostAccessRequirements_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPostAccessRequirements_Call) Return(uUIDToUUID map[uuid.UUID]*uuid.UUID, err error) *MockRepository_GetPostAccessRequirements_Call {
+	_c.Call.Return(uUIDToUUID, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPostAccessRequirements_Call) RunAndReturn(run func(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)) *MockRepository_GetPostAccessRequirements_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetUserNewPosts provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	ret := _mock.Called(ctx, userID, authorID, cursor, limit)

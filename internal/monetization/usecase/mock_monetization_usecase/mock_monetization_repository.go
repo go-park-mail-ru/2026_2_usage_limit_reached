@@ -457,6 +457,160 @@ func (_c *MockMonetizationRepository_FailSubscriptionPurchase_Call) RunAndReturn
 	return _c
 }
 
+// GetActiveSubscriptions provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error) {
+	ret := _mock.Called(ctx, readerID, authorIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetActiveSubscriptions")
+	}
+
+	var r0 map[uuid.UUID]*models.CurrentSubscription
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)); ok {
+		return returnFunc(ctx, readerID, authorIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID) map[uuid.UUID]*models.CurrentSubscription); ok {
+		r0 = returnFunc(ctx, readerID, authorIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID]*models.CurrentSubscription)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, readerID, authorIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetActiveSubscriptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetActiveSubscriptions'
+type MockMonetizationRepository_GetActiveSubscriptions_Call struct {
+	*mock.Call
+}
+
+// GetActiveSubscriptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - readerID uuid.UUID
+//   - authorIDs []uuid.UUID
+func (_e *MockMonetizationRepository_Expecter) GetActiveSubscriptions(ctx any, readerID any, authorIDs any) *MockMonetizationRepository_GetActiveSubscriptions_Call {
+	return &MockMonetizationRepository_GetActiveSubscriptions_Call{Call: _e.mock.On("GetActiveSubscriptions", ctx, readerID, authorIDs)}
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscriptions_Call) Run(run func(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID)) *MockMonetizationRepository_GetActiveSubscriptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscriptions_Call) Return(uUIDToCurrentSubscription map[uuid.UUID]*models.CurrentSubscription, err error) *MockMonetizationRepository_GetActiveSubscriptions_Call {
+	_c.Call.Return(uUIDToCurrentSubscription, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscriptions_Call) RunAndReturn(run func(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)) *MockMonetizationRepository_GetActiveSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetLowestOpenTierPrice provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error) {
+	ret := _mock.Called(ctx, authorID, minPrice, abovePrice)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetLowestOpenTierPrice")
+	}
+
+	var r0 *int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64, *int64) (*int64, error)); ok {
+		return returnFunc(ctx, authorID, minPrice, abovePrice)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64, *int64) *int64); ok {
+		r0 = returnFunc(ctx, authorID, minPrice, abovePrice)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*int64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int64, *int64) error); ok {
+		r1 = returnFunc(ctx, authorID, minPrice, abovePrice)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetLowestOpenTierPrice_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetLowestOpenTierPrice'
+type MockMonetizationRepository_GetLowestOpenTierPrice_Call struct {
+	*mock.Call
+}
+
+// GetLowestOpenTierPrice is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - minPrice int64
+//   - abovePrice *int64
+func (_e *MockMonetizationRepository_Expecter) GetLowestOpenTierPrice(ctx any, authorID any, minPrice any, abovePrice any) *MockMonetizationRepository_GetLowestOpenTierPrice_Call {
+	return &MockMonetizationRepository_GetLowestOpenTierPrice_Call{Call: _e.mock.On("GetLowestOpenTierPrice", ctx, authorID, minPrice, abovePrice)}
+}
+
+func (_c *MockMonetizationRepository_GetLowestOpenTierPrice_Call) Run(run func(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64)) *MockMonetizationRepository_GetLowestOpenTierPrice_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		var arg3 *int64
+		if args[3] != nil {
+			arg3 = args[3].(*int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetLowestOpenTierPrice_Call) Return(n *int64, err error) *MockMonetizationRepository_GetLowestOpenTierPrice_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetLowestOpenTierPrice_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error)) *MockMonetizationRepository_GetLowestOpenTierPrice_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetReceivedDonations provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) GetReceivedDonations(ctx context.Context, authorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error) {
 	ret := _mock.Called(ctx, authorID, cursor, limit)
@@ -793,6 +947,74 @@ func (_c *MockMonetizationRepository_GetSubscriptionTiers_Call) Return(subscript
 }
 
 func (_c *MockMonetizationRepository_GetSubscriptionTiers_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) ([]*models.SubscriptionTier, error)) *MockMonetizationRepository_GetSubscriptionTiers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetSubscriptionTiersByIDs provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error) {
+	ret := _mock.Called(ctx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetSubscriptionTiersByIDs")
+	}
+
+	var r0 map[uuid.UUID]*models.SubscriptionTier
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error)); ok {
+		return returnFunc(ctx, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) map[uuid.UUID]*models.SubscriptionTier); ok {
+		r0 = returnFunc(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID]*models.SubscriptionTier)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetSubscriptionTiersByIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetSubscriptionTiersByIDs'
+type MockMonetizationRepository_GetSubscriptionTiersByIDs_Call struct {
+	*mock.Call
+}
+
+// GetSubscriptionTiersByIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []uuid.UUID
+func (_e *MockMonetizationRepository_Expecter) GetSubscriptionTiersByIDs(ctx any, ids any) *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call {
+	return &MockMonetizationRepository_GetSubscriptionTiersByIDs_Call{Call: _e.mock.On("GetSubscriptionTiersByIDs", ctx, ids)}
+}
+
+func (_c *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call) Run(run func(ctx context.Context, ids []uuid.UUID)) *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call) Return(uUIDToSubscriptionTier map[uuid.UUID]*models.SubscriptionTier, err error) *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call {
+	_c.Call.Return(uUIDToSubscriptionTier, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error)) *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }

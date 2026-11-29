@@ -19,15 +19,7 @@ const (
 	subscriptionTierCurrency   = "RUB"
 )
 
-func (r *MonetizationRepository) CreateSubscriptionTier(
-	ctx context.Context,
-	authorID uuid.UUID,
-	req dto.CreateSubscriptionTierRequest,
-) (*models.SubscriptionTier, error) {
-	if authorID == uuid.Nil || req.Name == "" || req.Description == "" || req.PriceMinor <= 0 {
-		return nil, models.ErrSubscriptionTierValidation
-	}
-
+func (r *MonetizationRepository) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*models.SubscriptionTier, error) {
 	tier := &models.SubscriptionTier{
 		AuthorID:    authorID,
 		Name:        req.Name,
@@ -108,16 +100,7 @@ func (r *MonetizationRepository) CreateSubscriptionTier(
 	return tier, nil
 }
 
-func (r *MonetizationRepository) UpdateSubscriptionTier(
-	ctx context.Context,
-	authorID, tierID uuid.UUID,
-	req dto.UpdateSubscriptionTierRequest,
-) (*models.SubscriptionTier, error) {
-	if authorID == uuid.Nil || tierID == uuid.Nil || req.Name == "" || req.Description == "" ||
-		req.PriceMinor <= 0 || (req.Status != "open" && req.Status != "archived") {
-		return nil, models.ErrSubscriptionTierValidation
-	}
-
+func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, authorID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*models.SubscriptionTier, error) {
 	tier := &models.SubscriptionTier{}
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		const selectTier = `
@@ -229,6 +212,10 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(
 			WHERE id = $1 AND author_id = $2
 			RETURNING retired_at, updated_at
 		`
+		if req.Status == "archived" {
+			req.Name = tier.Name
+			req.Description = tier.Description
+		}
 		if err := tx.QueryRow(ctx, updateTier, tierID, authorID, req.Name, req.Description, req.Status).
 			Scan(&tier.ArchivedAt, &tier.UpdatedAt); err != nil {
 			return mapSubscriptionTierConstraintError(err, false)
@@ -537,4 +524,126 @@ func scanSubscriptionTiers(rows pgx.Rows) ([]*models.SubscriptionTier, error) {
 	}
 
 	return tiers, nil
+}
+
+func (r *MonetizationRepository) GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error) {
+	const query = `
+		SELECT
+			st.id, st.author_id, st.name, st.description,
+			bp.amount_minor, bp.currency,
+			st.retired_at, st.created_at, st.updated_at
+		FROM subscription_type st
+		JOIN LATERAL (
+			SELECT amount_minor, currency
+			FROM billing_plan
+			WHERE subscription_type_id = st.id
+				AND interval_unit = 'day'
+				AND interval_count = 30
+				AND currency = 'RUB'
+			ORDER BY retired_at NULLS FIRST, created_at DESC, id DESC
+			LIMIT 1
+		) bp ON TRUE
+		WHERE st.id = ANY($1)
+	`
+
+	rows, err := r.pool.Query(ctx, query, ids)
+	if err != nil {
+		return nil, fmt.Errorf("get subscription tiers by ids: %w", err)
+	}
+	tiers, err := scanSubscriptionTiers(rows)
+	if err != nil {
+		return nil, fmt.Errorf("scan subscription tiers by ids: %w", err)
+	}
+
+	result := make(map[uuid.UUID]*models.SubscriptionTier, len(tiers))
+	for _, tier := range tiers {
+		result[tier.ID] = tier
+	}
+
+	return result, nil
+}
+
+func (r *MonetizationRepository) GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error) {
+	const query = `
+		SELECT DISTINCT ON (st.author_id)
+			st.author_id,
+			s.id,
+			st.id,
+			st.name,
+			CASE WHEN st.retired_at IS NULL THEN 'open' ELSE 'archived' END,
+			bp.amount_minor,
+			bp.currency,
+			spe.period_end
+		FROM subscription_period_with_end spe
+		JOIN subscription s ON s.id = spe.subscription_id
+		JOIN billing_plan period_bp ON period_bp.id = spe.billing_plan_id
+		JOIN subscription_type st ON st.id = period_bp.subscription_type_id
+		JOIN LATERAL (
+			SELECT amount_minor, currency
+			FROM billing_plan
+			WHERE subscription_type_id = st.id
+				AND interval_unit = 'day'
+				AND interval_count = 30
+				AND currency = 'RUB'
+			ORDER BY retired_at NULLS FIRST, created_at DESC, id DESC
+			LIMIT 1
+		) bp ON TRUE
+		WHERE s.user_id = $1
+			AND st.author_id = ANY($2)
+			AND spe.period_start <= now()
+			AND spe.period_end > now()
+			AND spe.revoked_at IS NULL
+		ORDER BY st.author_id, spe.period_start DESC, spe.created_at DESC, s.id DESC
+	`
+
+	rows, err := r.pool.Query(ctx, query, readerID, authorIDs)
+	if err != nil {
+		return nil, fmt.Errorf("get active subscriptions: %w", err)
+	}
+	defer rows.Close()
+
+	result := make(map[uuid.UUID]*models.CurrentSubscription)
+	for rows.Next() {
+		var authorID uuid.UUID
+		sub := &models.CurrentSubscription{}
+		if err := rows.Scan(&authorID, &sub.ID, &sub.TierID, &sub.TierName, &sub.TierStatus,
+			&sub.PriceMinor, &sub.Currency, &sub.PeriodEndsAt); err != nil {
+			return nil, fmt.Errorf("scan active subscription: %w", err)
+		}
+		result[authorID] = sub
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate active subscriptions: %w", err)
+	}
+
+	return result, nil
+}
+
+func (r *MonetizationRepository) GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error) {
+	const query = `
+		SELECT min(bp.amount_minor)
+		FROM subscription_type st
+		JOIN LATERAL (
+			SELECT amount_minor
+			FROM billing_plan
+			WHERE subscription_type_id = st.id
+				AND interval_unit = 'day'
+				AND interval_count = 30
+				AND currency = 'RUB'
+				AND retired_at IS NULL
+			ORDER BY created_at DESC, id DESC
+			LIMIT 1
+		) bp ON TRUE
+		WHERE st.author_id = $1
+			AND st.retired_at IS NULL
+			AND bp.amount_minor >= $2
+			AND ($3::bigint IS NULL OR bp.amount_minor > $3)
+	`
+
+	var price *int64
+	if err := r.pool.QueryRow(ctx, query, authorID, minPrice, abovePrice).Scan(&price); err != nil {
+		return nil, fmt.Errorf("get lowest open tier price: %w", err)
+	}
+
+	return price, nil
 }

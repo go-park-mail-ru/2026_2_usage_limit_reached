@@ -12,6 +12,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
+	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 )
 
@@ -64,11 +65,18 @@ type Repository interface {
 
 	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
+
+	GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)
 }
 
 type IdentityClient interface {
 	GetUsers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*identitycontracts.UserInfo, error)
 	GetUserByUsername(ctx context.Context, username string) (*identitycontracts.UserInfo, error)
+}
+
+type MonetizationClient interface {
+	CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []monetizationcontracts.AccessQuery, includeRestriction bool) (map[uuid.UUID]monetizationcontracts.AccessDecision, error)
+	ValidateTiers(ctx context.Context, authorID uuid.UUID, tierIDs []uuid.UUID) ([]monetizationcontracts.TierValidation, error)
 }
 
 // Проверка тела поста после санитайзинга. Интерфейс определен здесь, чтобы usecase не зависел от пакета validator целиком
@@ -89,6 +97,7 @@ type AttachmentLimiter interface {
 type ContentUsecase struct {
 	repo           Repository
 	identity       IdentityClient
+	monetization   MonetizationClient
 	sanitizer      *sanitizer.Sanitizer
 	bodyCheck      SanitizedBodyValidator
 	attLimits      AttachmentLimiter
@@ -100,6 +109,7 @@ type ContentUsecase struct {
 func New(
 	r Repository,
 	ic IdentityClient,
+	mc MonetizationClient,
 	s *sanitizer.Sanitizer,
 	v SanitizedBodyValidator,
 	abp string,
@@ -110,6 +120,7 @@ func New(
 	return &ContentUsecase{
 		repo:           r,
 		identity:       ic,
+		monetization:   mc,
 		sanitizer:      s,
 		bodyCheck:      v,
 		attLimits:      limits,

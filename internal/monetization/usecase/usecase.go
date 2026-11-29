@@ -37,6 +37,9 @@ type MonetizationRepository interface {
 	FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error
 	CancelSubscription(ctx context.Context, subscriptionID uuid.UUID) error
 	MarkPaid(ctx context.Context, paymentOrderID uuid.UUID) error
+	GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error)
+	GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)
+	GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error)
 }
 
 var repoErrors = []struct{ from, to error }{

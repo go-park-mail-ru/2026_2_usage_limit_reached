@@ -7,6 +7,7 @@ import (
 	"syscall"
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
+	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
 	contentconfig "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/config"
 	contenthttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http"
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
@@ -63,7 +64,16 @@ func Run(configPath string) error {
 	defer identityConn.Close()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
-	contentUc := contentuc.New(postRepo, identityClient, postSanitizer, valid, cfg.S3.PublicPath, valid, s3Client, appLogger)
+
+	monetizationConn, err := grpc.NewClient(cfg.Monetization.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("monetization client initialization error: %w", err)
+	}
+	defer monetizationConn.Close()
+
+	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
+
+	contentUc := contentuc.New(postRepo, identityClient, monetizationClient, postSanitizer, valid, cfg.S3.PublicPath, valid, s3Client, appLogger)
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 

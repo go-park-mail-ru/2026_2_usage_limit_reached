@@ -15,13 +15,11 @@ import (
 const (
 	subscriptionTierStatusOpen     = "open"
 	subscriptionTierStatusArchived = "archived"
+
+	accessCurrency = "RUB"
 )
 
 func (uc *MonetizationUsecase) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {
-	req = req.Normalize()
-	if err := req.Validate(uc.validator); err != nil {
-		return nil, fmt.Errorf("create subscription tier: %w: %w", ErrValidation, err)
-	}
 	if err := uc.checkActiveAuthor(ctx, authorID, "create subscription tier"); err != nil {
 		return nil, err
 	}
@@ -47,15 +45,7 @@ func (uc *MonetizationUsecase) CreateSubscriptionTier(ctx context.Context, autho
 	}, nil
 }
 
-func (uc *MonetizationUsecase) UpdateSubscriptionTier(
-	ctx context.Context,
-	authorID, tierID uuid.UUID,
-	req dto.UpdateSubscriptionTierRequest,
-) (*dto.SubscriptionTier, error) {
-	req = req.Normalize()
-	if err := req.Validate(uc.validator); err != nil {
-		return nil, fmt.Errorf("update subscription tier: %w: %w", ErrValidation, err)
-	}
+func (uc *MonetizationUsecase) UpdateSubscriptionTier(ctx context.Context, authorID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {
 	if err := uc.checkActiveAuthor(ctx, authorID, "update subscription tier"); err != nil {
 		return nil, err
 	}
@@ -269,12 +259,7 @@ func (uc *MonetizationUsecase) CreateSubscription(
 	}, nil
 }
 
-func (uc *MonetizationUsecase) compensatePaidSubscription(
-	ctx context.Context,
-	subscriptionID, orderID uuid.UUID,
-	reason string,
-	cause error,
-) error {
+func (uc *MonetizationUsecase) compensatePaidSubscription(ctx context.Context, subscriptionID, orderID uuid.UUID, reason string, cause error) error {
 	cancelErr := uc.repo.CancelSubscription(ctx, subscriptionID)
 	refundErr := uc.paymentRepo.RefundPaidOrder(ctx, orderID, reason)
 	return fmt.Errorf("compensate subscription purchase: %w", errors.Join(cause, cancelErr, refundErr))
@@ -294,4 +279,119 @@ func (uc *MonetizationUsecase) checkActiveAuthor(ctx context.Context, authorID u
 	}
 
 	return nil
+}
+
+func (uc *MonetizationUsecase) CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []dto.AccessQuery, includeRestriction bool) ([]dto.AccessDecision, error) {
+	tierIDs := make([]uuid.UUID, 0, len(queries))
+	authorIDs := make([]uuid.UUID, 0, len(queries))
+	for _, q := range queries {
+		tierIDs = append(tierIDs, q.RequiredTierID)
+		authorIDs = append(authorIDs, q.AuthorID)
+	}
+
+	tiers, err := uc.repo.GetSubscriptionTiersByIDs(ctx, tierIDs)
+	if err != nil {
+		return nil, mapRepoError("check access: get tiers", err)
+	}
+
+	var subs map[uuid.UUID]*models.CurrentSubscription
+	if viewerID != nil && *viewerID != uuid.Nil {
+		if subs, err = uc.repo.GetActiveSubscriptions(ctx, *viewerID, authorIDs); err != nil {
+			return nil, mapRepoError("check access: get subscriptions", err)
+		}
+	}
+
+	decisions := make([]dto.AccessDecision, 0, len(queries))
+	for _, q := range queries {
+		decision := dto.AccessDecision{PostID: q.PostID}
+
+		tier, ok := tiers[q.RequiredTierID]
+		if !ok || tier.AuthorID != q.AuthorID {
+			decisions = append(decisions, decision)
+			continue
+		}
+
+		if viewerID != nil && *viewerID == q.AuthorID {
+			decision.Allowed = true
+			decisions = append(decisions, decision)
+			continue
+		}
+
+		current := subs[q.AuthorID]
+		if current != nil && current.PriceMinor >= tier.PriceMinor {
+			decision.Allowed = true
+			decisions = append(decisions, decision)
+			continue
+		}
+
+		if includeRestriction {
+			restriction, err := uc.buildRestriction(ctx, tier, current)
+			if err != nil {
+				return nil, err
+			}
+			decision.Restriction = restriction
+		}
+		decisions = append(decisions, decision)
+	}
+
+	return decisions, nil
+}
+
+func (uc *MonetizationUsecase) buildRestriction(ctx context.Context, required *models.SubscriptionTier, current *models.CurrentSubscription) (*dto.AccessRestriction, error) {
+	var currentPrice *int64
+	if current != nil {
+		currentPrice = &current.PriceMinor
+	}
+
+	lowest, err := uc.repo.GetLowestOpenTierPrice(ctx, required.AuthorID, required.PriceMinor, currentPrice)
+	if err != nil {
+		return nil, mapRepoError("check access: get lowest price", err)
+	}
+
+	status := dto.TierStatusOpen
+	if required.ArchivedAt != nil {
+		status = dto.TierStatusArchived
+	}
+
+	restriction := &dto.AccessRestriction{
+		RequiredTier:              dto.SubscriptionTierReference{ID: required.ID, Name: required.Name, Status: status},
+		LowestAvailablePriceMinor: lowest,
+		Currency:                  accessCurrency,
+	}
+	if current != nil {
+		restriction.CurrentTier = &dto.SubscriptionTierReference{ID: current.TierID, Name: current.TierName}
+	}
+
+	switch {
+	case lowest == nil:
+		restriction.Reason = dto.ReasonNoEligibleTier
+	case current == nil:
+		restriction.Reason = dto.ReasonSubscriptionRequired
+	default:
+		restriction.Reason = dto.ReasonUpgradeRequired
+	}
+
+	return restriction, nil
+}
+
+func (uc *MonetizationUsecase) ValidateTiers(ctx context.Context, authorID uuid.UUID, tierIDs []uuid.UUID) ([]dto.TierValidation, error) {
+	tiers, err := uc.repo.GetSubscriptionTiersByIDs(ctx, tierIDs)
+	if err != nil {
+		return nil, mapRepoError("validate tiers: get tiers", err)
+	}
+
+	result := make([]dto.TierValidation, 0, len(tierIDs))
+	for _, id := range tierIDs {
+		item := dto.TierValidation{TierID: id}
+		if tier, ok := tiers[id]; ok && tier.AuthorID == authorID {
+			item.BelongsToAuthor = true
+			item.Status = dto.TierStatusOpen
+			if tier.ArchivedAt != nil {
+				item.Status = dto.TierStatusArchived
+			}
+		}
+		result = append(result, item)
+	}
+
+	return result, nil
 }

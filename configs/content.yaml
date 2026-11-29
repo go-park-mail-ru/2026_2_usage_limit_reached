@@ -8,6 +8,10 @@ identity:
   address: identity:50051
   timeout: 1s
 
+monetization:
+  address: monetization:50052
+  timeout: 1s
+
 postgres:
   host: db
   port: 5432

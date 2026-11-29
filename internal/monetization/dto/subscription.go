@@ -10,6 +10,15 @@ import (
 	"github.com/google/uuid"
 )
 
+const (
+	TierStatusOpen     = "open"
+	TierStatusArchived = "archived"
+
+	ReasonSubscriptionRequired = "subscription_required"
+	ReasonUpgradeRequired      = "upgrade_required"
+	ReasonNoEligibleTier       = "no_eligible_tier"
+)
+
 type SubscriptionTier struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
@@ -67,14 +76,16 @@ func (r UpdateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	if !v.IsValidSubscriptionTierStatus(r.Status) {
 		errs = append(errs, fmt.Errorf("invalid tier status"))
 	}
-	if !v.IsValidSubscriptionTierName(r.Name) {
-		errs = append(errs, fmt.Errorf("invalid tier name"))
-	}
-	if !v.IsValidSubscriptionTierDescription(r.Description) {
-		errs = append(errs, fmt.Errorf("invalid tier description"))
-	}
-	if !v.IsValidPaymentAmountMinor(r.PriceMinor) || !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
-		errs = append(errs, fmt.Errorf("invalid tier price"))
+	if r.Status == TierStatusOpen {
+		if !v.IsValidSubscriptionTierName(r.Name) {
+			errs = append(errs, fmt.Errorf("invalid tier name"))
+		}
+		if !v.IsValidSubscriptionTierDescription(r.Description) {
+			errs = append(errs, fmt.Errorf("invalid tier description"))
+		}
+		if !v.IsValidPaymentAmountMinor(r.PriceMinor) || !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
+			errs = append(errs, fmt.Errorf("invalid tier price"))
+		}
 	}
 	if len(errs) == 0 {
 		return nil
@@ -182,4 +193,30 @@ func (r UpdateSubscriptionTierRequest) Normalize() UpdateSubscriptionTierRequest
 	r.Name = strings.TrimSpace(r.Name)
 	r.Description = strings.TrimSpace(r.Description)
 	return r
+}
+
+type AccessQuery struct {
+	PostID         uuid.UUID
+	AuthorID       uuid.UUID
+	RequiredTierID uuid.UUID
+}
+
+type AccessRestriction struct {
+	Reason                    string
+	RequiredTier              SubscriptionTierReference
+	CurrentTier               *SubscriptionTierReference
+	LowestAvailablePriceMinor *int64
+	Currency                  string
+}
+
+type AccessDecision struct {
+	PostID      uuid.UUID
+	Allowed     bool
+	Restriction *AccessRestriction
+}
+
+type TierValidation struct {
+	TierID          uuid.UUID
+	BelongsToAuthor bool
+	Status          string
 }

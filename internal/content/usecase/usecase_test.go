@@ -32,7 +32,7 @@ var (
 	timedCursor   = &dto.TimedPostsCursor{PublishedOrUpdatedAt: postTime, PostID: postID}
 	popularCursor = &dto.PopularPostsCursor{Likes: 10, PublishedAt: postTime, PostID: postID}
 	postRequest   = dto.PostRequest{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
-	postModel     = models.Post{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
+	postModel     = models.Post{Title: "Мой первый пост", Body: "Текст поста", SearchText: "Текст поста", Status: "published"}
 )
 
 type listMethod struct {
@@ -95,28 +95,28 @@ func listMethods() []listMethod {
 		{
 			name: "GetNewPosts", nextCursor: timedNext,
 			expect: func(repo *mock_content_usecase.MockRepository, u *uuid.UUID, items []*dto.PostPreview, err error) {
-				repo.EXPECT().GetNewPosts(mock.Anything, u, timedCursor, pageLimit+1).Return(items, err)
+				repo.EXPECT().GetNewPosts(mock.Anything, u, timedCursor, pageLimit+1, dto.FeedFilters{}).Return(items, err)
 			},
 			call: func(uc *postusecase.ContentUsecase, u *uuid.UUID) (*page, error) {
-				return fromTimed(uc.GetNewPosts(ctx, u, timedCursor, pageLimit))
+				return fromTimed(uc.GetNewPosts(ctx, u, timedCursor, pageLimit, dto.FeedFilters{}))
 			},
 		},
 		{
 			name: "GetOldPosts", nextCursor: timedNext,
 			expect: func(repo *mock_content_usecase.MockRepository, u *uuid.UUID, items []*dto.PostPreview, err error) {
-				repo.EXPECT().GetOldPosts(mock.Anything, u, timedCursor, pageLimit+1).Return(items, err)
+				repo.EXPECT().GetOldPosts(mock.Anything, u, timedCursor, pageLimit+1, dto.FeedFilters{}).Return(items, err)
 			},
 			call: func(uc *postusecase.ContentUsecase, u *uuid.UUID) (*page, error) {
-				return fromTimed(uc.GetOldPosts(ctx, u, timedCursor, pageLimit))
+				return fromTimed(uc.GetOldPosts(ctx, u, timedCursor, pageLimit, dto.FeedFilters{}))
 			},
 		},
 		{
 			name: "GetPopularPosts", nextCursor: popularNext,
 			expect: func(repo *mock_content_usecase.MockRepository, u *uuid.UUID, items []*dto.PostPreview, err error) {
-				repo.EXPECT().GetPopularPosts(mock.Anything, u, popularCursor, pageLimit+1).Return(items, err)
+				repo.EXPECT().GetPopularPosts(mock.Anything, u, popularCursor, pageLimit+1, dto.FeedFilters{}).Return(items, err)
 			},
 			call: func(uc *postusecase.ContentUsecase, u *uuid.UUID) (*page, error) {
-				return fromPopular(uc.GetPopularPosts(ctx, u, popularCursor, pageLimit))
+				return fromPopular(uc.GetPopularPosts(ctx, u, popularCursor, pageLimit, dto.FeedFilters{}))
 			},
 		},
 		{
@@ -179,7 +179,7 @@ func TestContentUsecase_ListPosts_Pagination(t *testing.T) {
 				m.expect(repo, &postUserID, items, nil)
 				expectListIdentity(identity, m, items)
 
-				uc := newTestContentUsecase(repo, identity)
+				uc := newTestpostusecase(repo, identity)
 				got, err := m.call(uc, &postUserID)
 
 				require.NoError(t, err)
@@ -237,7 +237,7 @@ func TestContentUsecase_ListPosts_FilteredPostsContinuePagination(t *testing.T) 
 					Return(users, nil).
 					Once()
 
-				uc := newTestContentUsecase(repo, identity)
+				uc := newTestpostusecase(repo, identity)
 				got, err := m.call(uc, &postUserID)
 
 				require.NoError(t, err)
@@ -268,7 +268,7 @@ func TestContentUsecase_ListPosts_Anonymous(t *testing.T) {
 				expectListIdentity(identity, m, items)
 			}
 
-			uc := newTestContentUsecase(repo, identity)
+			uc := newTestpostusecase(repo, identity)
 			got, err := m.call(uc, anonymous)
 
 			if m.requiresAuth {
@@ -306,7 +306,7 @@ func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 				m.expect(repo, &postUserID, nil, tt.repoErr)
 				expectListIdentity(identity, m, nil)
 
-				uc := newTestContentUsecase(repo, identity)
+				uc := newTestpostusecase(repo, identity)
 				got, err := m.call(uc, &postUserID)
 
 				require.Nil(t, got)
@@ -322,7 +322,7 @@ func TestContentUsecase_CreatePost_Success(t *testing.T) {
 	repo := mock_content_usecase.NewMockRepository(t)
 	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil)
 
-	uc := newTestContentUsecase(repo)
+	uc := newTestpostusecase(repo)
 	got, err := uc.CreatePost(context.Background(), &postUserID, postRequest)
 
 	require.NoError(t, err)
@@ -332,7 +332,7 @@ func TestContentUsecase_CreatePost_Success(t *testing.T) {
 func TestContentUsecase_CreatePost_Anonymous(t *testing.T) {
 	t.Parallel()
 
-	uc := newTestContentUsecase(mock_content_usecase.NewMockRepository(t))
+	uc := newTestpostusecase(mock_content_usecase.NewMockRepository(t))
 
 	got, err := uc.CreatePost(context.Background(), anonymous, postRequest)
 
@@ -361,7 +361,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 			repo := mock_content_usecase.NewMockRepository(t)
 			repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(uuid.Nil, tt.repoErr)
 
-			uc := newTestContentUsecase(repo)
+			uc := newTestpostusecase(repo)
 			got, err := uc.CreatePost(context.Background(), &postUserID, postRequest)
 
 			require.Equal(t, uuid.Nil, got)
@@ -417,7 +417,7 @@ func TestContentUsecase_GetPost(t *testing.T) {
 					Once()
 			}
 
-			uc := newTestContentUsecase(repo, identity)
+			uc := newTestpostusecase(repo, identity)
 			got, err := uc.GetPost(context.Background(), tt.userID, postID)
 
 			if tt.wantErr != nil {
@@ -457,7 +457,7 @@ func TestContentUsecase_GetUserPosts_UnknownUsername(t *testing.T) {
 				Return(&identitycontracts.UserInfo{}, identitycontracts.ErrUserNotFound).
 				Once()
 
-			uc := newTestContentUsecase(repo, identity)
+			uc := newTestpostusecase(repo, identity)
 			got, err := m.call(uc, &postUserID)
 
 			require.Nil(t, got)
@@ -470,7 +470,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 	t.Parallel()
 
 	technicalErr := errors.New("post storage unavailable")
-	updated := models.Post{ID: postID, Title: postModel.Title, Body: postModel.Body, Status: postModel.Status}
+	updated := models.Post{ID: postID, Title: postModel.Title, Body: postModel.Body, SearchText: postModel.SearchText, Status: postModel.Status}
 	tests := []struct {
 		name    string
 		repoErr error
@@ -489,7 +489,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 			repo := mock_content_usecase.NewMockRepository(t)
 			repo.EXPECT().UpdatePost(mock.Anything, &postUserID, updated, postTime).Return(tt.repoErr)
 
-			uc := newTestContentUsecase(repo)
+			uc := newTestpostusecase(repo)
 			err := uc.UpdatePost(context.Background(), &postUserID, postID, postRequest, postTime)
 
 			if tt.wantErr != nil {
@@ -505,7 +505,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 func TestContentUsecase_UpdatePost_Anonymous(t *testing.T) {
 	t.Parallel()
 
-	uc := newTestContentUsecase(mock_content_usecase.NewMockRepository(t))
+	uc := newTestpostusecase(mock_content_usecase.NewMockRepository(t))
 
 	err := uc.UpdatePost(context.Background(), anonymous, postID, postRequest, postTime)
 
@@ -532,7 +532,7 @@ func TestContentUsecase_DeletePost(t *testing.T) {
 			repo := mock_content_usecase.NewMockRepository(t)
 			repo.EXPECT().DeletePost(mock.Anything, &postUserID, postID).Return(tt.repoErr)
 
-			uc := newTestContentUsecase(repo)
+			uc := newTestpostusecase(repo)
 			err := uc.DeletePost(context.Background(), &postUserID, postID)
 
 			if tt.wantErr != nil {
@@ -548,7 +548,7 @@ func TestContentUsecase_DeletePost(t *testing.T) {
 func TestContentUsecase_DeletePost_Anonymous(t *testing.T) {
 	t.Parallel()
 
-	uc := newTestContentUsecase(mock_content_usecase.NewMockRepository(t))
+	uc := newTestpostusecase(mock_content_usecase.NewMockRepository(t))
 
 	err := uc.DeletePost(context.Background(), anonymous, postID)
 
@@ -608,7 +608,7 @@ func TestContentUsecase_Likes(t *testing.T) {
 				repo := mock_content_usecase.NewMockRepository(t)
 				m.expect(repo, tt.repoLikes, tt.repoErr)
 
-				uc := newTestContentUsecase(repo)
+				uc := newTestpostusecase(repo)
 				got, err := m.call(uc, &postUserID)
 
 				require.Equal(t, tt.wantLikes, got)
@@ -630,7 +630,7 @@ func TestContentUsecase_Likes_Anonymous(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
 
-			uc := newTestContentUsecase(mock_content_usecase.NewMockRepository(t))
+			uc := newTestpostusecase(mock_content_usecase.NewMockRepository(t))
 
 			got, err := m.call(uc, anonymous)
 
@@ -640,7 +640,7 @@ func TestContentUsecase_Likes_Anonymous(t *testing.T) {
 	}
 }
 
-func newTestContentUsecase(repo postusecase.Repository, identities ...postusecase.IdentityClient) *postusecase.ContentUsecase {
+func newTestpostusecase(repo postusecase.Repository, identities ...postusecase.IdentityClient) *postusecase.ContentUsecase {
 	s, err := sanitizer.NewSanitizer(sanitizer.DefaultConfig())
 	if err != nil {
 		panic(err)
@@ -651,5 +651,5 @@ func newTestContentUsecase(repo postusecase.Repository, identities ...postusecas
 		identity = identities[0]
 	}
 
-	return postusecase.New(repo, identity, s, testutils.SetupValidator(), "/media", testutils.SetupLogger())
+	return postusecase.New(repo, identity, s, testutils.SetupValidator(), testutils.SetupLogger())
 }

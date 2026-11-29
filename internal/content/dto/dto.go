@@ -45,18 +45,33 @@ type AuthorResponse struct {
 	AvatarUrl *string   `json:"avatar_url" example:"avatars/user-1.png"`
 }
 
+type AccessTierReference struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	Status string    `json:"status"`
+}
+
+type AccessRestriction struct {
+	Reason                    string               `json:"reason"`
+	RequiredTier              AccessTierReference  `json:"required_tier"`
+	CurrentTier               *AccessTierReference `json:"current_tier,omitempty"`
+	LowestAvailablePriceMinor int64                `json:"lowest_available_price_minor"`
+	Currency                  string               `json:"currency"`
+}
+
 type PostInfo struct {
-	ID          uuid.UUID      `json:"id" example:"00000000-0000-4000-8000-000000000101"`
-	Author      AuthorResponse `json:"author"`
-	Title       string         `json:"title" example:"Мой первый пост"`
-	Body        string         `json:"body" example:"Текст поста"`
-	Status      string         `json:"status" example:"published"`
-	PublishedAt *time.Time     `json:"published_at" example:"2026-09-01T12:00:00Z"`
-	CreatedAt   time.Time      `json:"created_at" example:"2026-09-01T11:00:00Z"`
-	UpdatedAt   time.Time      `json:"updated_at" example:"2026-09-01T12:00:00Z"`
-	Locked      bool           `json:"locked" example:"false"`
-	LikesCount  int64          `json:"likes_count" example:"12"`
-	LikedByUser bool           `json:"liked_by_user" example:"true"`
+	ID                uuid.UUID          `json:"id" example:"00000000-0000-4000-8000-000000000101"`
+	Author            AuthorResponse     `json:"author"`
+	Title             string             `json:"title" example:"Мой первый пост"`
+	Body              string             `json:"body" example:"Текст поста"`
+	Status            string             `json:"status" example:"published"`
+	AccessRestriction *AccessRestriction `json:"access_restriction,omitempty"`
+	PublishedAt       *time.Time         `json:"published_at" example:"2026-09-01T12:00:00Z"`
+	CreatedAt         time.Time          `json:"created_at" example:"2026-09-01T11:00:00Z"`
+	UpdatedAt         time.Time          `json:"updated_at" example:"2026-09-01T12:00:00Z"`
+	Locked            bool               `json:"locked" example:"false"`
+	LikesCount        int64              `json:"likes_count" example:"12"`
+	LikedByUser       bool               `json:"liked_by_user" example:"true"`
 }
 
 type PostPreview struct {

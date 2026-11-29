@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
+	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
@@ -21,16 +22,17 @@ import (
 const DefaultConfigPath = "configs/content.yaml"
 
 type Config struct {
-	Content    ServiceConfig              `mapstructure:"content"`
-	Identity   identityclient.Config      `mapstructure:"identity"`
-	Postgres   postgres.PostgresConfig    `mapstructure:"postgres"`
-	S3         s3.S3Config                `mapstructure:"s3"`
-	Log        logger.LoggerConfig        `mapstructure:"log"`
-	JWT        jwt.JWTConfig              `mapstructure:"jwt"`
-	CSRF       csrf.CSRFConfig            `mapstructure:"csrf"`
-	CORS       middleware.CORSConfig      `mapstructure:"cors"`
-	Validation validator.ValidationConfig `mapstructure:"validation"`
-	Sanitizer  sanitizer.SanitizerConfig  `mapstructure:"sanitizer"`
+	Content      ServiceConfig              `mapstructure:"content"`
+	Identity     identityclient.Config      `mapstructure:"identity"`
+	Monetization monetizationclient.Config  `mapstructure:"monetization"`
+	Postgres     postgres.PostgresConfig    `mapstructure:"postgres"`
+	S3           s3.S3Config                `mapstructure:"s3"`
+	Log          logger.LoggerConfig        `mapstructure:"log"`
+	JWT          jwt.JWTConfig              `mapstructure:"jwt"`
+	CSRF         csrf.CSRFConfig            `mapstructure:"csrf"`
+	CORS         middleware.CORSConfig      `mapstructure:"cors"`
+	Validation   validator.ValidationConfig `mapstructure:"validation"`
+	Sanitizer    sanitizer.SanitizerConfig  `mapstructure:"sanitizer"`
 }
 
 type ServiceConfig struct {
@@ -42,16 +44,17 @@ func DefaultConfig() Config {
 	httpCfg.Port = "8082"
 
 	return Config{
-		Content:    ServiceConfig{HTTP: httpCfg},
-		Identity:   identityclient.DefaultConfig(),
-		Postgres:   postgres.DefaultConfig(),
-		S3:         s3.DefaultConfig(),
-		Log:        logger.DefaultConfig(),
-		JWT:        jwt.DefaultConfig(),
-		CSRF:       csrf.DefaultConfig(),
-		CORS:       middleware.DefaultCORSConfig(),
-		Validation: validator.DefaultConfig(),
-		Sanitizer:  sanitizer.DefaultConfig(),
+		Content:      ServiceConfig{HTTP: httpCfg},
+		Identity:     identityclient.DefaultConfig(),
+		Monetization: monetizationclient.DefaultConfig(),
+		Postgres:     postgres.DefaultConfig(),
+		S3:           s3.DefaultConfig(),
+		Log:          logger.DefaultConfig(),
+		JWT:          jwt.DefaultConfig(),
+		CSRF:         csrf.DefaultConfig(),
+		CORS:         middleware.DefaultCORSConfig(),
+		Validation:   validator.DefaultConfig(),
+		Sanitizer:    sanitizer.DefaultConfig(),
 	}
 }
 
@@ -59,6 +62,7 @@ func (c Config) Validate() error {
 	return errors.Join(
 		c.Content.HTTP.Validate(),
 		c.Identity.Validate(),
+		c.Monetization.Validate(),
 		c.Postgres.Validate(),
 		c.S3.Validate(),
 		c.Log.Validate(),

@@ -53,7 +53,7 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error) {
 	const query = `
 		SELECT p.id, p.author_id, p.title,
-			CASE WHEN l.locked THEN '' ELSE p.body END AS body,
+			p.body,
 			p.status, p.published_at, p.likes_count, p.created_at, p.updated_at, l.locked,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM post p
@@ -244,7 +244,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 			ORDER BY p.published_at DESC, p.id DESC
 			LIMIT $5
 		)
-		SELECT p.id, p.author_id, p.title, CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
+		SELECT p.id, p.author_id, p.title, p.body AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
 		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM page p
@@ -296,7 +296,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 			ORDER BY p.published_at ASC, p.id ASC
 			LIMIT $5
 		)
-		SELECT p.id, p.author_id, p.title, CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
+		SELECT p.id, p.author_id, p.title, p.body AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
 		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM page p
@@ -348,7 +348,7 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 			ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC
 			LIMIT $6
 		)
-		SELECT p.id, p.author_id, p.title, CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
+		SELECT p.id, p.author_id, p.title, p.body AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
 		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM page p
@@ -402,7 +402,7 @@ func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor 
 		)
 		SELECT 
 			p.id, p.author_id, p.title,
-			CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
+			p.body AS body_preview,
 			p.published_at, p.likes_count, l.locked,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM page p
@@ -440,7 +440,7 @@ func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor 
 		)
 		SELECT 
 			p.id, p.author_id, p.title,
-			CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
+			p.body AS body_preview,
 			p.published_at, p.likes_count, l.locked,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM page p
@@ -477,7 +477,7 @@ func (r *Repository) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cur
 			LIMIT $5
 		)
 		SELECT p.id, p.author_id, p.title,
-				CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
+				p.body AS body_preview,
 				p.published_at, p.likes_count, l.locked,
 				EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM page p
@@ -656,10 +656,8 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, postID uui
 	const getPostAuthor = `
 		SELECT p.author_id
 		FROM post p
-		LEFT JOIN post_access pa ON pa.post_id = p.id
 		WHERE p.id = $2
 			AND p.status = 'published'
-			AND NOT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1)
 		FOR KEY SHARE OF p`
 	const insertLike = `
 		INSERT INTO post_like (post_id, user_id)
@@ -739,6 +737,65 @@ func (r *Repository) DeletePostLike(ctx context.Context, userID *uuid.UUID, post
 		return 0, fmt.Errorf("delete post like error: count likes: %w", err)
 	}
 	return likesCount, nil
+}
+
+func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error) {
+	result := make(map[uuid.UUID]*uuid.UUID, len(postIDs))
+
+	if len(postIDs) == 0 {
+		return result, nil
+	}
+
+	const query = `
+		SELECT
+			pa.post_id,
+			CASE
+				WHEN active_stage.post_id IS NOT NULL THEN active_stage.min_tier_id
+				ELSE pa.min_tier_id
+			END AS required_tier_id
+		FROM post_access pa
+		LEFT JOIN LATERAL (
+			SELECT
+				pas.post_id,
+				pas.min_tier_id
+			FROM post_access_stage pas
+			WHERE pas.post_id = pa.post_id
+				AND pas.starts_at <= now()
+			ORDER BY pas.starts_at DESC
+			LIMIT 1
+		) active_stage ON TRUE
+		WHERE pa.post_id = ANY($1::uuid[])
+	`
+
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "get post access requirements"),
+		slog.Int("posts_count", len(postIDs)),
+	)
+
+	rows, err := r.pool.Query(ctx, query, postIDs)
+	if err != nil {
+		return nil, fmt.Errorf("get post access requirements: query: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			postID         uuid.UUID
+			requiredTierID *uuid.UUID
+		)
+
+		if err := rows.Scan(&postID, &requiredTierID); err != nil {
+			return nil, fmt.Errorf("get post access requirements: scan: %w", err)
+		}
+
+		result[postID] = requiredTierID
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get post access requirements: rows: %w", err)
+	}
+
+	return result, nil
 }
 
 func uid(id *uuid.UUID) string {

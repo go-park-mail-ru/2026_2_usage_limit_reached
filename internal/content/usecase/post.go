@@ -9,6 +9,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
+	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/google/uuid"
@@ -48,15 +49,42 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 	if err != nil {
 		return nil, mapRepoError("get post", err)
 	}
+
+	decision, restricted, err := uc.checkPostAccess(
+		ctx,
+		userID,
+		post.ID,
+		post.Author.ID,
+		true,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("get post: %w", err)
+	}
+
+	post.Locked = false
+	post.AccessRestriction = nil
+
+	if restricted {
+		post.Locked = !decision.Allowed
+
+		if post.Locked {
+			post.Body = ""
+			post.AccessRestriction = mapAccessRestriction(decision.Restriction)
+		}
+	}
+
 	authors, err := uc.getPostAuthorsInfo(ctx, post.Author.ID)
 	if err != nil {
 		return nil, err
 	}
+
 	author, ok := authors[post.Author.ID]
 	if !ok {
 		return nil, fmt.Errorf("%w: author user %s not found", ErrNotFound, post.Author.ID)
 	}
+
 	post.Author = *author
+
 	return post, nil
 }
 
@@ -213,6 +241,11 @@ func (uc *ContentUsecase) getUserTimedPosts(ctx context.Context, method getUserT
 		return nil, err
 	}
 
+	filteredPosts, err = uc.applyPostsAccess(ctx, userID, filteredPosts)
+	if err != nil {
+		return nil, err
+	}
+
 	cursorOf := func(p *dto.PostPreview) dto.TimedPostsCursor {
 		return dto.TimedPostsCursor{
 			PublishedOrUpdatedAt: *p.PublishedOrUpdatedAt,
@@ -225,6 +258,7 @@ func (uc *ContentUsecase) getUserTimedPosts(ctx context.Context, method getUserT
 		limit,
 		cursorOf,
 	)
+
 	if len(posts) > limit && len(filteredPosts) <= limit {
 		next := cursorOf(posts[len(posts)-1])
 		page.Next = &next
@@ -244,6 +278,11 @@ func (uc *ContentUsecase) getUserPopularPosts(ctx context.Context, method getUse
 		return nil, err
 	}
 
+	filteredPosts, err = uc.applyPostsAccess(ctx, userID, filteredPosts)
+	if err != nil {
+		return nil, err
+	}
+
 	cursorOf := func(p *dto.PostPreview) dto.PopularPostsCursor {
 		return dto.PopularPostsCursor{
 			Likes:       p.LikesCount,
@@ -257,6 +296,7 @@ func (uc *ContentUsecase) getUserPopularPosts(ctx context.Context, method getUse
 		limit,
 		cursorOf,
 	)
+
 	if len(posts) > limit && len(filteredPosts) <= limit {
 		next := cursorOf(posts[len(posts)-1])
 		page.Next = &next
@@ -276,6 +316,11 @@ func (uc *ContentUsecase) getTimedPosts(ctx context.Context, method getTimedPost
 		return nil, err
 	}
 
+	filteredPosts, err = uc.applyPostsAccess(ctx, userID, filteredPosts)
+	if err != nil {
+		return nil, err
+	}
+
 	cursorOf := func(p *dto.PostPreview) dto.TimedPostsCursor {
 		return dto.TimedPostsCursor{
 			PublishedOrUpdatedAt: *p.PublishedOrUpdatedAt,
@@ -288,6 +333,7 @@ func (uc *ContentUsecase) getTimedPosts(ctx context.Context, method getTimedPost
 		limit,
 		cursorOf,
 	)
+
 	if len(posts) > limit && len(filteredPosts) <= limit {
 		next := cursorOf(posts[len(posts)-1])
 		page.Next = &next
@@ -307,6 +353,11 @@ func (uc *ContentUsecase) getPopularPosts(ctx context.Context, method getPopular
 		return nil, err
 	}
 
+	filteredPosts, err = uc.applyPostsAccess(ctx, userID, filteredPosts)
+	if err != nil {
+		return nil, err
+	}
+
 	cursorOf := func(p *dto.PostPreview) dto.PopularPostsCursor {
 		return dto.PopularPostsCursor{
 			Likes:       p.LikesCount,
@@ -320,6 +371,7 @@ func (uc *ContentUsecase) getPopularPosts(ctx context.Context, method getPopular
 		limit,
 		cursorOf,
 	)
+
 	if len(posts) > limit && len(filteredPosts) <= limit {
 		next := cursorOf(posts[len(posts)-1])
 		page.Next = &next
@@ -504,4 +556,176 @@ func emptyStringToNil(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func (uc *ContentUsecase) checkPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, authorID uuid.UUID, includeRestriction bool) (*monetizationcontracts.AccessDecision, bool, error) {
+	// Автор всегда имеет доступ к своему посту.
+	if userID != nil && *userID == authorID {
+		return nil, false, nil
+	}
+
+	requirements, err := uc.repo.GetPostAccessRequirements(ctx, []uuid.UUID{postID})
+	if err != nil {
+		return nil, false, fmt.Errorf("get post access requirements: %w", err)
+	}
+
+	requiredTierID := requirements[postID]
+	if requiredTierID == nil {
+		return nil, false, nil
+	}
+
+	decisions, err := uc.monetization.CheckAccess(
+		ctx,
+		userID,
+		[]monetizationcontracts.AccessQuery{
+			{
+				PostID:         postID,
+				AuthorID:       authorID,
+				RequiredTierID: *requiredTierID,
+			},
+		},
+		includeRestriction,
+	)
+	if err != nil {
+		return nil, true, fmt.Errorf("check post access: %w", err)
+	}
+
+	decision, ok := decisions[postID]
+	if !ok {
+		return nil, true, fmt.Errorf(
+			"check post access: monetization returned no decision for post %s",
+			postID,
+		)
+	}
+
+	return &decision, true, nil
+}
+
+func mapAccessRestriction(r *monetizationcontracts.AccessRestriction) *dto.AccessRestriction {
+	if r == nil {
+		return nil
+	}
+
+	result := &dto.AccessRestriction{
+		Reason: r.Reason,
+		RequiredTier: dto.AccessTierReference{
+			ID:     r.RequiredTier.ID,
+			Name:   r.RequiredTier.Name,
+			Status: r.RequiredTier.Status,
+		},
+		LowestAvailablePriceMinor: r.LowestAvailablePriceMinor,
+		Currency:                  r.Currency,
+	}
+
+	if r.CurrentTier != nil {
+		result.CurrentTier = &dto.AccessTierReference{
+			ID:     r.CurrentTier.ID,
+			Name:   r.CurrentTier.Name,
+			Status: r.CurrentTier.Status,
+		}
+	}
+
+	return result
+}
+
+func (uc *ContentUsecase) applyPostsAccess(ctx context.Context, userID *uuid.UUID, posts []*dto.PostPreview) ([]*dto.PostPreview, error) {
+	if len(posts) == 0 {
+		return []*dto.PostPreview{}, nil
+	}
+
+	postIDs := make([]uuid.UUID, 0, len(posts))
+
+	for _, post := range posts {
+		if post == nil {
+			continue
+		}
+
+		if userID != nil && post.Author.ID == *userID {
+			post.Locked = false
+			continue
+		}
+
+		postIDs = append(postIDs, post.ID)
+	}
+
+	requirements := make(map[uuid.UUID]*uuid.UUID)
+
+	if len(postIDs) > 0 {
+		var err error
+		requirements, err = uc.repo.GetPostAccessRequirements(ctx, postIDs)
+		if err != nil {
+			return nil, fmt.Errorf("get posts access requirements: %w", err)
+		}
+	}
+
+	queries := make([]monetizationcontracts.AccessQuery, 0, len(requirements))
+
+	for _, post := range posts {
+		if post == nil {
+			continue
+		}
+
+		if userID != nil && post.Author.ID == *userID {
+			continue
+		}
+
+		requiredTierID := requirements[post.ID]
+		if requiredTierID == nil {
+			continue
+		}
+
+		queries = append(queries, monetizationcontracts.AccessQuery{
+			PostID:         post.ID,
+			AuthorID:       post.Author.ID,
+			RequiredTierID: *requiredTierID,
+		})
+	}
+
+	decisions := make(map[uuid.UUID]monetizationcontracts.AccessDecision)
+
+	if len(queries) > 0 {
+		var err error
+		decisions, err = uc.monetization.CheckAccess(ctx, userID, queries, false)
+		if err != nil {
+			return nil, fmt.Errorf("check posts access: %w", err)
+		}
+	}
+
+	result := make([]*dto.PostPreview, 0, len(posts))
+
+	for _, post := range posts {
+		if post == nil {
+			continue
+		}
+
+		if userID != nil && post.Author.ID == *userID {
+			post.Locked = false
+			result = append(result, post)
+			continue
+		}
+
+		requiredTierID := requirements[post.ID]
+
+		if requiredTierID == nil {
+			post.Locked = false
+			result = append(result, post)
+			continue
+		}
+
+		decision, ok := decisions[post.ID]
+		if !ok {
+			uc.logger.WarnContext(ctx, "apply posts access: decision not found", "post_id", post.ID)
+			continue
+		}
+
+		post.Locked = !decision.Allowed
+
+		if post.Locked {
+			post.BodyPreview = ""
+		}
+
+		result = append(result, post)
+	}
+
+	return result, nil
 }

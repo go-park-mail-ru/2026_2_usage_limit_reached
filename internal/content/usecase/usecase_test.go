@@ -11,6 +11,7 @@ import (
 	postusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase/mock_content_usecase"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
+	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/google/uuid"
@@ -35,6 +36,54 @@ var (
 	postModel     = models.Post{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
 )
 
+type noopMonetizationClient struct{}
+
+func (noopMonetizationClient) CheckAccess(
+	context.Context,
+	*uuid.UUID,
+	[]monetizationcontracts.AccessQuery,
+	bool,
+) (map[uuid.UUID]monetizationcontracts.AccessDecision, error) {
+	return map[uuid.UUID]monetizationcontracts.AccessDecision{}, nil
+}
+
+func (noopMonetizationClient) ValidateTiers(
+	context.Context,
+	uuid.UUID,
+	[]uuid.UUID,
+) ([]monetizationcontracts.TierValidation, error) {
+	return nil, nil
+}
+
+func expectPublicAccessRequirements(
+	repo *mock_content_usecase.MockRepository,
+	userID *uuid.UUID,
+	posts []*dto.PostPreview,
+) {
+	postIDs := make([]uuid.UUID, 0, len(posts))
+
+	for _, post := range posts {
+		if post == nil {
+			continue
+		}
+
+		if userID != nil && post.Author.ID == *userID {
+			continue
+		}
+
+		postIDs = append(postIDs, post.ID)
+	}
+
+	if len(postIDs) == 0 {
+		return
+	}
+
+	repo.EXPECT().
+		GetPostAccessRequirements(mock.Anything, postIDs).
+		Return(map[uuid.UUID]*uuid.UUID{}, nil).
+		Once()
+}
+
 type listMethod struct {
 	name         string
 	requiresAuth bool
@@ -46,6 +95,7 @@ type listMethod struct {
 
 func listMethods() []listMethod {
 	ctx := context.Background()
+
 	return []listMethod{
 		{
 			name: "GetMyNewPosts", requiresAuth: true, nextCursor: timedNext,
@@ -165,6 +215,7 @@ func TestContentUsecase_ListPosts_Pagination(t *testing.T) {
 		{name: "last full page", fetched: pageLimit, wantItems: pageLimit},
 		{name: "extra item becomes next cursor", fetched: pageLimit + 1, wantItems: pageLimit, wantNext: true},
 	}
+
 	for _, m := range listMethods() {
 		for _, tt := range tests {
 			t.Run(m.name+"/"+tt.name, func(t *testing.T) {
@@ -177,6 +228,7 @@ func TestContentUsecase_ListPosts_Pagination(t *testing.T) {
 				wantItems := enrichedPreviews(items)
 
 				m.expect(repo, &postUserID, items, nil)
+				expectPublicAccessRequirements(repo, &postUserID, items)
 				expectListIdentity(identity, m, items)
 
 				uc := newTestContentUsecase(repo, identity)
@@ -184,6 +236,7 @@ func TestContentUsecase_ListPosts_Pagination(t *testing.T) {
 
 				require.NoError(t, err)
 				require.Equal(t, wantItems[:tt.wantItems], got.items)
+
 				if tt.wantNext {
 					require.Equal(t, m.nextCursor(items[tt.wantItems-1]), got.next)
 				} else {
@@ -211,6 +264,7 @@ func TestContentUsecase_ListPosts_FilteredPostsContinuePagination(t *testing.T) 
 				identity := mock_content_usecase.NewMockIdentityClient(t)
 				items := previews(pageLimit + 1)
 				missingAuthorID := uuid.New()
+
 				for i := range items {
 					if allFiltered || i == len(items)-1 {
 						items[i].Author.ID = missingAuthorID
@@ -218,6 +272,7 @@ func TestContentUsecase_ListPosts_FilteredPostsContinuePagination(t *testing.T) 
 				}
 
 				m.expect(repo, &postUserID, items, nil)
+
 				if m.lookupAuthor {
 					identity.EXPECT().
 						GetUserByUsername(mock.Anything, authorUsername).
@@ -227,25 +282,33 @@ func TestContentUsecase_ListPosts_FilteredPostsContinuePagination(t *testing.T) 
 
 				users := map[uuid.UUID]*identitycontracts.UserInfo{}
 				authorIDs := []uuid.UUID{postAuthorID, missingAuthorID}
+
 				if allFiltered {
 					authorIDs = []uuid.UUID{missingAuthorID}
 				} else {
 					users[postAuthorID] = identityUser(postAuthorID)
 				}
+
 				identity.EXPECT().
 					GetUsers(mock.Anything, authorIDs).
 					Return(users, nil).
 					Once()
 
+				if !allFiltered {
+					expectPublicAccessRequirements(repo, &postUserID, items[:pageLimit])
+				}
+
 				uc := newTestContentUsecase(repo, identity)
 				got, err := m.call(uc, &postUserID)
 
 				require.NoError(t, err)
+
 				if allFiltered {
 					require.Empty(t, got.items)
 				} else {
 					require.Equal(t, enrichedPreviews(items[:pageLimit]), got.items)
 				}
+
 				require.Equal(t, m.nextCursor(items[len(items)-1]), got.next)
 			})
 		}
@@ -265,6 +328,7 @@ func TestContentUsecase_ListPosts_Anonymous(t *testing.T) {
 			if !m.requiresAuth {
 				items := previews(1)
 				m.expect(repo, anonymous, items, nil)
+				expectPublicAccessRequirements(repo, anonymous, items)
 				expectListIdentity(identity, m, items)
 			}
 
@@ -277,6 +341,7 @@ func TestContentUsecase_ListPosts_Anonymous(t *testing.T) {
 
 				return
 			}
+
 			require.NoError(t, err)
 			require.Len(t, got.items, 1)
 		})
@@ -287,6 +352,7 @@ func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 	t.Parallel()
 
 	technicalErr := errors.New("post storage unavailable")
+
 	tests := []struct {
 		name    string
 		repoErr error
@@ -295,6 +361,7 @@ func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 		{name: "unknown author", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
 		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
 	}
+
 	for _, m := range listMethods() {
 		for _, tt := range tests {
 			t.Run(m.name+"/"+tt.name, func(t *testing.T) {
@@ -344,6 +411,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 	t.Parallel()
 
 	technicalErr := errors.New("post storage unavailable")
+
 	tests := []struct {
 		name    string
 		repoErr error
@@ -354,6 +422,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 		{name: "unauthorized in storage", repoErr: models.ErrUnauthorized, wantErr: postusecase.ErrUnauthorized},
 		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -374,11 +443,13 @@ func TestContentUsecase_GetPost(t *testing.T) {
 	t.Parallel()
 
 	technicalErr := errors.New("post storage unavailable")
+
 	post := &dto.PostInfo{
 		ID:     postID,
 		Author: dto.AuthorResponse{ID: postAuthorID},
 		Title:  "Мой первый пост",
 	}
+
 	tests := []struct {
 		name    string
 		userID  *uuid.UUID
@@ -391,6 +462,7 @@ func TestContentUsecase_GetPost(t *testing.T) {
 		{name: "hidden or unknown post", userID: &postUserID, repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
 		{name: "storage failure", userID: &postUserID, repoErr: technicalErr, wantErr: technicalErr},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -409,6 +481,11 @@ func TestContentUsecase_GetPost(t *testing.T) {
 				Return(repoPost, tt.repoErr)
 
 			if tt.repoErr == nil {
+				repo.EXPECT().
+					GetPostAccessRequirements(mock.Anything, []uuid.UUID{postID}).
+					Return(map[uuid.UUID]*uuid.UUID{}, nil).
+					Once()
+
 				identity.EXPECT().
 					GetUsers(mock.Anything, []uuid.UUID{postAuthorID}).
 					Return(map[uuid.UUID]*identitycontracts.UserInfo{
@@ -471,6 +548,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 
 	technicalErr := errors.New("post storage unavailable")
 	updated := models.Post{ID: postID, Title: postModel.Title, Body: postModel.Body, Status: postModel.Status}
+
 	tests := []struct {
 		name    string
 		repoErr error
@@ -482,6 +560,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 		{name: "invalid fields", repoErr: models.ErrPostValidation, wantErr: postusecase.ErrValidation},
 		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -497,6 +576,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 
 				return
 			}
+
 			require.NoError(t, err)
 		})
 	}
@@ -516,6 +596,7 @@ func TestContentUsecase_DeletePost(t *testing.T) {
 	t.Parallel()
 
 	technicalErr := errors.New("post storage unavailable")
+
 	tests := []struct {
 		name    string
 		repoErr error
@@ -525,6 +606,7 @@ func TestContentUsecase_DeletePost(t *testing.T) {
 		{name: "foreign or unknown post", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
 		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -540,6 +622,7 @@ func TestContentUsecase_DeletePost(t *testing.T) {
 
 				return
 			}
+
 			require.NoError(t, err)
 		})
 	}
@@ -563,6 +646,7 @@ type likeMethod struct {
 
 func likeMethods() []likeMethod {
 	ctx := context.Background()
+
 	return []likeMethod{
 		{
 			name: "LikePost",
@@ -640,7 +724,10 @@ func TestContentUsecase_Likes_Anonymous(t *testing.T) {
 	}
 }
 
-func newTestContentUsecase(repo postusecase.Repository, identities ...postusecase.IdentityClient) *postusecase.ContentUsecase {
+func newTestContentUsecase(
+	repo postusecase.Repository,
+	identities ...postusecase.IdentityClient,
+) *postusecase.ContentUsecase {
 	s, err := sanitizer.NewSanitizer(sanitizer.DefaultConfig())
 	if err != nil {
 		panic(err)
@@ -651,5 +738,13 @@ func newTestContentUsecase(repo postusecase.Repository, identities ...postusecas
 		identity = identities[0]
 	}
 
-	return postusecase.New(repo, identity, s, testutils.SetupValidator(), "/media", testutils.SetupLogger())
+	return postusecase.New(
+		repo,
+		identity,
+		noopMonetizationClient{},
+		s,
+		testutils.SetupValidator(),
+		"/media",
+		testutils.SetupLogger(),
+	)
 }

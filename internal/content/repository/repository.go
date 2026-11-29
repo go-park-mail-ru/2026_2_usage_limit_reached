@@ -1124,14 +1124,14 @@ func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uu
 		SELECT
 			pa.post_id,
 			CASE
-				WHEN active_stage.post_id IS NOT NULL THEN active_stage.min_tier_id
-				ELSE pa.min_tier_id
+				WHEN active_stage.post_id IS NOT NULL THEN active_stage.subscription_type_id
+				ELSE pa.subscription_type_id
 			END AS required_tier_id
 		FROM post_access pa
 		LEFT JOIN LATERAL (
 			SELECT
 				pas.post_id,
-				pas.min_tier_id
+				pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = pa.post_id
 				AND pas.starts_at <= now()

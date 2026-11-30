@@ -1,0 +1,5 @@
+ALTER TABLE author
+    ALTER COLUMN category DROP NOT NULL;
+
+ALTER TABLE author
+    ALTER COLUMN category DROP DEFAULT;

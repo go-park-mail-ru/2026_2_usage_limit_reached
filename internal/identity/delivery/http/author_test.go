@@ -112,7 +112,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 	t.Parallel()
 
 	userID := testUserID
-	category := "Творчество"
+	category := "Книги"
 	author := &dto.AuthorMeResponse{ID: userID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}
 
 	t.Run("creates author", func(t *testing.T) {
@@ -124,7 +124,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), testutils.SetupLogger()).BecomeAuthor(
 			recorder,
-			newAuthorRequest(http.MethodPost, "/authors", `{"bio":"Пишу о книгах","category":"Творчество"}`, true),
+			newAuthorRequest(http.MethodPost, "/authors", `{"bio":"Пишу о книгах","category":"Книги"}`, true),
 		)
 
 		require.Equal(t, http.StatusOK, recorder.Code)

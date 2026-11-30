@@ -90,7 +90,7 @@ func (r *Repository) UpdateProfile(ctx context.Context, upd models.ProfileUpdate
 		`
 		updateAuthorQuery = `
 			UPDATE author
-			SET bio = $2, category = $3
+			SET bio = $2, category = COALESCE($3, category)
 			WHERE id = $1
 			RETURNING bio, category
 		`

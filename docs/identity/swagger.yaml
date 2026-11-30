@@ -6,7 +6,7 @@ components:
           example: Пишу о книгах
           type: string
         category:
-          example: Творчество
+          example: Книги
           type: string
       type: object
     dto.AuthorMeResponse:
@@ -15,7 +15,7 @@ components:
           example: Пишу о книгах
           type: string
         category:
-          example: Творчество
+          example: Книги
           type: string
         id:
           example: 00000000-0000-4000-8000-000000000001
@@ -167,7 +167,7 @@ components:
           example: Пишу о книгах
           type: string
         category:
-          example: Творчество
+          example: Книги
           type: string
       type: object
     response.ErrorResponse:
@@ -249,11 +249,13 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/dto.AuthorCreateRequest'
-              description: 'Данные автора: bio обязателен, category опциональна (Творчество,
-                Образование, Технологии, Игры, Другое)'
+              description: 'Данные автора: bio обязателен, category опциональна (Бизнес,
+                Игры, Искусство, Кино, Книги, Музыка, Образ жизни, Образование, Рукоделие,
+                Спорт, Технологии, Юмор, Другое)'
               summary: request
-        description: 'Данные автора: bio обязателен, category опциональна (Творчество,
-          Образование, Технологии, Игры, Другое)'
+        description: 'Данные автора: bio обязателен, category опциональна (Бизнес, Игры,
+          Искусство, Кино, Книги, Музыка, Образ жизни, Образование, Рукоделие, Спорт,
+          Технологии, Юмор, Другое)'
         required: true
       responses:
         "200":

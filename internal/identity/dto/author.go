@@ -68,7 +68,7 @@ type AuthorSearchResponse struct {
 
 type AuthorCreateRequest struct {
 	Bio      string  `json:"bio" example:"Пишу о книгах"`
-	Category *string `json:"category,omitempty" example:"Творчество"`
+	Category *string `json:"category,omitempty" example:"Книги"`
 }
 
 func (r AuthorCreateRequest) Validate(v *validator.Validator) error {
@@ -93,12 +93,12 @@ type AuthorMeResponse struct {
 	Username string    `json:"username" example:"username123"`
 	Nickname string    `json:"nickname" example:"nickname_123"`
 	Bio      string    `json:"bio" example:"Пишу о книгах"`
-	Category *string   `json:"category" example:"Творчество"`
+	Category *string   `json:"category" example:"Книги"`
 }
 
 type AuthorResponse struct {
 	Bio      string  `json:"bio" example:"Пишу о книгах"`
-	Category *string `json:"category,omitempty" example:"Творчество"`
+	Category *string `json:"category,omitempty" example:"Книги"`
 }
 
 func ToAuthorSearchItem(author *models.AuthorCard, avatarURL *string) *AuthorSearchItem {

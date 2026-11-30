@@ -58,24 +58,23 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 		return nil, mapRepoError("get post", err)
 	}
 
-	decision, restricted, err := uc.checkPostAccess(
-		ctx,
-		userID,
-		post.ID,
-		post.Author.ID,
-		true,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("get post: %w", err)
-	}
-
 	post.Locked = false
 	post.AccessRestriction = nil
 
-	if restricted {
-		post.Locked = !decision.Allowed
+	if userID != nil && *userID == post.Author.ID {
+		access, err := uc.repo.GetPostAccess(ctx, userID, postID)
+		if err != nil {
+			return nil, mapRepoError("get post access", err)
+		}
+		post.PostAuthorAccess = newPostAuthorAccess(access)
+	} else {
+		decision, restricted, err := uc.checkPostAccess(ctx, userID, post.ID, post.Author.ID, true)
+		if err != nil {
+			return nil, fmt.Errorf("get post: %w", err)
+		}
 
-		if post.Locked {
+		if restricted && !decision.Allowed {
+			post.Locked = true
 			post.Body = ""
 			post.AccessRestriction = mapAccessRestriction(decision.Restriction)
 		}
@@ -94,6 +93,46 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 	post.Author = *author
 
 	return post, nil
+}
+
+func newPostAuthorAccess(a *models.PostAccess) *dto.PostAuthorAccess {
+	schedule := make([]dto.AccessStageResponse, 0, len(a.Schedule))
+	for _, s := range a.Schedule {
+		schedule = append(schedule, dto.AccessStageResponse{StartsAt: s.StartsAt, MinTierID: s.MinTierID})
+	}
+
+	return &dto.PostAuthorAccess{
+		MinTierID:         a.MinTierID,
+		AccessSchedule:    schedule,
+		PublicationEndsAt: a.PublicationEndsAt,
+	}
+}
+
+func mapAccessRestriction(r *monetizationcontracts.AccessRestriction) *dto.AccessRestriction {
+	if r == nil {
+		return nil
+	}
+
+	result := &dto.AccessRestriction{
+		Reason: r.Reason,
+		RequiredTier: dto.AccessTierReference{
+			ID:     r.RequiredTier.ID,
+			Name:   r.RequiredTier.Name,
+			Status: r.RequiredTier.Status,
+		},
+		LowestAvailablePriceMinor: r.LowestAvailablePriceMinor,
+		Currency:                  r.Currency,
+	}
+
+	if r.CurrentTier != nil {
+		result.CurrentTier = &dto.AccessTierReference{
+			ID:     r.CurrentTier.ID,
+			Name:   r.CurrentTier.Name,
+			Status: r.CurrentTier.Status,
+		}
+	}
+
+	return result
 }
 
 func (uc *ContentUsecase) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) (*dto.TimedPostsPage, error) {
@@ -716,33 +755,6 @@ func (uc *ContentUsecase) checkPostAccess(ctx context.Context, userID *uuid.UUID
 	}
 
 	return &decision, true, nil
-}
-
-func mapAccessRestriction(r *monetizationcontracts.AccessRestriction) *dto.AccessRestriction {
-	if r == nil {
-		return nil
-	}
-
-	result := &dto.AccessRestriction{
-		Reason: r.Reason,
-		RequiredTier: dto.AccessTierReference{
-			ID:     r.RequiredTier.ID,
-			Name:   r.RequiredTier.Name,
-			Status: r.RequiredTier.Status,
-		},
-		LowestAvailablePriceMinor: r.LowestAvailablePriceMinor,
-		Currency:                  r.Currency,
-	}
-
-	if r.CurrentTier != nil {
-		result.CurrentTier = &dto.AccessTierReference{
-			ID:     r.CurrentTier.ID,
-			Name:   r.CurrentTier.Name,
-			Status: r.CurrentTier.Status,
-		}
-	}
-
-	return result
 }
 
 func (uc *ContentUsecase) applyPostsAccess(ctx context.Context, userID *uuid.UUID, posts []*dto.PostPreview) ([]*dto.PostPreview, error) {

@@ -104,6 +104,8 @@ type PostInfo struct {
 	Locked            bool               `json:"locked" example:"false"`
 	LikesCount        int64              `json:"likes_count" example:"12"`
 	LikedByUser       bool               `json:"liked_by_user" example:"true"`
+
+	*PostAuthorAccess
 }
 
 type PostPreview struct {
@@ -165,4 +167,15 @@ func (o *Optional[T]) UnmarshalJSON(b []byte) error {
 type AccessStageRequest struct {
 	StartsAt  *time.Time `json:"starts_at"`
 	MinTierID *uuid.UUID `json:"min_tier_id"`
+}
+
+type AccessStageResponse struct {
+	StartsAt  time.Time  `json:"starts_at"`
+	MinTierID *uuid.UUID `json:"min_tier_id"`
+}
+
+type PostAuthorAccess struct {
+	MinTierID         *uuid.UUID            `json:"min_tier_id"`
+	AccessSchedule    []AccessStageResponse `json:"access_schedule"`
+	PublicationEndsAt *time.Time            `json:"publication_ends_at"`
 }

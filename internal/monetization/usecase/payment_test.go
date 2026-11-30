@@ -231,9 +231,10 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 				repo.EXPECT().StartAttempt(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
 				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status: paymentprovider.ChargeFailed,
+					Status:        paymentprovider.ChargeFailed,
+					FailureReason: "insufficient funds",
 				}, nil)
-				repo.EXPECT().FailAttempt(mock.Anything, orderID, attemptID, "").
+				repo.EXPECT().FailAttempt(mock.Anything, orderID, attemptID, "insufficient funds").
 					Return(models.ErrPaymentAttemptValidation)
 			},
 			expectedErr: paymentsusecase.ErrValidation,

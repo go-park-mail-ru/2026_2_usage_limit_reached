@@ -1019,63 +1019,6 @@ func (_c *MockMonetizationRepository_GetSubscriptionTiersByIDs_Call) RunAndRetur
 	return _c
 }
 
-// MarkPaid provides a mock function for the type MockMonetizationRepository
-func (_mock *MockMonetizationRepository) MarkPaid(ctx context.Context, paymentOrderID uuid.UUID) error {
-	ret := _mock.Called(ctx, paymentOrderID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for MarkPaid")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, paymentOrderID)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockMonetizationRepository_MarkPaid_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkPaid'
-type MockMonetizationRepository_MarkPaid_Call struct {
-	*mock.Call
-}
-
-// MarkPaid is a helper method to define mock.On call
-//   - ctx context.Context
-//   - paymentOrderID uuid.UUID
-func (_e *MockMonetizationRepository_Expecter) MarkPaid(ctx any, paymentOrderID any) *MockMonetizationRepository_MarkPaid_Call {
-	return &MockMonetizationRepository_MarkPaid_Call{Call: _e.mock.On("MarkPaid", ctx, paymentOrderID)}
-}
-
-func (_c *MockMonetizationRepository_MarkPaid_Call) Run(run func(ctx context.Context, paymentOrderID uuid.UUID)) *MockMonetizationRepository_MarkPaid_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockMonetizationRepository_MarkPaid_Call) Return(err error) *MockMonetizationRepository_MarkPaid_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockMonetizationRepository_MarkPaid_Call) RunAndReturn(run func(ctx context.Context, paymentOrderID uuid.UUID) error) *MockMonetizationRepository_MarkPaid_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // UpdateSubscriptionTier provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) UpdateSubscriptionTier(ctx context.Context, authorID uuid.UUID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*models.SubscriptionTier, error) {
 	ret := _mock.Called(ctx, authorID, tierID, req)

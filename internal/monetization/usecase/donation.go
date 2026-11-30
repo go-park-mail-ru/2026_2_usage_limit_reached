@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const paymentStatusPaid = "paid"
-
 func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, donationReq dto.CreateDonationRequest) (*dto.SentDonation, error) {
 	if donorID == uuid.Nil || donationReq.AuthorID == uuid.Nil {
 		return nil, ErrValidation
@@ -59,12 +57,6 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 	paymentStatus, err := uc.Pay(ctx, donation.PaymentOrderID)
 	if err != nil {
 		return nil, fmt.Errorf("pay donation: %w", err)
-	}
-
-	if paymentStatus == paymentStatusPaid {
-		if err := uc.repo.MarkPaid(ctx, order.ID); err != nil {
-			return nil, err
-		}
 	}
 
 	return &dto.SentDonation{

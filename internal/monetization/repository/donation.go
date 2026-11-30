@@ -15,21 +15,23 @@ import (
 func (r *MonetizationRepository) GetReceivedDonations(ctx context.Context, authorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error) {
 	const query = `
 		SELECT
-			payment_order_id,
-			donor_id,
-			author_id,
-			message,
-			is_anonymous,
-			created_at,
-			updated_at
-		FROM donation
-		WHERE author_id = $1
-			AND paid = TRUE
+			d.payment_order_id,
+			d.donor_id,
+			d.author_id,
+			d.message,
+			d.is_anonymous,
+			d.created_at,
+			d.updated_at
+		FROM donation d
+		JOIN payment_order po
+			ON po.id = d.payment_order_id
+			AND po.status = 'paid'
+		WHERE d.author_id = $1
 			AND (
-					$2::timestamptz IS NULL
-					OR (created_at, payment_order_id) < ($2::timestamptz, $3::uuid)
+				$2::timestamptz IS NULL
+				OR (d.created_at, d.payment_order_id) < ($2, $3)
 			)
-		ORDER BY created_at DESC, payment_order_id DESC
+		ORDER BY d.created_at DESC, d.payment_order_id DESC
 		LIMIT $4
 	`
 
@@ -85,22 +87,6 @@ func (r *MonetizationRepository) GetSentDonations(ctx context.Context, donorID u
 	}
 
 	return scanDonations(rows)
-}
-
-func (r *MonetizationRepository) MarkPaid(ctx context.Context, paymentOrderID uuid.UUID) error {
-	const markDonationAsPaid = `
-		UPDATE donation
-		SET paid = TRUE
-		WHERE payment_order_id = $1
-		AND paid = FALSE
-	`
-
-	_, err := r.pool.Exec(ctx, markDonationAsPaid, paymentOrderID)
-	if err != nil {
-		return fmt.Errorf("mark donation as paid: %w", err)
-	}
-
-	return nil
 }
 
 func donationCursorArgs(cursor *dto.DonationCursor) (*time.Time, *uuid.UUID) {

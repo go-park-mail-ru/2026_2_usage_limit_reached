@@ -16,7 +16,8 @@ const (
 	subscriptionTierStatusOpen     = "open"
 	subscriptionTierStatusArchived = "archived"
 
-	accessCurrency = "RUB"
+	accessCurrency    = "RUB"
+	paymentStatusPaid = "paid"
 )
 
 func (uc *MonetizationUsecase) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {

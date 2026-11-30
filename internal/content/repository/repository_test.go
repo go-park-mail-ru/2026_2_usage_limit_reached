@@ -26,12 +26,14 @@ var (
 	postTime      = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
 	postCreatedAt = time.Date(2026, time.September, 1, 11, 0, 0, 0, time.UTC)
 	anonymous     = (*uuid.UUID)(nil)
+	noCover       = (*uuid.UUID)(nil)
 	technicalErr  = errors.New("post storage unavailable")
 	likeTxOptions = pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
-	createPostQuery    = testutils.SQLInOrder("INSERT INTO post (author_id, title, body, search_text, status, published_at)", "RETURNING id")
+	createPostQuery    = testutils.SQLInOrder("INSERT INTO post (author_id, title, body, search_text, status, published_at, cover_media_id)", "RETURNING id")
 	getPostQuery       = testutils.SQLInOrder("FROM post p", "WHERE p.id = $2", "AND (p.status = 'published' OR p.author_id = $1)")
-	updatePostQuery    = testutils.SQLInOrder("UPDATE post SET", "search_text = $5", "WHERE id = $1 AND author_id = $2 AND updated_at = $7")
+	updatePostQuery    = testutils.SQLInOrder("UPDATE post SET", "search_text = $5", "cover_media_id = CASE WHEN $8", "WHERE id = $1 AND author_id = $2 AND updated_at = $7")
+	coverMediaQuery    = testutils.SQLInOrder("SELECT media_type FROM media WHERE id = $1 AND author_id = $2")
 	postVersionQuery   = testutils.SQLInOrder("SELECT author_id, updated_at FROM post WHERE id = $1")
 	deletePostQuery    = testutils.SQLInOrder("DELETE FROM post WHERE id = $1 AND author_id = $2")
 	availablePostQuery = testutils.SQLInOrder("SELECT p.author_id", "WHERE p.id = $2", "AND p.status = 'published'", "FOR KEY SHARE OF p")
@@ -48,6 +50,7 @@ var (
 	likesCountColumn    = []string{"likes_count"}
 	createdPostIDColumn = []string{"id"}
 	mediaIDColumn       = []string{"id"}
+	mediaTypeColumn     = []string{"media_type"}
 	countColumn         = []string{"count"}
 	mediaKeyColumn      = []string{"media_key"}
 	attachmentColumns   = []string{"id", "media_type", "mime_type", "filename", "size_bytes"}
@@ -197,7 +200,7 @@ func TestRepository_CreatePost_Success(t *testing.T) {
 	post := models.Post{Title: "Мой первый пост", Body: "Текст поста", SearchText: "Текст поста", Status: "published"}
 	repo, pool := newRepository(t)
 	pool.ExpectBeginTx(postTxOptions)
-	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status).
+	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status, noCover).
 		WillReturnRows(pgxmock.NewRows(createdPostIDColumn).AddRow(postID))
 	testutils.ExpectTxCommitted(pool)
 
@@ -220,7 +223,7 @@ func TestRepository_CreatePost_WithAttachments(t *testing.T) {
 
 	repo, pool := newRepository(t)
 	pool.ExpectBeginTx(postTxOptions)
-	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status).
+	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status, noCover).
 		WillReturnRows(pgxmock.NewRows(createdPostIDColumn).AddRow(postID))
 	pool.ExpectQuery(countOwnedMediaMatch).WithArgs([]uuid.UUID{mediaID}, postUserID).
 		WillReturnRows(pgxmock.NewRows(countColumn).AddRow(int64(1)))
@@ -247,7 +250,7 @@ func TestRepository_CreatePost_ForeignMedia(t *testing.T) {
 
 	repo, pool := newRepository(t)
 	pool.ExpectBeginTx(postTxOptions)
-	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status).
+	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status, noCover).
 		WillReturnRows(pgxmock.NewRows(createdPostIDColumn).AddRow(postID))
 	pool.ExpectQuery(countOwnedMediaMatch).WithArgs([]uuid.UUID{mediaID}, postUserID).
 		WillReturnRows(pgxmock.NewRows(countColumn).AddRow(int64(0)))
@@ -257,6 +260,69 @@ func TestRepository_CreatePost_ForeignMedia(t *testing.T) {
 
 	require.Equal(t, uuid.Nil, got)
 	require.ErrorIs(t, err, models.ErrPostValidation)
+}
+
+func TestRepository_CreatePost_WithCover(t *testing.T) {
+	t.Parallel()
+
+	coverID := uuid.MustParse("00000000-0000-4000-8000-000000000302")
+	post := models.Post{
+		Title:        "Пост с обложкой",
+		Body:         "Текст поста",
+		SearchText:   "Текст поста",
+		Status:       "published",
+		CoverMediaID: &coverID,
+	}
+
+	repo, pool := newRepository(t)
+	pool.ExpectBeginTx(postTxOptions)
+	pool.ExpectQuery(coverMediaQuery).WithArgs(coverID, postUserID).
+		WillReturnRows(pgxmock.NewRows(mediaTypeColumn).AddRow("image"))
+	pool.ExpectQuery(createPostQuery).
+		WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status, &coverID).
+		WillReturnRows(pgxmock.NewRows(createdPostIDColumn).AddRow(postID))
+	testutils.ExpectTxCommitted(pool)
+
+	got, err := repo.CreatePost(context.Background(), &postUserID, post)
+
+	require.NoError(t, err)
+	require.Equal(t, postID, got)
+}
+
+func TestRepository_CreatePost_InvalidCover(t *testing.T) {
+	t.Parallel()
+
+	coverID := uuid.MustParse("00000000-0000-4000-8000-000000000302")
+	tests := []struct {
+		name string
+		rows *pgxmock.Rows
+	}{
+		{name: "foreign or unknown file", rows: pgxmock.NewRows(mediaTypeColumn)},
+		{name: "not an image", rows: pgxmock.NewRows(mediaTypeColumn).AddRow("video")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			post := models.Post{
+				Title:        "Пост с обложкой",
+				Body:         "Текст поста",
+				SearchText:   "Текст поста",
+				Status:       "draft",
+				CoverMediaID: &coverID,
+			}
+
+			repo, pool := newRepository(t)
+			pool.ExpectBeginTx(postTxOptions)
+			pool.ExpectQuery(coverMediaQuery).WithArgs(coverID, postUserID).WillReturnRows(tt.rows)
+			testutils.ExpectTxRolledBack(pool)
+
+			got, err := repo.CreatePost(context.Background(), &postUserID, post)
+
+			require.Equal(t, uuid.Nil, got)
+			require.ErrorIs(t, err, models.ErrPostValidation)
+		})
+	}
 }
 
 func TestRepository_CreatePost_Errors(t *testing.T) {
@@ -278,7 +344,7 @@ func TestRepository_CreatePost_Errors(t *testing.T) {
 			post := models.Post{Title: "Мой первый пост", Body: "Текст поста", SearchText: "Текст поста", Status: "draft"}
 			repo, pool := newRepository(t)
 			pool.ExpectBeginTx(postTxOptions)
-			pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status).WillReturnError(tt.dbErr)
+			pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.SearchText, post.Status, noCover).WillReturnError(tt.dbErr)
 			testutils.ExpectTxRolledBack(pool)
 
 			got, err := repo.CreatePost(context.Background(), &postUserID, post)
@@ -435,7 +501,7 @@ func TestRepository_UpdatePost(t *testing.T) {
 
 	post := models.Post{ID: postID, Title: "Новый заголовок", Body: "Новый текст", SearchText: "Новый текст", Status: "published"}
 	updateAttempt := func(pool pgxmock.PgxPoolIface) *pgxmock.ExpectedExec {
-		return pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.SearchText, post.Status, postTime)
+		return pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.SearchText, post.Status, postTime, post.CoverSet, post.CoverMediaID)
 	}
 	updated := func(pool pgxmock.PgxPoolIface) {
 		updateAttempt(pool).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
@@ -555,7 +621,7 @@ func TestRepository_UpdatePost_RebuildsAttachments(t *testing.T) {
 
 	repo, pool := newRepository(t)
 	pool.ExpectBeginTx(postTxOptions)
-	pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.SearchText, post.Status, postTime).
+	pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.SearchText, post.Status, postTime, post.CoverSet, post.CoverMediaID).
 		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	pool.ExpectQuery(countOwnedMediaMatch).WithArgs([]uuid.UUID{newMediaID}, postUserID).
 		WillReturnRows(pgxmock.NewRows(countColumn).AddRow(int64(1)))
@@ -572,6 +638,89 @@ func TestRepository_UpdatePost_RebuildsAttachments(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, []string{oldKey}, keys)
+}
+
+func TestRepository_UpdatePost_WithCover(t *testing.T) {
+	t.Parallel()
+
+	coverID := uuid.MustParse("00000000-0000-4000-8000-000000000302")
+	post := models.Post{
+		ID:           postID,
+		Title:        "Новый заголовок",
+		Body:         "Новый текст",
+		SearchText:   "Новый текст",
+		Status:       "published",
+		CoverMediaID: &coverID,
+		CoverSet:     true,
+	}
+
+	repo, pool := newRepository(t)
+	pool.ExpectBeginTx(postTxOptions)
+	pool.ExpectQuery(coverMediaQuery).WithArgs(coverID, postUserID).
+		WillReturnRows(pgxmock.NewRows(mediaTypeColumn).AddRow("image"))
+	pool.ExpectExec(updatePostQuery).
+		WithArgs(post.ID, &postUserID, post.Title, post.Body, post.SearchText, post.Status, postTime, true, &coverID).
+		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	pool.ExpectQuery(selectPostMediaQuery).WithArgs(post.ID).WillReturnRows(pgxmock.NewRows(mediaIDColumn))
+	pool.ExpectExec(deletePostBlocksQuery).WithArgs(post.ID).WillReturnResult(pgxmock.NewResult("DELETE", 0))
+	testutils.ExpectTxCommitted(pool)
+
+	keys, err := repo.UpdatePost(context.Background(), &postUserID, post, postTime)
+
+	require.NoError(t, err)
+	require.Equal(t, []string{}, keys)
+}
+
+func TestRepository_UpdatePost_ClearsCover(t *testing.T) {
+	t.Parallel()
+
+	post := models.Post{
+		ID:         postID,
+		Title:      "Новый заголовок",
+		Body:       "Новый текст",
+		SearchText: "Новый текст",
+		Status:     "published",
+		CoverSet:   true,
+	}
+
+	repo, pool := newRepository(t)
+	pool.ExpectBeginTx(postTxOptions)
+	// проверки файла нет: обложка снимается, а не назначается
+	pool.ExpectExec(updatePostQuery).
+		WithArgs(post.ID, &postUserID, post.Title, post.Body, post.SearchText, post.Status, postTime, true, noCover).
+		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	pool.ExpectQuery(selectPostMediaQuery).WithArgs(post.ID).WillReturnRows(pgxmock.NewRows(mediaIDColumn))
+	pool.ExpectExec(deletePostBlocksQuery).WithArgs(post.ID).WillReturnResult(pgxmock.NewResult("DELETE", 0))
+	testutils.ExpectTxCommitted(pool)
+
+	_, err := repo.UpdatePost(context.Background(), &postUserID, post, postTime)
+
+	require.NoError(t, err)
+}
+
+func TestRepository_UpdatePost_InvalidCover(t *testing.T) {
+	t.Parallel()
+
+	coverID := uuid.MustParse("00000000-0000-4000-8000-000000000302")
+	post := models.Post{
+		ID:           postID,
+		Title:        "Новый заголовок",
+		Body:         "Новый текст",
+		SearchText:   "Новый текст",
+		Status:       "published",
+		CoverMediaID: &coverID,
+		CoverSet:     true,
+	}
+
+	repo, pool := newRepository(t)
+	pool.ExpectBeginTx(postTxOptions)
+	pool.ExpectQuery(coverMediaQuery).WithArgs(coverID, postUserID).
+		WillReturnRows(pgxmock.NewRows(mediaTypeColumn).AddRow("file"))
+	testutils.ExpectTxRolledBack(pool)
+
+	_, err := repo.UpdatePost(context.Background(), &postUserID, post, postTime)
+
+	require.ErrorIs(t, err, models.ErrPostValidation)
 }
 
 func TestRepository_DeletePost(t *testing.T) {

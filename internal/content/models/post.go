@@ -16,14 +16,16 @@ var (
 )
 
 type Post struct {
-	ID          uuid.UUID
-	AuthorID    uuid.UUID
-	Title       string
-	Body        string
-	SearchText  string
-	Status      string
-	PublishedAt *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Attachments []uuid.UUID
+	ID           uuid.UUID
+	AuthorID     uuid.UUID
+	Title        string
+	Body         string
+	SearchText   string
+	Status       string
+	PublishedAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Attachments  []uuid.UUID
+	CoverMediaID *uuid.UUID
+	CoverSet     bool
 }

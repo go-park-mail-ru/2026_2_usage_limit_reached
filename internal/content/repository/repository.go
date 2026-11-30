@@ -28,8 +28,8 @@ func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
 
 func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error) {
 	const query = `
-		INSERT INTO post (author_id, title, body, search_text, status, published_at)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END)
+		INSERT INTO post (author_id, title, body, search_text, status, published_at, cover_media_id)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END, $6)
 		RETURNING id
 	`
 
@@ -40,11 +40,20 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 
 	var postID uuid.UUID
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.SearchText, p.Status).Scan(&postID)
+		if p.CoverMediaID != nil {
+			if err := r.checkCoverMedia(ctx, tx, *userID, *p.CoverMediaID); err != nil {
+				return fmt.Errorf("create post error: %w", err)
+			}
+		}
+
+		err := tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.SearchText, p.Status, p.CoverMediaID).Scan(&postID)
 		if err != nil {
 			err = postgres.ParseError(err)
 			switch {
 			case errors.Is(err, postgres.ErrFKViolation):
+				if p.CoverMediaID != nil {
+					return models.ErrPostValidation
+				}
 				return models.ErrInvalidAuthorID
 			case errors.Is(err, postgres.ErrCheckViolation):
 				return models.ErrPostValidation
@@ -676,6 +685,7 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 			body   = $4,
 			search_text = $5,
 			status = $6,
+			cover_media_id = CASE WHEN $8 THEN $9::uuid ELSE cover_media_id END,
 			published_at = CASE WHEN $6 = 'published'
 								THEN COALESCE(published_at, now())
 								ELSE published_at END
@@ -692,10 +702,18 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 
 	detachedKeys := make([]string, 0)
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		result, err := tx.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt)
+		if p.CoverSet && p.CoverMediaID != nil {
+			if err := r.checkCoverMedia(ctx, tx, *userID, *p.CoverMediaID); err != nil {
+				return fmt.Errorf("update post error: %w", err)
+			}
+		}
+
+		result, err := tx.Exec(ctx, query,
+			p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt, p.CoverSet, p.CoverMediaID,
+		)
 		if err != nil {
 			err = postgres.ParseError(err)
-			if errors.Is(err, postgres.ErrCheckViolation) {
+			if errors.Is(err, postgres.ErrFKViolation) || errors.Is(err, postgres.ErrCheckViolation) {
 				return models.ErrPostValidation
 			}
 			return fmt.Errorf("update post error: %w", err)

@@ -58,6 +58,16 @@ type PostRules struct {
 	AllowedPostStatus    map[string]bool `mapstructure:"allowed_post_status"`
 }
 
+type MediaRules struct {
+	MaxImageSize       int64 `mapstructure:"max_image_size"`
+	MaxVideoSize       int64 `mapstructure:"max_video_size"`
+	MaxAudioSize       int64 `mapstructure:"max_audio_size"`
+	MaxFileSize        int64 `mapstructure:"max_file_size"`
+	MaxFilenameLen     int   `mapstructure:"max_filename_len"`
+	MaxPostAttachments int   `mapstructure:"max_post_attachments"`
+	MaxPendingMedia    int   `mapstructure:"max_pending_media"`
+}
+
 type PaymentRules struct {
 	RequestKeyLen   int                    `mapstructure:"request_key_len"`
 	MinAmountMinor  int                    `mapstructure:"min_amount_minor"`
@@ -76,6 +86,7 @@ type ValidationConfig struct {
 	Password PasswordRules `mapstructure:"password"`
 	Email    EmailRules    `mapstructure:"email"`
 	Post     PostRules     `mapstructure:"post"`
+	Media    MediaRules    `mapstructure:"media"`
 	Payment  PaymentRules  `mapstructure:"payment"`
 	Donation DonationRules `mapstructure:"donation"`
 }
@@ -102,6 +113,15 @@ func DefaultConfig() ValidationConfig {
 			MaxSanitizeExpansion: 10,
 			AllowedPostStatus:    map[string]bool{postPublishedStatus: true, postDraftStatus: true, postArchivedStatus: true},
 		},
+		Media: MediaRules{
+			MaxImageSize:       25 << 20,
+			MaxVideoSize:       1 << 30,
+			MaxAudioSize:       100 << 20,
+			MaxFileSize:        100 << 20,
+			MaxFilenameLen:     255,
+			MaxPostAttachments: 20,
+			MaxPendingMedia:    20,
+		},
 		Payment: PaymentRules{
 			RequestKeyLen:   36,
 			MinAmountMinor:  5,
@@ -118,23 +138,30 @@ func (c ValidationConfig) Validate() error {
 
 	positive := []struct {
 		name  string
-		value int
+		value int64
 	}{
-		{"username.min_len", c.Username.MinLen},
-		{"username.max_len", c.Username.MaxLen},
-		{"nickname.max_len", c.Nickname.MaxLen},
-		{"bio.max_len", c.Bio.MaxLen},
-		{"category.max_len", c.Category.MaxLen},
-		{"password.min_len", c.Password.MinLen},
-		{"password.max_len", c.Password.MaxLen},
-		{"email.max_len", c.Email.MaxLen},
-		{"post.max_title_len", c.Post.MaxTitleLen},
-		{"post.max_body_len", c.Post.MaxBodyLen},
-		{"post.max_sanitized_body_len", c.Post.MaxSanitizedBodyLen},
-		{"post.max_sanitize_expansion", c.Post.MaxSanitizeExpansion},
-		{"payment.request_key_len", c.Payment.RequestKeyLen},
-		{"payment.min_amount_minor", c.Payment.MinAmountMinor},
-		{"donation.max_message_len", c.Donation.MaxMessageLen},
+		{"username.min_len", int64(c.Username.MinLen)},
+		{"username.max_len", int64(c.Username.MaxLen)},
+		{"nickname.max_len", int64(c.Nickname.MaxLen)},
+		{"bio.max_len", int64(c.Bio.MaxLen)},
+		{"category.max_len", int64(c.Category.MaxLen)},
+		{"password.min_len", int64(c.Password.MinLen)},
+		{"password.max_len", int64(c.Password.MaxLen)},
+		{"email.max_len", int64(c.Email.MaxLen)},
+		{"post.max_title_len", int64(c.Post.MaxTitleLen)},
+		{"post.max_body_len", int64(c.Post.MaxBodyLen)},
+		{"post.max_sanitized_body_len", int64(c.Post.MaxSanitizedBodyLen)},
+		{"post.max_sanitize_expansion", int64(c.Post.MaxSanitizeExpansion)},
+		{"payment.request_key_len", int64(c.Payment.RequestKeyLen)},
+		{"payment.min_amount_minor", int64(c.Payment.MinAmountMinor)},
+		{"donation.max_message_len", int64(c.Donation.MaxMessageLen)},
+		{"media.max_image_size", c.Media.MaxImageSize},
+		{"media.max_video_size", c.Media.MaxVideoSize},
+		{"media.max_audio_size", c.Media.MaxAudioSize},
+		{"media.max_file_size", c.Media.MaxFileSize},
+		{"media.max_filename_len", int64(c.Media.MaxFilenameLen)},
+		{"media.max_post_attachments", int64(c.Media.MaxPostAttachments)},
+		{"media.max_pending_media", int64(c.Media.MaxPendingMedia)},
 	}
 	for _, p := range positive {
 		if p.value <= 0 {
@@ -277,4 +304,41 @@ func (v Validator) IsValidPaymentCurrency(cur string) bool {
 
 func (v Validator) IsValidDonationMessage(mes string) bool {
 	return len([]rune(strings.TrimSpace(mes))) < v.cfg.Donation.MaxMessageLen
+}
+
+func (v Validator) MaxImageSize() int64 {
+	return v.cfg.Media.MaxImageSize
+}
+
+func (v Validator) MaxVideoSize() int64 {
+	return v.cfg.Media.MaxVideoSize
+}
+
+func (v Validator) MaxAudioSize() int64 {
+	return v.cfg.Media.MaxAudioSize
+}
+
+func (v Validator) MaxFileSize() int64 {
+	return v.cfg.Media.MaxFileSize
+}
+
+func (v Validator) MaxMediaFilenameLen() int {
+	return v.cfg.Media.MaxFilenameLen
+}
+
+func (v Validator) MaxMediaSize() int64 {
+	return max(
+		v.cfg.Media.MaxImageSize,
+		v.cfg.Media.MaxVideoSize,
+		v.cfg.Media.MaxAudioSize,
+		v.cfg.Media.MaxFileSize,
+	)
+}
+
+func (v Validator) MaxPostAttachments() int {
+	return v.cfg.Media.MaxPostAttachments
+}
+
+func (v Validator) MaxPendingMedia() int {
+	return v.cfg.Media.MaxPendingMedia
 }

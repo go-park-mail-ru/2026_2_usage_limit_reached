@@ -39,6 +39,8 @@ services:
     command: ["--config-file", "/etc/app/config.yaml"]
     env_file:
       - .env
+    profiles:
+      - backfill
     depends_on:
       db_migrate:
         condition: service_completed_successfully
@@ -92,8 +94,6 @@ services:
       - .env
     depends_on:
       db_migrate:
-        condition: service_completed_successfully
-      post-search-backfill:
         condition: service_completed_successfully
       seaweedfs:
         condition: service_healthy

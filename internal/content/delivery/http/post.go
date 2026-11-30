@@ -331,6 +331,8 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 		handleError(ctx, h.logger, w, "get post", err)
 		return
 	}
+	applyAttachmentURLs(post.Attachments)
+
 	response.WriteJSON(w, http.StatusOK, post)
 }
 

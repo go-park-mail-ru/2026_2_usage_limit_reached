@@ -1302,6 +1302,86 @@ func (_c *MockContentUsecase_LikePost_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// OpenAttachment provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error) {
+	ret := _mock.Called(ctx, userID, id, rng)
+
+	if len(ret) == 0 {
+		panic("no return value specified for OpenAttachment")
+	}
+
+	var r0 *dto.AttachmentStream
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.AttachmentRange) (*dto.AttachmentStream, error)); ok {
+		return returnFunc(ctx, userID, id, rng)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.AttachmentRange) *dto.AttachmentStream); ok {
+		r0 = returnFunc(ctx, userID, id, rng)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.AttachmentStream)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.AttachmentRange) error); ok {
+		r1 = returnFunc(ctx, userID, id, rng)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_OpenAttachment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'OpenAttachment'
+type MockContentUsecase_OpenAttachment_Call struct {
+	*mock.Call
+}
+
+// OpenAttachment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID *uuid.UUID
+//   - id uuid.UUID
+//   - rng *dto.AttachmentRange
+func (_e *MockContentUsecase_Expecter) OpenAttachment(ctx any, userID any, id any, rng any) *MockContentUsecase_OpenAttachment_Call {
+	return &MockContentUsecase_OpenAttachment_Call{Call: _e.mock.On("OpenAttachment", ctx, userID, id, rng)}
+}
+
+func (_c *MockContentUsecase_OpenAttachment_Call) Run(run func(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange)) *MockContentUsecase_OpenAttachment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *dto.AttachmentRange
+		if args[3] != nil {
+			arg3 = args[3].(*dto.AttachmentRange)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_OpenAttachment_Call) Return(attachmentStream *dto.AttachmentStream, err error) *MockContentUsecase_OpenAttachment_Call {
+	_c.Call.Return(attachmentStream, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_OpenAttachment_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error)) *MockContentUsecase_OpenAttachment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdatePost provides a mock function for the type MockContentUsecase
 func (_mock *MockContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, p dto.PostRequest, lastUpdatedAt time.Time) error {
 	ret := _mock.Called(ctx, userID, postID, p, lastUpdatedAt)
@@ -1373,6 +1453,80 @@ func (_c *MockContentUsecase_UpdatePost_Call) Return(err error) *MockContentUsec
 }
 
 func (_c *MockContentUsecase_UpdatePost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, p dto.PostRequest, lastUpdatedAt time.Time) error) *MockContentUsecase_UpdatePost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UploadAttachment provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) UploadAttachment(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error) {
+	ret := _mock.Called(ctx, userID, upload)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UploadAttachment")
+	}
+
+	var r0 *dto.Attachment
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.AttachmentUpload) (*dto.Attachment, error)); ok {
+		return returnFunc(ctx, userID, upload)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.AttachmentUpload) *dto.Attachment); ok {
+		r0 = returnFunc(ctx, userID, upload)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.Attachment)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, dto.AttachmentUpload) error); ok {
+		r1 = returnFunc(ctx, userID, upload)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_UploadAttachment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UploadAttachment'
+type MockContentUsecase_UploadAttachment_Call struct {
+	*mock.Call
+}
+
+// UploadAttachment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID *uuid.UUID
+//   - upload dto.AttachmentUpload
+func (_e *MockContentUsecase_Expecter) UploadAttachment(ctx any, userID any, upload any) *MockContentUsecase_UploadAttachment_Call {
+	return &MockContentUsecase_UploadAttachment_Call{Call: _e.mock.On("UploadAttachment", ctx, userID, upload)}
+}
+
+func (_c *MockContentUsecase_UploadAttachment_Call) Run(run func(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload)) *MockContentUsecase_UploadAttachment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		var arg2 dto.AttachmentUpload
+		if args[2] != nil {
+			arg2 = args[2].(dto.AttachmentUpload)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_UploadAttachment_Call) Return(attachment *dto.Attachment, err error) *MockContentUsecase_UploadAttachment_Call {
+	_c.Call.Return(attachment, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_UploadAttachment_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error)) *MockContentUsecase_UploadAttachment_Call {
 	_c.Call.Return(run)
 	return _c
 }

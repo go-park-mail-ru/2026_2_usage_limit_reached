@@ -202,7 +202,7 @@ func getExistingOrder(ctx context.Context, tx pgx.Tx, req dto.CreateDonationWith
 		order.Origin != models.OriginManual ||
 		order.ExpectedAmountMinor != req.AmountMinor ||
 		order.Currency != req.Currency {
-		return nil, models.ErrPaymentOrderValidation
+		return nil, models.ErrIdempotencyKeyReused
 	}
 
 	const getLatestAttempt = `
@@ -576,7 +576,7 @@ func (r *MonetizationRepository) CompleteSuccessfulAttempt(ctx context.Context, 
 
 		switch orderStatus {
 		case models.StatusPaid: // возврат на уже оплаченный заказ
-			requireRefund = *creditedAttemptID != attempt.ID
+			requireRefund = creditedAttemptID == nil || *creditedAttemptID != attempt.ID
 			if requireRefund {
 				return r.makeRefund(ctx, tx, attempt.ID, attempt.ChargedAmountMinor, reasonDuplicatePayment)
 			}

@@ -295,7 +295,12 @@ func scanProfile(row pgx.Row) (*models.Profile, error) {
 	}
 
 	if bio != nil {
-		profile.Author = &models.ProfileAuthor{Bio: *bio, Category: category}
+		author := models.ProfileAuthor{Bio: *bio}
+		if category != nil {
+			author.Category = *category
+		}
+
+		profile.Author = &author
 	}
 
 	return &profile, nil

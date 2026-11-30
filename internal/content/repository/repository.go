@@ -68,7 +68,21 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 	const query = `
 		SELECT p.id, p.author_id, p.title,
 			p.body,
-			p.status, p.published_at, p.likes_count, p.created_at, p.updated_at, l.locked,
+			CASE
+				WHEN p.status = 'published'
+					AND p.publication_ends_at IS NOT NULL
+					AND p.publication_ends_at <= statement_timestamp()
+				THEN 'draft'
+				ELSE p.status
+			END AS status, 
+			p.published_at, p.likes_count, p.created_at,
+			CASE
+				WHEN p.publication_ends_at IS NOT NULL
+				AND p.publication_ends_at <= statement_timestamp()
+				THEN GREATEST(p.updated_at, p.publication_ends_at)
+				ELSE p.updated_at
+			END AS updated_at,
+			l.locked,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
@@ -76,7 +90,16 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 			SELECT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1) AS locked
 		) l
 		WHERE p.id = $2
-		AND (p.status = 'published' OR p.author_id = $1)
+			AND (
+				p.author_id = $1
+				OR (
+					p.status = 'published'
+					AND (
+						p.publication_ends_at IS NULL
+						OR p.publication_ends_at > statement_timestamp()
+					)
+				)
+			)
 	`
 
 	r.logger.DebugContext(ctx, "executing query",
@@ -115,9 +138,13 @@ func (r *Repository) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, curso
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM post p
-		WHERE p.status = 'published'
+		WHERE p.author_id = $1
+			AND p.status = 'published'
+			AND (
+				p.publication_ends_at IS NULL
+				OR p.publication_ends_at > statement_timestamp()
+			)
 			AND ($2::timestamptz IS NULL OR (p.published_at, p.id) < ($2::timestamptz, $3::uuid))
-			AND p.author_id = $1
 		ORDER BY p.published_at DESC, p.id DESC
 		LIMIT $4
 	`
@@ -143,9 +170,13 @@ func (r *Repository) GetMyOldPosts(ctx context.Context, userID *uuid.UUID, curso
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM post p
-		WHERE p.status = 'published'
+		WHERE p.author_id = $1
+			AND p.status = 'published'
+			AND (
+				p.publication_ends_at IS NULL
+				OR p.publication_ends_at > statement_timestamp()
+			)
 			AND ($2::timestamptz IS NULL OR (p.published_at, p.id) > ($2::timestamptz, $3::uuid))
-			AND p.author_id = $1
 		ORDER BY p.published_at, p.id
 		LIMIT $4
 	`
@@ -171,9 +202,13 @@ func (r *Repository) GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, c
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM post p
-		WHERE p.status = 'published'
-				AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))
-				AND p.author_id = $1
+		WHERE p.author_id = $1
+			AND p.status = 'published'
+			AND (
+				p.publication_ends_at IS NULL
+				OR p.publication_ends_at > statement_timestamp()
+			)
+			AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))
 		ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC
 		LIMIT $5
 	`
@@ -198,9 +233,16 @@ func (r *Repository) GetMyNewDrafts(ctx context.Context, userID *uuid.UUID, curs
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
 			FALSE, FALSE
 		FROM post p
-		WHERE p.status = 'draft'
+		WHERE p.author_id = $1
+			AND (
+				p.status = 'draft'
+				OR (
+					p.status = 'published'
+					AND p.publication_ends_at IS NOT NULL
+					AND p.publication_ends_at <= statement_timestamp()
+				)
+			)
 			AND ($2::timestamptz IS NULL OR (p.updated_at, p.id) < ($2::timestamptz, $3::uuid))
-			AND p.author_id = $1
 		ORDER BY p.updated_at DESC, p.id DESC
 		LIMIT $4
 	`
@@ -225,9 +267,16 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
 			FALSE, FALSE
 		FROM post p
-		WHERE p.status = 'draft'
+		WHERE p.author_id = $1
+			AND (
+				p.status = 'draft'
+				OR (
+					p.status = 'published'
+					AND p.publication_ends_at IS NOT NULL
+					AND p.publication_ends_at <= statement_timestamp()
+				)
+			)
 			AND ($2::timestamptz IS NULL OR (p.updated_at, p.id) > ($2::timestamptz, $3::uuid))
-			AND p.author_id = $1
 		ORDER BY p.updated_at, p.id
 		LIMIT $4
 	`
@@ -254,6 +303,10 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
+			  AND (
+					p.publication_ends_at IS NULL
+					OR p.publication_ends_at > statement_timestamp()
+				)
 			  AND ($3::timestamptz IS NULL OR (p.published_at, p.id) < ($3::timestamptz, $4::uuid))
 			ORDER BY p.published_at DESC, p.id DESC
 			LIMIT $5
@@ -306,6 +359,10 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
+			  AND (
+					p.publication_ends_at IS NULL
+					OR p.publication_ends_at > statement_timestamp()
+				)
 			  AND ($3::timestamptz IS NULL OR (p.published_at, p.id) > ($3::timestamptz, $4::uuid))
 			ORDER BY p.published_at ASC, p.id ASC
 			LIMIT $5
@@ -358,6 +415,10 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
+			  AND (
+					p.publication_ends_at IS NULL
+					OR p.publication_ends_at > statement_timestamp()
+				)
 			  AND ($3::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($3::bigint, $4::timestamptz, $5::uuid))
 			ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC
 			LIMIT $6
@@ -410,6 +471,10 @@ func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor 
 				p.published_at, p.likes_count
 			FROM post p
 			WHERE p.status = 'published'
+				AND (
+					p.publication_ends_at IS NULL
+					OR p.publication_ends_at > statement_timestamp()
+				)
 				AND ($2::timestamptz IS NULL OR (p.published_at, p.id) < ($2::timestamptz, $3::uuid))
 			ORDER BY p.published_at DESC, p.id DESC
 			LIMIT $4
@@ -448,6 +513,10 @@ func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor 
 				p.published_at, p.likes_count
 			FROM post p
 			WHERE p.status = 'published'
+				AND (
+					p.publication_ends_at IS NULL
+					OR p.publication_ends_at > statement_timestamp()
+				)
 				AND ($2::timestamptz IS NULL OR (p.published_at, p.id) > ($2::timestamptz, $3::uuid))
 			ORDER BY p.published_at, p.id
 			LIMIT $4
@@ -486,6 +555,10 @@ func (r *Repository) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cur
 			p.published_at, p.likes_count
 			FROM post p
 			WHERE p.status = 'published'
+				AND (
+					p.publication_ends_at IS NULL
+					OR p.publication_ends_at > statement_timestamp()
+				)
 				AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))
 			ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC
 			LIMIT $5
@@ -593,7 +666,13 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 								THEN COALESCE(published_at, now())
 								ELSE published_at END,
 			publication_ends_at = $7
-		WHERE id = $1 AND author_id = $2 AND updated_at = $6
+		WHERE id = $1 AND author_id = $2
+			AND CASE
+				WHEN publication_ends_at IS NOT NULL
+				AND publication_ends_at <= statement_timestamp()
+				THEN GREATEST(updated_at, publication_ends_at)
+				ELSE updated_at
+			END = $6
 	`
 	const selectPost = `SELECT author_id, updated_at FROM post WHERE id = $1`
 
@@ -776,14 +855,14 @@ func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uu
 		SELECT
 			pa.post_id,
 			CASE
-				WHEN active_stage.post_id IS NOT NULL THEN active_stage.min_tier_id
-				ELSE pa.min_tier_id
+				WHEN active_stage.post_id IS NOT NULL THEN active_stage.subscription_type_id
+				ELSE pa.subscription_type_id
 			END AS required_tier_id
 		FROM post_access pa
 		LEFT JOIN LATERAL (
 			SELECT
 				pas.post_id,
-				pas.min_tier_id
+				pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = pa.post_id
 				AND pas.starts_at <= now()
@@ -825,14 +904,18 @@ func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uu
 }
 
 func (r *Repository) GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error) {
-	const head = `
-		SELECT p.publication_ends_at, pa.subscription_type_id
-		FROM post p
-		LEFT JOIN post_access pa ON pa.post_id = p.id
-		WHERE p.id = $1 AND p.author_id = $2`
-	const stages = `
-		SELECT starts_at, subscription_type_id
-		FROM post_access_stage WHERE post_id = $1 ORDER BY starts_at`
+	const (
+		head = `
+			SELECT p.publication_ends_at, pa.subscription_type_id
+			FROM post p
+			LEFT JOIN post_access pa ON pa.post_id = p.id
+			WHERE p.id = $1 AND p.author_id = $2
+		`
+		stages = `
+			SELECT starts_at, subscription_type_id
+			FROM post_access_stage WHERE post_id = $1 ORDER BY starts_at
+		`
+	)
 
 	a := &models.PostAccess{Schedule: []models.AccessStage{}}
 	if err := r.pool.QueryRow(ctx, head, postID, userID).Scan(&a.PublicationEndsAt, &a.MinTierID); err != nil {

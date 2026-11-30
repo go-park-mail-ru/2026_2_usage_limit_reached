@@ -442,6 +442,9 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return mapRepoError("update post", err)
 	}
 	access, err := uc.buildAccess(ctx, *userID, p, current, time.Now())
+	if err != nil {
+		return mapRepoError("update post", err)
+	}
 
 	post := models.Post{
 		ID:     postID,

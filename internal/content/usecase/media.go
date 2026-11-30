@@ -310,31 +310,34 @@ func isMP3Header(header []byte) bool {
 		sampleRate != 0x03
 }
 
+// Пути до таблицы описаний дорожек внутри MP4
+var stsdPaths = []mp4.BoxPath{{
+	mp4.BoxTypeMoov(),
+	mp4.BoxTypeTrak(),
+	mp4.BoxTypeMdia(),
+	mp4.BoxTypeMinf(),
+	mp4.BoxTypeStbl(),
+	mp4.BoxTypeStsd(),
+}}
+
 func validateMp4Codecs(file io.ReadSeeker) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return fmt.Errorf("validate mp4: rewind: %w", err)
 	}
 
-	var (
-		codecs []string
-		buf    bytes.Buffer
-	)
-
-	if _, err := mp4.ReadBoxStructure(file, func(h *mp4.ReadHandle) (any, error) {
-		if h.BoxInfo.Type != mp4.BoxTypeStsd() {
-			return nil, nil
-		}
-
-		buf.Reset()
-		if _, err := h.ReadData(&buf); err != nil {
-			return nil, err
-		}
-
-		codecs = append(codecs, parseStsdEntries(buf.Bytes())...)
-
-		return nil, nil
-	}); err != nil {
+	boxes, err := mp4.ExtractBoxes(file, nil, stsdPaths)
+	if err != nil {
 		return fmt.Errorf("validate mp4: %w: %w", ErrUnsupportedMediaType, err)
+	}
+
+	var codecs []string
+	for _, box := range boxes {
+		payload, err := readBoxPayload(file, box)
+		if err != nil {
+			return fmt.Errorf("validate mp4: %w: %w", ErrUnsupportedMediaType, err)
+		}
+
+		codecs = append(codecs, parseStsdEntries(payload)...)
 	}
 
 	if len(codecs) == 0 {
@@ -352,6 +355,23 @@ func validateMp4Codecs(file io.ReadSeeker) error {
 	}
 
 	return nil
+}
+
+func readBoxPayload(file io.ReadSeeker, box *mp4.BoxInfo) ([]byte, error) {
+	if box.Size < box.HeaderSize {
+		return nil, fmt.Errorf("invalid box size %d", box.Size)
+	}
+
+	if _, err := box.SeekToPayload(file); err != nil {
+		return nil, err
+	}
+
+	payload := make([]byte, box.Size-box.HeaderSize)
+	if _, err := io.ReadFull(file, payload); err != nil {
+		return nil, err
+	}
+
+	return payload, nil
 }
 
 func parseStsdEntries(payload []byte) []string {

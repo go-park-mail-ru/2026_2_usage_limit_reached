@@ -385,6 +385,58 @@ func TestPostHandler_ViewPost_AttachmentURLs(t *testing.T) {
 	require.Equal(t, "/api/attachments/"+attachmentID.String(), got.Attachments[0].URL)
 }
 
+func TestPostHandler_ViewPost_CoverURL(t *testing.T) {
+	t.Parallel()
+
+	coverURL := "/api/attachments/" + attachmentID.String()
+	coverID := attachmentID
+
+	tests := []struct {
+		name      string
+		locked    bool
+		coverID   *uuid.UUID
+		wantCover *string
+	}{
+		{name: "no cover", wantCover: nil},
+		{name: "open post", coverID: &coverID, wantCover: &coverURL},
+		{name: "locked post keeps cover", locked: true, coverID: &coverID, wantCover: &coverURL},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			post := &dto.PostInfo{
+				ID:           postID,
+				Author:       dto.AuthorResponse{ID: postAuthorID},
+				Title:        "Пост",
+				Status:       "published",
+				Locked:       tt.locked,
+				Attachments:  []*dto.Attachment{},
+				CoverMediaID: tt.coverID,
+			}
+
+			router, uc := newRouter(t)
+			uc.EXPECT().GetPost(mock.Anything, anonymous, postID).Return(post, nil)
+
+			rec := serve(router, newRequest(http.MethodGet, "/posts/"+postID.String(), "", anonymous))
+
+			require.Equal(t, http.StatusOK, rec.Code)
+
+			rawBody := rec.Body.String()
+			got := testutils.DecodeJSON[dto.PostInfo](t, rec)
+			if tt.wantCover == nil {
+				require.Nil(t, got.CoverURL)
+				require.Contains(t, rawBody, `"cover_url":null`)
+
+				return
+			}
+
+			require.NotNil(t, got.CoverURL)
+			require.Equal(t, *tt.wantCover, *got.CoverURL)
+		})
+	}
+}
+
 func TestPostHandler_ErrorStatuses(t *testing.T) {
 	t.Parallel()
 

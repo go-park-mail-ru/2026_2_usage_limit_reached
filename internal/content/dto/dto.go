@@ -60,6 +60,9 @@ type PostInfo struct {
 	LikesCount  int64          `json:"likes_count" example:"12"`
 	LikedByUser bool           `json:"liked_by_user" example:"true"`
 	Attachments []*Attachment  `json:"attachments"`
+	CoverURL *string `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
+	// CoverMediaID заполняется репозиторием, delivery превращает его в CoverURL
+	CoverMediaID *uuid.UUID `json:"-"`
 }
 
 type PostPreview struct {

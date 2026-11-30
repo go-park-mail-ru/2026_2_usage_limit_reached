@@ -42,7 +42,7 @@ var (
 	likesCountQuery    = testutils.SQLInOrder("SELECT likes_count FROM post WHERE id = $1")
 	deleteLikeQuery    = testutils.SQLInOrder("DELETE FROM post_like WHERE post_id = $1 AND user_id = $2")
 
-	postColumns         = []string{"id", "author_id", "title", "body", "status", "published_at", "likes_count", "created_at", "updated_at", "locked", "liked_by_me"}
+	postColumns         = []string{"id", "author_id", "title", "body", "status", "published_at", "likes_count", "created_at", "updated_at", "locked", "liked_by_me", "cover_media_id"}
 	previewColumns      = []string{"id", "author_id", "title", "body_preview", "published_at", "likes_count", "locked", "liked_by_me"}
 	postVersionColumns  = []string{"author_id", "updated_at"}
 	authorIDColumn      = []string{"author_id"}
@@ -67,6 +67,7 @@ var (
 	createMediaQuery       = testutils.SQLInOrder("INSERT INTO media (author_id, media_type, mime_type, media_key, filename, size_bytes)", "RETURNING id")
 	countPendingMediaQuery = testutils.SQLInOrder("SELECT count(*)", "FROM media m", "NOT EXISTS (SELECT 1 FROM post_block pb")
 	getMediaQuery          = testutils.SQLInOrder("SELECT m.id, m.author_id, m.media_type", "m.media_key", "m.author_id = $2")
+	coverAccessQuery       = testutils.SQLInOrder("FROM media m", "p.cover_media_id = m.id", "AND p.status = 'published'")
 )
 
 func previews() []*dto.PostPreview {
@@ -383,7 +384,17 @@ func TestRepository_GetPost(t *testing.T) {
 		post.UpdatedAt,
 		post.Locked,
 		post.LikedByUser,
+		post.CoverMediaID,
 	}
+
+	coverID := uuid.MustParse("00000000-0000-4000-8000-000000000302")
+	postWithCover := *post
+	postWithCover.CoverMediaID = &coverID
+
+	coverRow := make([]any, len(postRow))
+	copy(coverRow, postRow)
+	coverRow[len(coverRow)-1] = &coverID
+
 	tests := []struct {
 		name    string
 		userID  *uuid.UUID
@@ -394,6 +405,7 @@ func TestRepository_GetPost(t *testing.T) {
 	}{
 		{name: "authorized viewer", userID: &postUserID, rows: pgxmock.NewRows(postColumns).AddRow(postRow...), want: post},
 		{name: "anonymous viewer", userID: anonymous, rows: pgxmock.NewRows(postColumns).AddRow(postRow...), want: post},
+		{name: "post with cover", userID: anonymous, rows: pgxmock.NewRows(postColumns).AddRow(coverRow...), want: &postWithCover},
 		{name: "hidden or unknown post", userID: &postUserID, dbErr: pgx.ErrNoRows, wantErr: models.ErrPostNotFound},
 		{name: "storage failure", userID: &postUserID, dbErr: technicalErr, wantErr: technicalErr},
 	}

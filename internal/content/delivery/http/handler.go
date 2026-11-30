@@ -50,6 +50,15 @@ func applyAttachmentURLs(attachments []*dto.Attachment) {
 	}
 }
 
+func applyCoverURL(post *dto.PostInfo) {
+	if post.CoverMediaID == nil {
+		return
+	}
+
+	url := attachmentURL(*post.CoverMediaID)
+	post.CoverURL = &url
+}
+
 func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter, action string, err error) {
 	logError(ctx, logger, action, err)
 	switch {

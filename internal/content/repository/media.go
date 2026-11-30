@@ -245,6 +245,12 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, m
 						AND p.status = 'published'
 						AND NOT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $2)
 				)
+				OR EXISTS (
+					SELECT 1
+					FROM post p
+					WHERE p.cover_media_id = m.id
+						AND p.status = 'published'
+				)
 			)
 	`
 

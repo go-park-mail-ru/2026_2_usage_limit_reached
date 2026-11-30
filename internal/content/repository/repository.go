@@ -86,7 +86,8 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 		SELECT p.id, p.author_id, p.title,
 			CASE WHEN l.locked THEN '' ELSE p.body END AS body,
 			p.status, p.published_at, p.likes_count, p.created_at, p.updated_at, l.locked,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
@@ -115,6 +116,7 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 		&post.UpdatedAt,
 		&post.Locked,
 		&post.LikedByUser,
+		&post.CoverMediaID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

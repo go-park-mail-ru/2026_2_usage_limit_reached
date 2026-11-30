@@ -386,6 +386,7 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	applyAttachmentURLs(post.Attachments)
+	applyCoverURL(post)
 
 	response.WriteJSON(w, http.StatusOK, post)
 }

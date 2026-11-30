@@ -24,4 +24,5 @@ type Post struct {
 	PublishedAt *time.Time
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Attachments []uuid.UUID
 }

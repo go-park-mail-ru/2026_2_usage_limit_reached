@@ -32,7 +32,7 @@ var (
 	timedCursor   = &dto.TimedPostsCursor{PublishedOrUpdatedAt: postTime, PostID: postID}
 	popularCursor = &dto.PopularPostsCursor{Likes: 10, PublishedAt: postTime, PostID: postID}
 	postRequest   = dto.PostRequest{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
-	postModel     = models.Post{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
+	postModel     = models.Post{Title: "Мой первый пост", Body: "Текст поста", SearchText: "Текст поста", Status: "published"}
 )
 
 type listMethod struct {
@@ -95,28 +95,28 @@ func listMethods() []listMethod {
 		{
 			name: "GetNewPosts", nextCursor: timedNext,
 			expect: func(repo *mock_content_usecase.MockRepository, u *uuid.UUID, items []*dto.PostPreview, err error) {
-				repo.EXPECT().GetNewPosts(mock.Anything, u, timedCursor, pageLimit+1).Return(items, err)
+				repo.EXPECT().GetNewPosts(mock.Anything, u, timedCursor, pageLimit+1, dto.FeedFilters{}).Return(items, err)
 			},
 			call: func(uc *postusecase.ContentUsecase, u *uuid.UUID) (*page, error) {
-				return fromTimed(uc.GetNewPosts(ctx, u, timedCursor, pageLimit))
+				return fromTimed(uc.GetNewPosts(ctx, u, timedCursor, pageLimit, dto.FeedFilters{}))
 			},
 		},
 		{
 			name: "GetOldPosts", nextCursor: timedNext,
 			expect: func(repo *mock_content_usecase.MockRepository, u *uuid.UUID, items []*dto.PostPreview, err error) {
-				repo.EXPECT().GetOldPosts(mock.Anything, u, timedCursor, pageLimit+1).Return(items, err)
+				repo.EXPECT().GetOldPosts(mock.Anything, u, timedCursor, pageLimit+1, dto.FeedFilters{}).Return(items, err)
 			},
 			call: func(uc *postusecase.ContentUsecase, u *uuid.UUID) (*page, error) {
-				return fromTimed(uc.GetOldPosts(ctx, u, timedCursor, pageLimit))
+				return fromTimed(uc.GetOldPosts(ctx, u, timedCursor, pageLimit, dto.FeedFilters{}))
 			},
 		},
 		{
 			name: "GetPopularPosts", nextCursor: popularNext,
 			expect: func(repo *mock_content_usecase.MockRepository, u *uuid.UUID, items []*dto.PostPreview, err error) {
-				repo.EXPECT().GetPopularPosts(mock.Anything, u, popularCursor, pageLimit+1).Return(items, err)
+				repo.EXPECT().GetPopularPosts(mock.Anything, u, popularCursor, pageLimit+1, dto.FeedFilters{}).Return(items, err)
 			},
 			call: func(uc *postusecase.ContentUsecase, u *uuid.UUID) (*page, error) {
-				return fromPopular(uc.GetPopularPosts(ctx, u, popularCursor, pageLimit))
+				return fromPopular(uc.GetPopularPosts(ctx, u, popularCursor, pageLimit, dto.FeedFilters{}))
 			},
 		},
 		{
@@ -470,7 +470,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 	t.Parallel()
 
 	technicalErr := errors.New("post storage unavailable")
-	updated := models.Post{ID: postID, Title: postModel.Title, Body: postModel.Body, Status: postModel.Status}
+	updated := models.Post{ID: postID, Title: postModel.Title, Body: postModel.Body, SearchText: postModel.SearchText, Status: postModel.Status}
 	tests := []struct {
 		name    string
 		repoErr error

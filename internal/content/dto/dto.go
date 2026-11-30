@@ -135,3 +135,36 @@ type AttachmentStream struct {
 	Offset     int64
 	Length     int64
 }
+
+type AttachmentFilter string
+
+const (
+	AttachmentFilterAny   AttachmentFilter = "any"
+	AttachmentFilterVideo AttachmentFilter = "video"
+	AttachmentFilterImage AttachmentFilter = "image"
+	AttachmentFilterAudio AttachmentFilter = "audio"
+	AttachmentFilterFile  AttachmentFilter = "file"
+)
+
+func (t AttachmentFilter) IsValid() bool {
+	switch t {
+	case AttachmentFilterAny, AttachmentFilterVideo, AttachmentFilterImage, AttachmentFilterAudio, AttachmentFilterFile:
+		return true
+	default:
+		return false
+	}
+}
+
+type FeedFilters struct {
+	Query          string
+	Tag            string
+	AttachmentType AttachmentFilter
+}
+
+func (f FeedFilters) Validate(v *validator.Validator) error {
+	if !v.IsValidSearchQuery(f.Query) {
+		return fmt.Errorf("invalid search query: %w", validator.ErrValidation)
+	}
+
+	return nil
+}

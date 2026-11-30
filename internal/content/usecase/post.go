@@ -26,7 +26,7 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", ErrUnauthorized)
 	}
 
-	body, attachments, err := uc.preparePostBody(p.Body)
+	body, searchText, attachments, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
 	}
@@ -34,6 +34,7 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 	post := models.Post{
 		Title:       p.Title,
 		Body:        body,
+		SearchText:  searchText,
 		Status:      p.Status,
 		Attachments: attachments,
 	}
@@ -117,24 +118,30 @@ func (uc *ContentUsecase) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID,
 	return page, nil
 }
 
-func (uc *ContentUsecase) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) (*dto.TimedPostsPage, error) {
-	page, err := uc.getTimedPosts(ctx, uc.repo.GetNewPosts, userID, cursor, limit)
+func (uc *ContentUsecase) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) (*dto.TimedPostsPage, error) {
+	page, err := uc.getTimedPosts(ctx, func(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
+		return uc.repo.GetNewPosts(ctx, userID, cursor, limit, filters)
+	}, userID, cursor, limit)
 	if err != nil {
 		return nil, mapRepoError("get new posts", err)
 	}
 	return page, nil
 }
 
-func (uc *ContentUsecase) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) (*dto.TimedPostsPage, error) {
-	page, err := uc.getTimedPosts(ctx, uc.repo.GetOldPosts, userID, cursor, limit)
+func (uc *ContentUsecase) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) (*dto.TimedPostsPage, error) {
+	page, err := uc.getTimedPosts(ctx, func(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
+		return uc.repo.GetOldPosts(ctx, userID, cursor, limit, filters)
+	}, userID, cursor, limit)
 	if err != nil {
 		return nil, mapRepoError("get old posts", err)
 	}
 	return page, nil
 }
 
-func (uc *ContentUsecase) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int) (*dto.PopularPostsPage, error) {
-	page, err := uc.getPopularPosts(ctx, uc.repo.GetPopularPosts, userID, cursor, limit)
+func (uc *ContentUsecase) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int, filters dto.FeedFilters) (*dto.PopularPostsPage, error) {
+	page, err := uc.getPopularPosts(ctx, func(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error) {
+		return uc.repo.GetPopularPosts(ctx, userID, cursor, limit, filters)
+	}, userID, cursor, limit)
 	if err != nil {
 		return nil, mapRepoError("get popular posts", err)
 	}
@@ -335,7 +342,7 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return fmt.Errorf("%s: %w", "update post (unauthorized)", ErrUnauthorized)
 	}
 
-	body, attachments, err := uc.preparePostBody(p.Body)
+	body, searchText, attachments, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", "update post", err)
 	}
@@ -344,6 +351,7 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		ID:          postID,
 		Title:       p.Title,
 		Body:        body,
+		SearchText:  searchText,
 		Status:      p.Status,
 		Attachments: attachments,
 	}
@@ -395,22 +403,27 @@ func (uc *ContentUsecase) DeletePostLike(ctx context.Context, userID *uuid.UUID,
 	return likes, nil
 }
 
-func (uc *ContentUsecase) preparePostBody(body string) (string, []uuid.UUID, error) {
+func (uc *ContentUsecase) preparePostBody(body string) (string, string, []uuid.UUID, error) {
 	clean, err := uc.sanitizeBody(body)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 
 	attachments, err := uc.extractAttachmentIDs(clean)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 
 	if len(attachments) == 0 && !sanitizer.HasText(clean) {
-		return "", nil, fmt.Errorf("sanitize body: %w: no text", ErrValidation)
+		return "", "", nil, fmt.Errorf("sanitize body: %w: no text", ErrValidation)
 	}
 
-	return clean, attachments, nil
+	searchText, err := uc.sanitizer.PlainText(clean)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("sanitize body: %w", ErrValidation)
+	}
+
+	return clean, searchText, attachments, nil
 }
 
 func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {

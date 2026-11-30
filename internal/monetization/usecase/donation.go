@@ -61,12 +61,6 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 		return nil, fmt.Errorf("pay donation: %w", err)
 	}
 
-	if paymentStatus == paymentStatusPaid {
-		if err := uc.repo.MarkPaid(ctx, order.ID); err != nil {
-			return nil, err
-		}
-	}
-
 	return &dto.SentDonation{
 		PaymentOrderID: donation.PaymentOrderID,
 		Message:        donation.Message,

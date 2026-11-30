@@ -208,12 +208,10 @@ func TestMonetizationUsecase_Donate_PaymentStatuses(t *testing.T) {
 	tests := []struct {
 		name      string
 		payStatus string
-		markPaid  bool
 	}{
 		{
 			name:      "payment succeeded",
 			payStatus: "paid",
-			markPaid:  true,
 		},
 		{
 			name:      "payment failed",
@@ -233,14 +231,6 @@ func TestMonetizationUsecase_Donate_PaymentStatuses(t *testing.T) {
 
 			calls := expectDonationPrefix(repo, identity)
 			calls = append(calls, expectPaymentResult(PaymentRepository, provider, tt.payStatus)...)
-
-			if tt.markPaid {
-				calls = append(calls,
-					repo.EXPECT().
-						MarkPaid(mock.Anything, donationOrderID).
-						Return(nil).Call,
-				)
-			}
 
 			mock.InOrder(calls...)
 
@@ -468,27 +458,6 @@ func TestMonetizationUsecase_Donate_PaymentError(t *testing.T) {
 			Status: paymentmodels.AttemptStatusProcessing,
 		}, true, nil).Call)
 	provider.EXPECT().Charge(mock.Anything, mock.Anything).Return(paymentprovider.ChargeResult{}, technicalErr)
-
-	mock.InOrder(calls...)
-
-	got, err := uc.Donate(context.Background(), donationPayerID, donationReq)
-
-	require.Nil(t, got)
-	require.ErrorIs(t, err, technicalErr)
-}
-
-func TestMonetizationUsecase_Donate_MarkPaidError(t *testing.T) {
-	t.Parallel()
-
-	uc, repo, PaymentRepository, provider, identity := newUsecase(t)
-
-	calls := expectDonationPrefix(repo, identity)
-	calls = append(calls, expectPaymentResult(PaymentRepository, provider, "paid")...)
-	calls = append(calls,
-		repo.EXPECT().
-			MarkPaid(mock.Anything, donationOrderID).
-			Return(technicalErr).Call,
-	)
 
 	mock.InOrder(calls...)
 

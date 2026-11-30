@@ -28,7 +28,6 @@ type MonetizationRepository interface {
 	CreateDonationWithPayment(ctx context.Context, req dto.CreateDonationWithPayment) (*models.Donation, *models.PaymentOrder, error)
 	GetReceivedDonations(ctx context.Context, authorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error)
 	GetSentDonations(ctx context.Context, donorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error)
-	MarkPaid(ctx context.Context, paymentOrderID uuid.UUID) error
 }
 
 var repoErrors = []struct{ from, to error }{

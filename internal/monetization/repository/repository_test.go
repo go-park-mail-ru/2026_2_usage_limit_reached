@@ -25,19 +25,13 @@ var (
 
 	technicalErr = errors.New("donation storage unavailable")
 
-	markDonationAsPaidQuery = testutils.SQLInOrder(
-		"UPDATE donation",
-		"SET paid = TRUE",
-		"WHERE payment_order_id = $1",
-		"AND paid = FALSE",
-	)
-
 	receivedQuery = testutils.SQLInOrder(
-		"FROM donation",
-		"WHERE author_id = $1",
-		"AND paid = TRUE",
-		"(created_at, payment_order_id) < ($2::timestamptz, $3::uuid)",
-		"ORDER BY created_at DESC, payment_order_id DESC",
+		"FROM donation d",
+		"JOIN payment_order po",
+		"po.status = 'paid'",
+		"WHERE d.author_id = $1",
+		"(d.created_at, d.payment_order_id) < ($2, $3)",
+		"ORDER BY d.created_at DESC, d.payment_order_id DESC",
 		"LIMIT $4",
 	)
 
@@ -70,54 +64,6 @@ func donationRow(paymentOrderID, donorID, authorID uuid.UUID, message *string, i
 		donationTime,
 		donationUpdatedAt,
 	}
-}
-
-func TestMonetizationRepository_MarkPaid(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name         string
-		rowsAffected int64
-	}{
-		{
-			name:         "updated",
-			rowsAffected: 1,
-		},
-		{
-			name:         "already paid",
-			rowsAffected: 0,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			repo, pool := newRepository(t)
-
-			pool.ExpectExec(markDonationAsPaidQuery).
-				WithArgs(donationOrderID).
-				WillReturnResult(pgxmock.NewResult("UPDATE", tt.rowsAffected))
-
-			err := repo.MarkPaid(context.Background(), donationOrderID)
-
-			require.NoError(t, err)
-		})
-	}
-}
-
-func TestMonetizationRepository_MarkPaid_Error(t *testing.T) {
-	t.Parallel()
-
-	repo, pool := newRepository(t)
-
-	pool.ExpectExec(markDonationAsPaidQuery).
-		WithArgs(donationOrderID).
-		WillReturnError(technicalErr)
-
-	err := repo.MarkPaid(context.Background(), donationOrderID)
-
-	require.ErrorIs(t, err, technicalErr)
 }
 
 type listMethod struct {
@@ -161,7 +107,11 @@ func listMethods() []listMethod {
 func TestMonetizationRepository_ListDonations_PaidFilter(t *testing.T) {
 	t.Parallel()
 
-	require.Contains(t, receivedQuery, "paid = TRUE")
+	require.Contains(t, receivedQuery, "JOIN payment_order po")
+	require.Contains(t, receivedQuery, "'paid'")
+	require.NotContains(t, receivedQuery, "paid = TRUE")
+
+	require.NotContains(t, sentQuery, "JOIN payment_order")
 	require.NotContains(t, sentQuery, "paid = TRUE")
 }
 

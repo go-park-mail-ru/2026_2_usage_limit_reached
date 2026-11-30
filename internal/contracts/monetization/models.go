@@ -6,6 +6,8 @@ import (
 	"github.com/google/uuid"
 )
 
+const TierStatusArchived = "archived"
+
 var (
 	ErrUnavailable        = errors.New("monetization service unavailable")
 	ErrInvalidRequest     = errors.New("invalid monetization request")

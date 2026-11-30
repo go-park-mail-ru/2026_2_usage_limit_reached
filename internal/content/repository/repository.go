@@ -28,8 +28,8 @@ func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
 
 func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error) {
 	const query = `
-		INSERT INTO post (author_id, title, body, search_text, status, published_at)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END)
+		INSERT INTO post (author_id, title, body, search_text, status, published_at, publication_ends_at)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END, $6)
 		RETURNING id
 	`
 
@@ -40,7 +40,7 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 
 	var postID uuid.UUID
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.SearchText, p.Status).Scan(&postID)
+		err := tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.SearchText, p.Status, p.Access.PublicationEndsAt).Scan(&postID)
 		if err != nil {
 			err = postgres.ParseError(err)
 			switch {
@@ -52,21 +52,23 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 			return fmt.Errorf("create post error: %w", err)
 		}
 
-		if len(p.Attachments) == 0 {
-			return nil
+		if len(p.Attachments) > 0 {
+			if err := r.checkMediaOwnership(ctx, tx, *userID, p.Attachments); err != nil {
+				return fmt.Errorf("create post error: %w", err)
+			}
+
+			if err := r.insertPostBlocks(ctx, tx, postID, p.Attachments); err != nil {
+				return fmt.Errorf("create post error: %w", err)
+			}
 		}
 
-		if err := r.checkMediaOwnership(ctx, tx, *userID, p.Attachments); err != nil {
-			return fmt.Errorf("create post error: %w", err)
-		}
-
-		if err := r.insertPostBlocks(ctx, tx, postID, p.Attachments); err != nil {
-			return fmt.Errorf("create post error: %w", err)
-		}
-
-		return nil
+		return saveAccess(ctx, tx, postID, p.Access)
 	})
 	if err != nil {
+		if !errors.Is(err, models.ErrPostValidation) &&
+			errors.Is(postgres.ParseError(err), postgres.ErrCheckViolation) {
+			return uuid.Nil, models.ErrInvalidAccessSchedule
+		}
 		return uuid.Nil, err
 	}
 	return postID, nil
@@ -422,6 +424,75 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 	return posts, nil
 }
 
+func (r *Repository) GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error) {
+	const head = `
+		SELECT p.publication_ends_at, pa.subscription_type_id
+		FROM post p
+		LEFT JOIN post_access pa ON pa.post_id = p.id
+		WHERE p.id = $1 AND p.author_id = $2`
+	const stages = `
+		SELECT starts_at, subscription_type_id
+		FROM post_access_stage WHERE post_id = $1 ORDER BY starts_at`
+
+	a := &models.PostAccess{Schedule: []models.AccessStage{}}
+	if err := r.pool.QueryRow(ctx, head, postID, userID).Scan(&a.PublicationEndsAt, &a.MinTierID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, models.ErrPostNotFound
+		}
+		return nil, fmt.Errorf("get post access: %w", err)
+	}
+	rows, err := r.pool.Query(ctx, stages, postID)
+	if err != nil {
+		return nil, fmt.Errorf("get post access stages: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s models.AccessStage
+		if err := rows.Scan(&s.StartsAt, &s.MinTierID); err != nil {
+			return nil, fmt.Errorf("scan access stage: %w", err)
+		}
+		a.Schedule = append(a.Schedule, s)
+	}
+	return a, rows.Err()
+}
+
+// saveAccess полностью заменяет настройки поста внутри транзакции.
+func saveAccess(ctx context.Context, tx pgx.Tx, postID uuid.UUID, a models.PostAccess) error {
+	if a.MinTierID != nil {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO post_access (post_id, subscription_type_id) VALUES ($1, $2)
+			ON CONFLICT (post_id) DO UPDATE SET subscription_type_id = EXCLUDED.subscription_type_id`,
+			postID, a.MinTierID); err != nil {
+			return mapAccessError(err)
+		}
+	} else if _, err := tx.Exec(ctx, `DELETE FROM post_access WHERE post_id = $1`, postID); err != nil {
+		return mapAccessError(err)
+	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM post_access_stage WHERE post_id = $1`, postID); err != nil {
+		return mapAccessError(err)
+	}
+	for _, s := range a.Schedule { // не более 20
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO post_access_stage (post_id, starts_at, subscription_type_id) VALUES ($1, $2, $3)`,
+			postID, s.StartsAt, s.MinTierID); err != nil {
+			return mapAccessError(err)
+		}
+	}
+	return nil
+}
+
+func mapAccessError(err error) error {
+	err = postgres.ParseError(err)
+	switch {
+	case errors.Is(err, postgres.ErrFKViolation):
+		return models.ErrInvalidMinTier // уровень удалён между проверкой и записью
+	case errors.Is(err, postgres.ErrCheckViolation):
+		return models.ErrInvalidAccessSchedule
+	}
+	return fmt.Errorf("save post access: %w", err)
+}
+
 const feedLockedExpr = `(pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1)`
 
 type feedCursor struct {
@@ -681,7 +752,8 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 			status = $6,
 			published_at = CASE WHEN $6 = 'published'
 								THEN COALESCE(published_at, now())
-								ELSE published_at END
+								ELSE published_at END,
+			publication_ends_at = $8
 		WHERE id = $1 AND author_id = $2 AND updated_at = $7
 	`
 	const deleteBlocks = `DELETE FROM post_block WHERE post_id = $1`
@@ -695,7 +767,7 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 
 	detachedKeys := make([]string, 0)
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		result, err := tx.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt)
+		result, err := tx.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt, p.Access.PublicationEndsAt)
 		if err != nil {
 			err = postgres.ParseError(err)
 			if errors.Is(err, postgres.ErrCheckViolation) {
@@ -735,9 +807,13 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 		}
 		detachedKeys = keys
 
-		return nil
+		return saveAccess(ctx, tx, p.ID, p.Access)
 	})
 	if err != nil {
+		if !errors.Is(err, models.ErrPostValidation) &&
+			errors.Is(postgres.ParseError(err), postgres.ErrCheckViolation) {
+			return nil, models.ErrInvalidAccessSchedule
+		}
 		return nil, err
 	}
 	return detachedKeys, nil

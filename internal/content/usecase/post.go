@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
@@ -37,11 +38,17 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
 	}
 
+	access, err := uc.buildAccess(ctx, *userID, p, nil, time.Now())
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
+	}
+
 	post := models.Post{
 		Title:       p.Title,
 		Body:        body,
 		SearchText:  searchText,
 		Status:      p.Status,
+		Access:      access,
 		Attachments: attachments,
 	}
 	postID, err := uc.repo.CreatePost(ctx, userID, post)
@@ -409,12 +416,19 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return fmt.Errorf("%s: %w", "update post", err)
 	}
 
+	current, err := uc.repo.GetPostAccess(ctx, userID, postID) // нет поста или не автор → ErrPostNotFound
+	if err != nil {
+		return mapRepoError("update post", err)
+	}
+	access, err := uc.buildAccess(ctx, *userID, p, current, time.Now())
+
 	post := models.Post{
 		ID:          postID,
 		Title:       p.Title,
 		Body:        body,
 		SearchText:  searchText,
 		Status:      p.Status,
+		Access:      access,
 		Attachments: attachments,
 	}
 	keys, err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt)
@@ -459,6 +473,110 @@ func (uc *ContentUsecase) DeletePostLike(ctx context.Context, userID *uuid.UUID,
 		return 0, mapRepoError("delete like", err)
 	}
 	return likes, nil
+}
+
+func (uc *ContentUsecase) buildAccess(ctx context.Context, authorID uuid.UUID, p dto.PostRequest, current *models.PostAccess, now time.Time) (models.PostAccess, error) {
+	access := models.PostAccess{Schedule: []models.AccessStage{}}
+	if current != nil {
+		access = *current
+	}
+	if p.MinTierID.Set {
+		access.MinTierID = p.MinTierID.Value
+	}
+	if p.AccessSchedule.Set {
+		access.Schedule = []models.AccessStage{}
+		if p.AccessSchedule.Value != nil { // null трактуем как []
+			for _, s := range *p.AccessSchedule.Value {
+				access.Schedule = append(access.Schedule, models.AccessStage{
+					StartsAt:  s.StartsAt.UTC().Truncate(time.Microsecond),
+					MinTierID: s.MinTierID,
+				})
+			}
+		}
+		sort.Slice(access.Schedule, func(i, j int) bool {
+			return access.Schedule[i].StartsAt.Before(access.Schedule[j].StartsAt)
+		})
+	}
+	if p.PublicationEndsAt.Set {
+		access.PublicationEndsAt = nil
+		if v := p.PublicationEndsAt.Value; v != nil {
+			t := v.UTC().Truncate(time.Microsecond)
+			access.PublicationEndsAt = &t
+		}
+	}
+
+	if err := validateAccessDates(access, p.Status, now); err != nil {
+		return models.PostAccess{}, err
+	}
+	if err := uc.checkTiers(ctx, authorID, access, current); err != nil {
+		return models.PostAccess{}, err
+	}
+	return access, nil
+}
+
+func validateAccessDates(a models.PostAccess, status string, now time.Time) error {
+	end := a.PublicationEndsAt
+	if end != nil && status == "published" && !end.After(now) {
+		return models.ErrInvalidPublicationEnd
+	}
+	for _, s := range a.Schedule {
+		if end != nil && !s.StartsAt.Before(*end) {
+			return models.ErrInvalidAccessSchedule
+		}
+	}
+	return nil
+}
+
+func (uc *ContentUsecase) checkTiers(ctx context.Context, authorID uuid.UUID, next models.PostAccess, current *models.PostAccess) error {
+	ids := make([]uuid.UUID, 0, len(next.Schedule)+1)
+	seen := map[uuid.UUID]struct{}{}
+	add := func(id *uuid.UUID) {
+		if id == nil {
+			return
+		}
+		if _, ok := seen[*id]; !ok {
+			seen[*id] = struct{}{}
+			ids = append(ids, *id)
+		}
+	}
+	add(next.MinTierID)
+	for _, s := range next.Schedule {
+		add(s.MinTierID)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	res, err := uc.monetization.ValidateTiers(ctx, authorID, ids)
+	if err != nil {
+		return fmt.Errorf("validate tiers: %w", err) // 500, пост не сохраняем
+	}
+	byID := make(map[uuid.UUID]monetizationcontracts.TierValidation, len(res))
+	for _, t := range res {
+		byID[t.TierID] = t
+	}
+	for _, id := range ids {
+		if t, ok := byID[id]; !ok || !t.BelongsToAuthor {
+			return models.ErrInvalidMinTier
+		}
+	}
+
+	archived := func(id uuid.UUID) bool { return byID[id].Status == monetizationcontracts.TierStatusArchived }
+
+	// Архивный уровень можно только сохранить как есть, новую привязку создавать нельзя.
+	if next.MinTierID != nil && archived(*next.MinTierID) &&
+		(current == nil || current.MinTierID == nil || *current.MinTierID != *next.MinTierID) {
+		return models.ErrPostTierArchived
+	}
+	for _, s := range next.Schedule {
+		if s.MinTierID == nil || !archived(*s.MinTierID) {
+			continue
+		}
+		if current == nil || !current.HasStage(s.StartsAt, *s.MinTierID) {
+			return models.ErrPostTierArchived
+		}
+	}
+	return nil
 }
 
 func (uc *ContentUsecase) prepareBody(raw string) (string, string, error) {

@@ -4,6 +4,12 @@ ALTER TABLE donation
     ADD COLUMN paid BOOLEAN NOT NULL DEFAULT FALSE;
 
 UPDATE donation d
+SET paid = TRUE
+FROM payment_order po
+WHERE po.id = d.payment_order_id
+  AND po.status = 'paid';
+
+UPDATE donation d
 SET donor_id = po.payer_id
 FROM payment_order po
 WHERE po.id = d.payment_order_id;

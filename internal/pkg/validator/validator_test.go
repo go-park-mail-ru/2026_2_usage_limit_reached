@@ -155,6 +155,24 @@ func TestValidator_IsValidPassword(t *testing.T) {
 	}
 }
 
+func TestValidator_IsAllowedCategory(t *testing.T) {
+	v := testutils.SetupValidator()
+
+	allowed := []string{
+		"Бизнес", "Игры", "Искусство", "Кино", "Книги", "Музыка",
+		"Образ жизни", "Образование", "Рукоделие", "Спорт", "Технологии",
+		"Юмор", "Другое",
+	}
+	for _, category := range allowed {
+		require.True(t, v.IsAllowedCategory(category), "expected %q to be allowed", category)
+		require.True(t, v.IsAllowedCategory(" "+category+" "), "expected %q to be allowed after trim", category)
+	}
+
+	for _, category := range []string{"", "Творчество", "Программирование", "бизнес", "Путешествия"} {
+		require.False(t, v.IsAllowedCategory(category), "expected %q to be rejected", category)
+	}
+}
+
 func TestValidator_IsValidCategory(t *testing.T) {
 	v := testutils.SetupValidator()
 

@@ -54,7 +54,7 @@ func NewPostHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logg
 // @Param limit query int false "Размер страницы (значения вне диапазона 1-50 заменяются на 20)" default(20) minimum(1) maximum(50)
 // @Param cursor query string false "Курсор из next_cursor предыдущего ответа (для первой страницы не передаётся)"
 // @Param q query string false "Поиск по заголовку и видимому тексту поста"
-// @Param tag query string false "Тема автора" Enums(Творчество, Образование, Технологии, Игры, Другое)
+// @Param tag query string false "Тема автора" Enums(Бизнес, Игры, Искусство, Кино, Книги, Музыка, Образ жизни, Образование, Рукоделие, Спорт, Технологии, Юмор, Другое)
 // @Param attachment_type query string false "Тип вложения" Enums(any, video, image, audio, file)
 // @Success 200 {object} dto.PostsPageResponse "Страница постов"
 // @Failure 400 {object} response.ErrorResponse "Неверный sort, cursor, tag или attachment_type"

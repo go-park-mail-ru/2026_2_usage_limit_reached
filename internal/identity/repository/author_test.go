@@ -57,7 +57,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 
 	t.Run("by categories, next page", func(t *testing.T) {
 		repo, pool := newTestRepository(t)
-		categories := []string{"Творчество", "Образование"}
+		categories := []string{"Книги", "Образование"}
 		cursor := &dto.AuthorSearchCursor{Nickname: "иван", ID: firstID}
 		author := &models.AuthorCard{ID: firstID, Username: "ivan", Nickname: "Иван 2", Bio: "Био"}
 
@@ -107,7 +107,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 
 func TestRepository_CreateAuthor(t *testing.T) {
 	authorID := uuid.New()
-	category := "Творчество"
+	category := "Книги"
 
 	insertQuery := testutils.SQLInOrder(
 		"INSERT INTO author (id, bio, category)",

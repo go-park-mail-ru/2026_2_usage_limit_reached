@@ -192,6 +192,7 @@ type FeedFilters struct {
 	Query          string
 	Tag            string
 	AttachmentType AttachmentFilter
+	AccessibleOnly bool
 }
 
 func (f FeedFilters) Validate(v *validator.Validator) error {

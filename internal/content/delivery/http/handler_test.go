@@ -190,6 +190,42 @@ func TestPostHandler_List_CoverURL(t *testing.T) {
 	}
 }
 
+func TestPostHandler_Feed_AccessibleOnly(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		target   string
+		want     bool
+		wantCode int
+	}{
+		{name: "true enables filter", target: "/feed?sort=new&accessible_only=true", want: true, wantCode: http.StatusOK},
+		{name: "false equals disabled", target: "/feed?sort=new&accessible_only=false", wantCode: http.StatusOK},
+		{name: "absent", target: "/feed?sort=new", wantCode: http.StatusOK},
+		{name: "repeated", target: "/feed?sort=new&accessible_only=true&accessible_only=false", wantCode: http.StatusBadRequest},
+		{name: "invalid value", target: "/feed?sort=new&accessible_only=yes", wantCode: http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			if tt.wantCode == http.StatusOK {
+				uc.EXPECT().
+					GetNewPosts(mock.Anything, &postUserID, timed(""), defaultLimit, mock.MatchedBy(func(f dto.FeedFilters) bool {
+						return f.AccessibleOnly == tt.want
+					})).
+					Return(&dto.TimedPostsPage{Items: previews(1)}, nil).
+					Once()
+			}
+
+			rec := serve(router, newRequest(http.MethodGet, tt.target, "", &postUserID))
+
+			require.Equal(t, tt.wantCode, rec.Code)
+		})
+	}
+}
+
 func TestPostHandler_List_CursorAndLimit(t *testing.T) {
 	t.Parallel()
 

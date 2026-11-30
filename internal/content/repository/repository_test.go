@@ -440,6 +440,40 @@ func TestRepository_GetPost(t *testing.T) {
 	}
 }
 
+func TestRepository_GetNewPosts_AccessibleOnly(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newRepository(t)
+	pool.ExpectQuery(testutils.SQLInOrder(
+		"WITH page AS",
+		"NOT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1)",
+		"ORDER BY p.published_at DESC, p.id DESC",
+	)).WithArgs(&postUserID, noTime, noID, pageLimit).
+		WillReturnRows(previewRows([]*dto.PostPreview{}))
+
+	got, err := repo.GetNewPosts(context.Background(), &postUserID, nil, pageLimit, dto.FeedFilters{AccessibleOnly: true})
+
+	require.NoError(t, err)
+	require.Empty(t, got)
+}
+
+func TestAccessExpr(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t,
+		`(pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1)`,
+		accessLockedExpr(1),
+	)
+	require.Equal(t,
+		`(pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $2)`,
+		accessLockedExpr(2),
+	)
+	require.Equal(t,
+		`NOT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1)`,
+		accessGrantedExpr(1),
+	)
+}
+
 func TestRepository_ListPosts_Success(t *testing.T) {
 	t.Parallel()
 

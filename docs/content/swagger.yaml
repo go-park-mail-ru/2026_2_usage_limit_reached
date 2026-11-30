@@ -513,6 +513,11 @@ paths:
           - audio
           - file
           type: string
+      - description: Только посты, доступные текущему читателю
+        in: query
+        name: accessible_only
+        schema:
+          type: boolean
       responses:
         "200":
           content:
@@ -525,7 +530,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/response.ErrorResponse'
-          description: Неверный sort, cursor, tag или attachment_type
+          description: Неверный sort, cursor, q, tag, attachment_type или accessible_only
         "500":
           content:
             application/json:

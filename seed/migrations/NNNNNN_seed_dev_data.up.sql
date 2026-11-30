@@ -12,14 +12,28 @@ INSERT INTO "user" (id, username, nickname, email, password_hash, avatar_key, st
   ('6bbf55c1-0e52-5387-91c1-a10750956d18', 'ivan_petrov', 'Иван Петров', 'ivan.petrov@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', 'avatars/seed/ivan_petrov.png', 'active', '2026-09-05 12:00:00+03'),
   ('1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', 'olga_smirnova', 'Ольга Смирнова', 'olga.smirnova@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', 'avatars/seed/olga_smirnova.png', 'active', '2026-09-06 12:00:00+03'),
   ('926b4e9a-1064-559e-bd35-644550b97d68', 'sergey_nikitin', 'Сергей Никитин', 'sergey.nikitin@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', 'avatars/seed/sergey_nikitin.png', 'active', '2026-09-07 12:00:00+03'),
-  ('7e470975-fe84-5670-9a25-19c4411ca8f6', 'maria_belova', 'Мария Белова', 'maria.belova@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', NULL, 'active', '2026-09-08 12:00:00+03');
+  ('7e470975-fe84-5670-9a25-19c4411ca8f6', 'maria_belova', 'Мария Белова', 'maria.belova@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', NULL, 'active', '2026-09-08 12:00:00+03'),
+  ('3f9d2c81-7a55-5e24-9c1b-8e0d64f2a101', 'pavel_gusev', 'Павел Гусев', 'pavel.gusev@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', NULL, 'active', '2026-09-09 12:00:00+03'),
+  ('5c1e8f42-b6d3-5f47-a2c8-1b4e73d9c202', 'kate_fedotova', 'Катя Федотова', 'kate.fedotova@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', NULL, 'active', '2026-09-10 12:00:00+03'),
+  ('7d2a9b53-c8e4-5a58-b3d9-2c5f84e1a303', 'roman_sidorov', 'Роман Сидоров', 'roman.sidorov@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', NULL, 'active', '2026-09-11 12:00:00+03'),
+  ('9e4b1c64-d9f5-5b69-c4ea-3d6095f2b404', 'nina_vasilyeva', 'Нина Васильева', 'nina.vasilyeva@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', NULL, 'active', '2026-09-12 12:00:00+03'),
+  ('1a7c3d75-e4a6-5c7a-d5fb-4e71a6e3c505', 'oleg_morozov', 'Олег Морозов', 'oleg.morozov@example.com', '$2b$10$qC22arvFKrTh2w1fW.tZguRYGJRCaOILSgdmJfGaslw8qEkQfFhPO', NULL, 'active', '2026-09-13 12:00:00+03');
 
 -- Авторы
 INSERT INTO author (id, bio, category, created_at) VALUES
   ('0b3adb2f-ede5-544d-83c1-9810168d00f1', 'Иллюстратор и скетчер. Рисую городские зарисовки, делюсь процессом, ошибками и разборами работ.', 'Искусство', '2026-09-01 12:30:00+03'),
   ('6b030622-ac23-5cab-8db2-707c04a38fe8', 'Backend-разработчик на Go. Пишу про базы данных, транзакции и архитектуру сервисов без воды.', 'Технологии', '2026-09-02 12:30:00+03'),
-  ('2b24348d-73d4-503d-8b54-5820b4da94b2', 'Путешествую по северу России с рюкзаком и камерой. Маршруты, бюджеты и честные впечатления.', 'Другое', '2026-09-03 12:30:00+03'),
-  ('23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'Гитарист и автор песен. Объясняю теорию простыми словами и показываю, как записывать музыку дома.', 'Образование', '2026-09-04 12:30:00+03');
+  ('2b24348d-73d4-503d-8b54-5820b4da94b2', 'Путешествую по северу России с рюкзаком и камерой. Маршруты, бюджеты и честные впечатления.', 'Образ жизни', '2026-09-03 12:30:00+03'),
+  ('23497e59-94d8-59b5-ba9b-f4a0ddd3c880', 'Гитарист и автор песен. Объясняю теорию простыми словами и показываю, как записывать музыку дома.', 'Музыка', '2026-09-04 12:30:00+03'),
+  ('6bbf55c1-0e52-5387-91c1-a10750956d18', 'Предприниматель. Делаю разоборы: как считать юнит-экономику, нанимать первых сотрудников и не выгореть.', 'Бизнес', '2026-09-05 12:30:00+03'),
+  ('1f25eb88-5c3c-5b3e-9d3a-1a4c13a4fc5e', 'Редактор книжного клуба. Читаю по книге в неделю и рассказываю, какие из них стоят вашего времени.', 'Книги', '2026-09-06 12:30:00+03'),
+  ('926b4e9a-1064-559e-bd35-644550b97d68', 'Бегаю марафоны и веду дневник тренировок: планы, травмы, снаряжение и честные цифры пульса.', 'Спорт', '2026-09-07 12:30:00+03'),
+  ('7e470975-fe84-5670-9a25-19c4411ca8f6', 'Вяжу спицами и крючком. Схемы, разборы пряжи и честные отзывы о том, что реально носится.', 'Рукоделие', '2026-09-08 12:30:00+03'),
+  ('3f9d2c81-7a55-5e24-9c1b-8e0d64f2a101', 'Документалист. Смотрю много кино и разбираю, как устроены сильные сцены — от монтажа до звука.', 'Кино', '2026-09-09 12:30:00+03'),
+  ('5c1e8f42-b6d3-5f47-a2c8-1b4e73d9c202', 'Пишу короткие юмористические заметки из жизни разработчика и просто наблюдательного человека.', 'Юмор', '2026-09-10 12:30:00+03'),
+  ('7d2a9b53-c8e4-5a58-b3d9-2c5f84e1a303', 'Геймдизайнер. Разбираю механики популярных игр и рассказываю, что делает их затягивающими.', 'Игры', '2026-09-11 12:30:00+03'),
+  ('9e4b1c64-d9f5-5b69-c4ea-3d6095f2b404', 'Школьный учитель физики. Показываю домашние опыты и объясняю сложное простыми словами.', 'Образование', '2026-09-12 12:30:00+03'),
+  ('1a7c3d75-e4a6-5c7a-d5fb-4e71a6e3c505', 'Краевед и коллекционер советских открыток. Пишу о городах, дворах и вещах, которые помнят больше нас.', 'Другое', '2026-09-13 12:30:00+03');
 
 -- Платные уровни подписки (нужны для закрытых постов и подписок)
 INSERT INTO subscription_type (id, author_id, name, description, retired_at, created_at) VALUES

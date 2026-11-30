@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
@@ -18,6 +19,8 @@ type PaymentRepository interface {
 	StartAttempt(ctx context.Context, orderID uuid.UUID) (*models.PaymentOrder, *models.PaymentAttempt, bool, error)
 	CompleteSuccessfulAttempt(ctx context.Context, attempt dto.AttemptToComplete) (bool, error)
 	FailAttempt(ctx context.Context, orderID, attemptID uuid.UUID, reason string) error
+	GetProcessingAttempts(ctx context.Context) ([]dto.AttemptToReconcile, error)
+	CancelExpiredOrders(ctx context.Context, limit int) (int, error)
 }
 
 func (uc *MonetizationUsecase) GetPayments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]*models.PaymentOrder, error) {
@@ -70,22 +73,8 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (stri
 		return string(order.Status), fmt.Errorf("charge: %w", err)
 	}
 
-	switch res.Status {
-	case paymentProvider.ChargeSucceeded:
-		if _, err := uc.paymentRepo.CompleteSuccessfulAttempt(ctx, dto.AttemptToComplete{
-			ID:                    attempt.ID,
-			OrderID:               orderID,
-			ExternalTransactionID: res.ExternalID,
-			ChargedAmountMinor:    res.AmountMinor,
-			ChargedCurrency:       res.Currency,
-			CompletedAt:           time.Now(),
-		}); err != nil {
-			return "", mapRepoError("complete attempt", err)
-		}
-	case paymentProvider.ChargeFailed:
-		if err := uc.paymentRepo.FailAttempt(ctx, orderID, attempt.ID, res.FailureReason); err != nil {
-			return "", mapRepoError("fail attempt", err)
-		}
+	if err := uc.applyChargeResult(ctx, orderID, attempt.ID, res); err != nil {
+		return "", err
 	}
 
 	final, err := uc.paymentRepo.GetOrderByID(ctx, orderID)
@@ -94,4 +83,86 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (stri
 	}
 
 	return string(final.Status), nil
+}
+
+func (uc *MonetizationUsecase) ReconcileProcessingAttempts(ctx context.Context) (int, error) {
+	attempts, err := uc.paymentRepo.GetProcessingAttempts(ctx)
+	if err != nil {
+		return 0, mapRepoError("get processing attempts", err)
+	}
+
+	reconciled := 0
+	var reconcileErrors []error
+
+	for _, attempt := range attempts {
+		res, err := uc.paymentProvider.GetPaymentStatus(ctx, attempt.ID)
+		if err != nil {
+			reconcileErrors = append(
+				reconcileErrors,
+				fmt.Errorf("get payment status for attempt %s: %w", attempt.ID, err),
+			)
+			continue
+		}
+
+		if res.Status == paymentProvider.ChargePending {
+			continue
+		}
+
+		if err := uc.applyChargeResult(ctx, attempt.OrderID, attempt.ID, res); err != nil {
+			reconcileErrors = append(
+				reconcileErrors,
+				fmt.Errorf("reconcile attempt %s: %w", attempt.ID, err),
+			)
+			continue
+		}
+
+		reconciled++
+	}
+
+	return reconciled, errors.Join(reconcileErrors...)
+}
+
+func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int) (int, error) {
+	count, err := uc.paymentRepo.CancelExpiredOrders(ctx, limit)
+	if err != nil {
+		return 0, mapRepoError("cancel expired orders", err)
+	}
+
+	return count, nil
+}
+
+func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uuid.UUID, attemptID uuid.UUID, res paymentProvider.ChargeResult) error {
+	switch res.Status {
+	case paymentProvider.ChargePending:
+		// Провайдер ещё не определил окончательный результат
+		return nil
+
+	case paymentProvider.ChargeSucceeded:
+		_, err := uc.paymentRepo.CompleteSuccessfulAttempt(ctx, dto.AttemptToComplete{
+			ID:                    attemptID,
+			OrderID:               orderID,
+			ExternalTransactionID: res.ExternalID,
+			ChargedAmountMinor:    res.AmountMinor,
+			ChargedCurrency:       res.Currency,
+			CompletedAt:           time.Now(),
+		})
+		if err != nil {
+			return mapRepoError("complete attempt", err)
+		}
+
+	case paymentProvider.ChargeFailed:
+		reason := strings.TrimSpace(res.FailureReason)
+		if reason == "" {
+			reason = "payment rejected by provider"
+		}
+
+		if err := uc.paymentRepo.FailAttempt(ctx, orderID, attemptID, reason); err != nil {
+			return mapRepoError("fail attempt", err)
+		}
+
+	default:
+		return fmt.Errorf("unknown provider charge status %q", res.Status)
+	}
+
+	return nil
 }

@@ -710,6 +710,43 @@ func (r *MonetizationRepository) makeRefund(ctx context.Context, tx pgx.Tx, atte
 	return nil
 }
 
+func (r *MonetizationRepository) GetProcessingAttempts(ctx context.Context) ([]dto.AttemptToReconcile, error) {
+	const query = `
+		SELECT id, payment_order_id
+		FROM payment_attempt
+		WHERE status = 'processing'
+		ORDER BY created_at, id
+	`
+
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "get processing attempts"),
+	)
+
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("get processing attempts: query: %w", err)
+	}
+	defer rows.Close()
+
+	attempts := make([]dto.AttemptToReconcile, 0)
+
+	for rows.Next() {
+		var attempt dto.AttemptToReconcile
+
+		if err := rows.Scan(&attempt.ID, &attempt.OrderID); err != nil {
+			return nil, fmt.Errorf("get processing attempts: scan: %w", err)
+		}
+
+		attempts = append(attempts, attempt)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get processing attempts: rows: %w", err)
+	}
+
+	return attempts, nil
+}
+
 func (r *MonetizationRepository) FailAttempt(ctx context.Context, orderID, attemptID uuid.UUID, reason string) error {
 	const lockOrder = `SELECT status FROM payment_order WHERE id = $1 FOR UPDATE`
 	const hasActiveQuery = `
@@ -782,14 +819,20 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		const query = `
-            SELECT id
-            FROM payment_order
-            WHERE status IN ('pending', 'processing')
-              AND expires_at IS NOT NULL
-              AND expires_at <= now()
-            ORDER BY expires_at, id
-            LIMIT $1
-            FOR UPDATE SKIP LOCKED
+            SELECT po.id
+			FROM payment_order po
+			WHERE po.status IN ('pending', 'processing')
+				AND po.expires_at IS NOT NULL
+				AND po.expires_at <= now()
+				AND NOT EXISTS (
+					SELECT 1
+					FROM payment_attempt pa
+					WHERE pa.payment_order_id = po.id
+						AND pa.status = 'processing'
+				)
+			ORDER BY po.expires_at, po.id
+			LIMIT $1
+			FOR UPDATE OF po SKIP LOCKED
         `
 
 		rows, err := tx.Query(ctx, query, limit)

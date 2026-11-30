@@ -92,7 +92,7 @@ func Run(configPath string) error {
 	})
 
 	g.Go(func() error {
-		expirationworker.RunExpirationWorker(gctx, monetizationRepo, cfg.Monetization.ExpirationWorker, appLogger)
+		expirationworker.RunExpirationWorker(gctx, monetizationUc, cfg.Monetization.ExpirationWorker, appLogger)
 		return nil
 	})
 

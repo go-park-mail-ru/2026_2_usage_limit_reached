@@ -163,8 +163,14 @@ func expectPaymentResult(
 			}, true, nil).Call
 		charge := provider.EXPECT().Charge(mock.Anything, paymentprovider.ChargeRequest{
 			AttemptID: attemptID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
-		}).Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargeFailed}, nil).Call
-		fail := repo.EXPECT().FailAttempt(mock.Anything, donationOrderID, attemptID, "").Return(nil).Call
+		}).Return(paymentprovider.ChargeResult{
+			Status:        paymentprovider.ChargeFailed,
+			FailureReason: "insufficient funds",
+		}, nil).Call
+
+		fail := repo.EXPECT().
+			FailAttempt(mock.Anything, donationOrderID, attemptID, "insufficient funds").
+			Return(nil).Call
 		final := repo.EXPECT().GetOrderByID(mock.Anything, donationOrderID).
 			Return(paymentOrder(paymentmodels.StatusFailed), nil).Call
 		return []*mock.Call{repoStart, charge, fail, final}

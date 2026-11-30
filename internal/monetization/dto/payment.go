@@ -15,6 +15,11 @@ type AttemptToComplete struct {
 	CompletedAt           time.Time
 }
 
+type AttemptToReconcile struct {
+	ID      uuid.UUID
+	OrderID uuid.UUID
+}
+
 type CreateDonationWithPayment struct {
 	DonorID     uuid.UUID
 	AuthorID    uuid.UUID

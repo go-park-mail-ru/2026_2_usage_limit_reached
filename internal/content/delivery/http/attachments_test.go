@@ -21,7 +21,7 @@ import (
 
 var (
 	attachmentID  = uuid.MustParse("00000000-0000-4000-8000-000000000301")
-	attachmentURL = "/attachments/" + attachmentID.String()
+	attachmentURL = "/api/attachments/" + attachmentID.String()
 )
 
 func multipartFile(t *testing.T, field, filename string, content []byte) (*bytes.Buffer, string) {

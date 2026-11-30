@@ -18,7 +18,7 @@ components:
           example: 430080
           type: integer
         url:
-          example: /attachments/00000000-0000-4000-8000-000000000301
+          example: /api/attachments/00000000-0000-4000-8000-000000000301
           type: string
       type: object
     dto.AttachmentType:

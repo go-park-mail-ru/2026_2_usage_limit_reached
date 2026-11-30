@@ -114,7 +114,7 @@ type Attachment struct {
 	MimeType  string         `json:"mime_type" example:"image/jpeg"`
 	Name      string         `json:"name" example:"Студия.jpg"`
 	SizeBytes int64          `json:"size_bytes" example:"430080"`
-	URL       string         `json:"url" example:"/attachments/00000000-0000-4000-8000-000000000301"`
+	URL       string         `json:"url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
 }
 
 type AttachmentUpload struct {

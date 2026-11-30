@@ -38,7 +38,7 @@ type ContentUsecase interface {
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 }
 
-const attachmentURLPrefix = "/attachments"
+const attachmentURLPrefix = "/api/attachments"
 
 func attachmentURL(id uuid.UUID) string {
 	return attachmentURLPrefix + "/" + id.String()

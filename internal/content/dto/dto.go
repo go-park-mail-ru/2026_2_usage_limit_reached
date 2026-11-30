@@ -66,13 +66,25 @@ type AccessRestriction struct {
 	Currency                  string               `json:"currency"`
 }
 
+type AccessStageResponse struct {
+	StartsAt  time.Time  `json:"starts_at" example:"2026-11-23T15:00:00Z"`
+	MinTierID *uuid.UUID `json:"min_tier_id"`
+}
+
+type PostAuthorAccess struct {
+	MinTierID         *uuid.UUID            `json:"min_tier_id"`
+	AccessSchedule    []AccessStageResponse `json:"access_schedule"`
+	PublicationEndsAt *time.Time            `json:"publication_ends_at" example:"2027-01-20T15:00:00Z"`
+}
+
 type PostInfo struct {
 	ID                uuid.UUID          `json:"id" example:"00000000-0000-4000-8000-000000000101"`
 	Author            AuthorResponse     `json:"author"`
 	Title             string             `json:"title" example:"Мой первый пост"`
 	Body              string             `json:"body" example:"Текст поста"`
 	Status            string             `json:"status" example:"published"`
-	AccessRestriction *AccessRestriction `json:"access_restriction,omitempty"`
+	RequiredTierID    *uuid.UUID         `json:"-"`
+	AccessRestriction *AccessRestriction `json:"access_restriction"`
 	PublishedAt       *time.Time         `json:"published_at" example:"2026-09-01T12:00:00Z"`
 	CreatedAt         time.Time          `json:"created_at" example:"2026-09-01T11:00:00Z"`
 	UpdatedAt         time.Time          `json:"updated_at" example:"2026-09-01T12:00:00Z"`
@@ -80,6 +92,8 @@ type PostInfo struct {
 	LikesCount        int64              `json:"likes_count" example:"12"`
 	LikedByUser       bool               `json:"liked_by_user" example:"true"`
 	Attachments       []*Attachment      `json:"attachments"`
+
+	*PostAuthorAccess
 }
 
 type PostPreview struct {
@@ -87,6 +101,7 @@ type PostPreview struct {
 	Author               AuthorResponse `json:"author"`
 	Title                string         `json:"title" example:"Мой первый пост"`
 	BodyPreview          string         `json:"body_preview" example:"Первые 200 символов текста поста"`
+	RequiredTierID       *uuid.UUID     `json:"-"`
 	PublishedOrUpdatedAt *time.Time     `json:"published_or_updated_at" example:"2026-09-01T12:00:00Z"`
 	Locked               bool           `json:"locked" example:"false"`
 	LikesCount           int64          `json:"likes_count" example:"12"`

@@ -76,17 +76,27 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 
 func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error) {
 	const query = `
-		SELECT p.id, p.author_id, p.title,
-			p.body,
-			p.status, p.published_at, p.likes_count, p.created_at, p.updated_at, l.locked,
+		SELECT p.id, p.author_id, p.title, p.body,
+			CASE WHEN p.status = 'published' AND p.publication_ends_at <= now() THEN 'draft' ELSE p.status END,
+			p.published_at, p.likes_count, p.created_at,
+			CASE WHEN p.status = 'published' AND p.publication_ends_at <= now()
+				THEN GREATEST(p.updated_at, p.publication_ends_at) ELSE p.updated_at END,
+			CASE WHEN st.post_id IS NOT NULL THEN st.subscription_type_id ELSE pa.subscription_type_id END AS required_tier_id,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
-		CROSS JOIN LATERAL (
-			SELECT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1) AS locked
-		) l
+		LEFT JOIN LATERAL (
+			SELECT post_id, subscription_type_id
+			FROM post_access_stage
+			WHERE post_id = p.id AND starts_at <= now()
+			ORDER BY starts_at DESC
+			LIMIT 1
+		) st ON TRUE
 		WHERE p.id = $2
-		AND (p.status = 'published' OR p.author_id = $1)
+			AND (
+				(p.status = 'published' AND (p.publication_ends_at IS NULL OR p.publication_ends_at > now()))
+				OR p.author_id = $1
+			)
 	`
 
 	r.logger.DebugContext(ctx, "executing query",
@@ -106,7 +116,7 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 		&post.LikesCount,
 		&post.CreatedAt,
 		&post.UpdatedAt,
-		&post.Locked,
+		&post.RequiredTierID,
 		&post.LikedByUser,
 	)
 	if err != nil {

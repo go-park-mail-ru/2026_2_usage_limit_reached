@@ -59,25 +59,25 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 		return nil, mapRepoError("get post", err)
 	}
 
-	decision, restricted, err := uc.checkPostAccess(
-		ctx,
-		userID,
-		post.ID,
-		post.Author.ID,
-		true,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("get post: %w", err)
-	}
-
 	post.Locked = false
 	post.AccessRestriction = nil
 
-	if restricted {
-		post.Locked = !decision.Allowed
+	if userID != nil && *userID == post.Author.ID {
+		access, err := uc.repo.GetPostAccess(ctx, userID, postID)
+		if err != nil {
+			return nil, mapRepoError("get post access", err)
+		}
+		post.PostAuthorAccess = newPostAuthorAccess(access)
+	} else {
+		decision, restricted, err := uc.checkPostAccess(ctx, userID, post.ID, post.Author.ID, true)
+		if err != nil {
+			return nil, fmt.Errorf("get post: %w", err)
+		}
 
-		if post.Locked {
+		if restricted && !decision.Allowed {
+			post.Locked = true
 			post.Body = ""
+			post.Attachments = []*dto.Attachment{}
 			post.AccessRestriction = mapAccessRestriction(decision.Restriction)
 		}
 	}
@@ -96,6 +96,19 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 	applyAttachmentURLs(post.Attachments)
 
 	return post, nil
+}
+
+func newPostAuthorAccess(a *models.PostAccess) *dto.PostAuthorAccess {
+	schedule := make([]dto.AccessStageResponse, 0, len(a.Schedule))
+	for _, s := range a.Schedule {
+		schedule = append(schedule, dto.AccessStageResponse{StartsAt: s.StartsAt, MinTierID: s.MinTierID})
+	}
+
+	return &dto.PostAuthorAccess{
+		MinTierID:         a.MinTierID,
+		AccessSchedule:    schedule,
+		PublicationEndsAt: a.PublicationEndsAt,
+	}
 }
 
 func (uc *ContentUsecase) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) (*dto.TimedPostsPage, error) {

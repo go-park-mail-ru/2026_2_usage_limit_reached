@@ -26,15 +26,16 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", ErrUnauthorized)
 	}
 
-	body, err := uc.sanitizeBody(p.Body)
+	body, attachments, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
 	}
 
 	post := models.Post{
-		Title:  p.Title,
-		Body:   body,
-		Status: p.Status,
+		Title:       p.Title,
+		Body:        body,
+		Status:      p.Status,
+		Attachments: attachments,
 	}
 	postID, err := uc.repo.CreatePost(ctx, userID, post)
 	if err != nil {
@@ -57,6 +58,7 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 		return nil, fmt.Errorf("%w: author user %s not found", ErrNotFound, post.Author.ID)
 	}
 	post.Author = *author
+
 	return post, nil
 }
 
@@ -333,20 +335,26 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return fmt.Errorf("%s: %w", "update post (unauthorized)", ErrUnauthorized)
 	}
 
-	body, err := uc.sanitizeBody(p.Body)
+	body, attachments, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", "update post", err)
 	}
 
 	post := models.Post{
-		ID:     postID,
-		Title:  p.Title,
-		Body:   body,
-		Status: p.Status,
+		ID:          postID,
+		Title:       p.Title,
+		Body:        body,
+		Status:      p.Status,
+		Attachments: attachments,
 	}
-	if err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt); err != nil {
+
+	keys, err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt)
+	if err != nil {
 		return mapRepoError("update post", err)
 	}
+
+	uc.deleteDetachedMedia(ctx, keys)
+
 	return nil
 }
 
@@ -354,9 +362,14 @@ func (uc *ContentUsecase) DeletePost(ctx context.Context, userID *uuid.UUID, pos
 	if userID == nil {
 		return fmt.Errorf("%s: %w", "delete post (unauthorized)", ErrUnauthorized)
 	}
-	if err := uc.repo.DeletePost(ctx, userID, postID); err != nil {
+
+	keys, err := uc.repo.DeletePost(ctx, userID, postID)
+	if err != nil {
 		return mapRepoError("delete post", err)
 	}
+
+	uc.deleteDetachedMedia(ctx, keys)
+
 	return nil
 }
 
@@ -382,6 +395,24 @@ func (uc *ContentUsecase) DeletePostLike(ctx context.Context, userID *uuid.UUID,
 	return likes, nil
 }
 
+func (uc *ContentUsecase) preparePostBody(body string) (string, []uuid.UUID, error) {
+	clean, err := uc.sanitizeBody(body)
+	if err != nil {
+		return "", nil, err
+	}
+
+	attachments, err := uc.extractAttachmentIDs(clean)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if len(attachments) == 0 && !sanitizer.HasText(clean) {
+		return "", nil, fmt.Errorf("sanitize body: %w: no text", ErrValidation)
+	}
+
+	return clean, attachments, nil
+}
+
 func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {
 	clean, err := uc.sanitizer.Sanitize(body)
 	if err != nil {
@@ -392,11 +423,33 @@ func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {
 		return "", fmt.Errorf("sanitize body: %w: sanitized body is too large", ErrValidation)
 	}
 
-	if !sanitizer.HasText(clean) {
-		return "", fmt.Errorf("sanitize body: %w: no text", ErrValidation)
+	return clean, nil
+}
+
+func (uc *ContentUsecase) extractAttachmentIDs(body string) ([]uuid.UUID, error) {
+	attachments, err := uc.sanitizer.AttachmentIDs(body)
+	if err != nil {
+		return nil, fmt.Errorf("extract attachments: %w: %w", ErrValidation, err)
 	}
 
-	return clean, nil
+	if len(uniqueIDs(attachments)) > uc.attLimits.MaxPostAttachments {
+		return nil, fmt.Errorf("extract attachments: %w: too many attachments", ErrValidation)
+	}
+
+	return attachments, nil
+}
+
+func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	result := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	return result
 }
 
 func (uc *ContentUsecase) enrichPostsAuthorsInfo(ctx context.Context, posts []*dto.PostPreview) ([]*dto.PostPreview, error) {

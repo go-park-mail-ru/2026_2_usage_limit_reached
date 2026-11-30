@@ -10,6 +10,7 @@ require (
 )
 
 require (
+	github.com/abema/go-mp4 v1.7.4
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/minio/minio-go/v7 v7.4.0
 	github.com/pashagolub/pgxmock/v5 v5.2.0

@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"mime/multipart"
@@ -53,7 +54,9 @@ func TestUploadAttachment(t *testing.T) {
 	content := []byte("image-bytes")
 
 	uc.EXPECT().
-		UploadAttachment(mock.Anything, mock.Anything, mock.Anything, int64(len(content)), "cat.png").
+		UploadAttachment(mock.Anything, mock.Anything, mock.MatchedBy(func(upload dto.AttachmentUpload) bool {
+			return upload.Size == int64(len(content)) && upload.Filename == "cat.png"
+		})).
 		Return(&dto.Attachment{
 			ID:        attachmentID,
 			MediaType: dto.AttachmentTypeImage,
@@ -84,6 +87,7 @@ func TestUploadAttachmentErrors(t *testing.T) {
 	}{
 		{name: "too large", err: contentusecase.ErrMediaTooLarge, code: http.StatusRequestEntityTooLarge},
 		{name: "unsupported type", err: contentusecase.ErrUnsupportedMediaType, code: http.StatusUnsupportedMediaType},
+		{name: "too many pending", err: contentusecase.ErrTooManyPendingMedia, code: http.StatusTooManyRequests},
 		{name: "validation", err: contentusecase.ErrValidation, code: http.StatusBadRequest},
 		{name: "unauthorized", err: contentusecase.ErrUnauthorized, code: http.StatusUnauthorized},
 		{name: "forbidden", err: contentusecase.ErrForbidden, code: http.StatusForbidden},
@@ -95,7 +99,7 @@ func TestUploadAttachmentErrors(t *testing.T) {
 
 			router, uc := newRouter(t)
 			uc.EXPECT().
-				UploadAttachment(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+				UploadAttachment(mock.Anything, mock.Anything, mock.Anything).
 				Return(nil, wrapped(tt.err)).
 				Once()
 
@@ -201,6 +205,20 @@ func TestGetAttachment(t *testing.T) {
 			wantBody:        true,
 		},
 		{
+			name:        "zero suffix range",
+			method:      http.MethodGet,
+			rangeHeader: "bytes=-0",
+			wantCode:    http.StatusRequestedRangeNotSatisfiable,
+			wantRange:   "bytes */100",
+		},
+		{
+			name:        "inverted range",
+			method:      http.MethodGet,
+			rangeHeader: "bytes=5-3",
+			wantCode:    http.StatusRequestedRangeNotSatisfiable,
+			wantRange:   "bytes */100",
+		},
+		{
 			name:            "head returns headers only",
 			method:          http.MethodHead,
 			wantCode:        http.StatusOK,
@@ -215,7 +233,19 @@ func TestGetAttachment(t *testing.T) {
 			router, uc := newRouter(t)
 			uc.EXPECT().
 				OpenAttachment(mock.Anything, mock.Anything, attachmentID, mock.Anything).
-				Return(attachment, io.NopCloser(strings.NewReader(strings.Repeat("a", 100))), nil).
+				RunAndReturn(func(_ context.Context, _ *uuid.UUID, _ uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error) {
+					if rng != nil && rng.Unsatisfiable {
+						return nil, &contentusecase.RangeNotSatisfiableError{Size: attachment.SizeBytes}
+					}
+
+					offset, length := contentusecase.ResolveRange(rng, attachment.SizeBytes)
+					return &dto.AttachmentStream{
+						Attachment: attachment,
+						Body:       io.NopCloser(strings.NewReader(strings.Repeat("a", 100))),
+						Offset:     offset,
+						Length:     length,
+					}, nil
+				}).
 				Once()
 
 			r := httptest.NewRequest(tt.method, "/attachments/"+attachmentID.String(), nil)
@@ -226,17 +256,22 @@ func TestGetAttachment(t *testing.T) {
 			rec := serve(router, r)
 
 			require.Equal(t, tt.wantCode, rec.Code)
-			require.Equal(t, "image/png", rec.Header().Get("Content-Type"))
-			require.Equal(t, "bytes", rec.Header().Get("Accept-Ranges"))
-			require.Equal(t, tt.wantLength, rec.Header().Get("Content-Length"))
-			require.Contains(t, rec.Header().Get("Content-Disposition"), tt.wantDisposition)
+			if tt.wantCode == http.StatusRequestedRangeNotSatisfiable {
+				require.JSONEq(t, `{"error":"range not satisfiable"}`, rec.Body.String())
+			} else {
+				require.Equal(t, "image/png", rec.Header().Get("Content-Type"))
+				require.Equal(t, "bytes", rec.Header().Get("Accept-Ranges"))
+				require.Equal(t, tt.wantLength, rec.Header().Get("Content-Length"))
+				require.Contains(t, rec.Header().Get("Content-Disposition"), tt.wantDisposition)
+			}
+
 			if tt.wantRange != "" {
 				require.Equal(t, tt.wantRange, rec.Header().Get("Content-Range"))
 			}
 
 			if tt.wantBody {
 				require.NotZero(t, rec.Body.Len())
-			} else {
+			} else if tt.wantCode != http.StatusRequestedRangeNotSatisfiable {
 				require.Zero(t, rec.Body.Len())
 			}
 		})
@@ -249,13 +284,20 @@ func TestGetAttachmentFileDisposition(t *testing.T) {
 	router, uc := newRouter(t)
 	uc.EXPECT().
 		OpenAttachment(mock.Anything, mock.Anything, attachmentID, mock.Anything).
-		Return(&dto.Attachment{
-			ID:        attachmentID,
-			MediaType: dto.AttachmentTypeFile,
-			MimeType:  "application/pdf",
-			Name:      "report.pdf",
-			SizeBytes: 10,
-		}, io.NopCloser(strings.NewReader(strings.Repeat("a", 10))), nil).
+		RunAndReturn(func(_ context.Context, _ *uuid.UUID, _ uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error) {
+			return &dto.AttachmentStream{
+				Attachment: &dto.Attachment{
+					ID:        attachmentID,
+					MediaType: dto.AttachmentTypeFile,
+					MimeType:  "application/pdf",
+					Name:      "report.pdf",
+					SizeBytes: 10,
+				},
+				Body:   io.NopCloser(strings.NewReader(strings.Repeat("a", 10))),
+				Offset: 0,
+				Length: -1,
+			}, nil
+		}).
 		Once()
 
 	rec := serve(router, httptest.NewRequest(http.MethodGet, "/attachments/"+attachmentID.String(), nil))
@@ -274,7 +316,7 @@ func TestGetAttachmentErrors(t *testing.T) {
 		router, uc := newRouter(t)
 		uc.EXPECT().
 			OpenAttachment(mock.Anything, mock.Anything, attachmentID, mock.Anything).
-			Return(nil, nil, wrapped(contentusecase.ErrRangeNotSatisfiable)).
+			Return(nil, wrapped(&contentusecase.RangeNotSatisfiableError{Size: 100})).
 			Once()
 
 		r := httptest.NewRequest(http.MethodGet, "/attachments/"+attachmentID.String(), nil)
@@ -283,6 +325,8 @@ func TestGetAttachmentErrors(t *testing.T) {
 		rec := serve(router, r)
 
 		require.Equal(t, http.StatusRequestedRangeNotSatisfiable, rec.Code)
+		require.Equal(t, "bytes */100", rec.Header().Get("Content-Range"))
+		require.JSONEq(t, `{"error":"range not satisfiable"}`, rec.Body.String())
 	})
 
 	t.Run("not found", func(t *testing.T) {
@@ -291,7 +335,7 @@ func TestGetAttachmentErrors(t *testing.T) {
 		router, uc := newRouter(t)
 		uc.EXPECT().
 			OpenAttachment(mock.Anything, mock.Anything, attachmentID, mock.Anything).
-			Return(nil, nil, wrapped(contentusecase.ErrNotFound)).
+			Return(nil, wrapped(contentusecase.ErrNotFound)).
 			Once()
 
 		rec := serve(router, httptest.NewRequest(http.MethodGet, "/attachments/"+attachmentID.String(), nil))

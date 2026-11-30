@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/google/uuid"
@@ -77,8 +79,7 @@ type PostInfo struct {
 	Locked            bool               `json:"locked" example:"false"`
 	LikesCount        int64              `json:"likes_count" example:"12"`
 	LikedByUser       bool               `json:"liked_by_user" example:"true"`
-	// Attachments — вложения в порядке позиций в body; пустой срез, если вложений нет или пост закрыт.
-	Attachments []*Attachment `json:"attachments"`
+	Attachments       []*Attachment      `json:"attachments"`
 }
 
 type PostPreview struct {
@@ -142,14 +143,13 @@ type AccessStageRequest struct {
 	MinTierID *uuid.UUID `json:"min_tier_id"`
 }
 
-type AttachmentType string
+type AttachmentType = models.MediaType
 
 const (
-	AttachmentTypeAny   AttachmentType = "any"
-	AttachmentTypeImage AttachmentType = "image"
-	AttachmentTypeVideo AttachmentType = "video"
-	AttachmentTypeAudio AttachmentType = "audio"
-	AttachmentTypeFile  AttachmentType = "file"
+	AttachmentTypeImage = models.MediaTypeImage
+	AttachmentTypeVideo = models.MediaTypeVideo
+	AttachmentTypeAudio = models.MediaTypeAudio
+	AttachmentTypeFile  = models.MediaTypeFile
 )
 
 type Attachment struct {
@@ -161,9 +161,38 @@ type Attachment struct {
 	URL       string         `json:"url" example:"/attachments/00000000-0000-4000-8000-000000000301"`
 }
 
-func (t AttachmentType) IsValid() bool {
+type AttachmentUpload struct {
+	File     io.ReadSeeker
+	Size     int64
+	Filename string
+}
+
+type AttachmentRange struct {
+	Start         int64
+	End           int64
+	Unsatisfiable bool
+}
+
+type AttachmentStream struct {
+	Attachment *Attachment
+	Body       io.ReadCloser
+	Offset     int64
+	Length     int64
+}
+
+type AttachmentFilter string
+
+const (
+	AttachmentFilterAny   AttachmentFilter = "any"
+	AttachmentFilterVideo AttachmentFilter = "video"
+	AttachmentFilterImage AttachmentFilter = "image"
+	AttachmentFilterAudio AttachmentFilter = "audio"
+	AttachmentFilterFile  AttachmentFilter = "file"
+)
+
+func (t AttachmentFilter) IsValid() bool {
 	switch t {
-	case AttachmentTypeAny, AttachmentTypeVideo, AttachmentTypeImage, AttachmentTypeAudio, AttachmentTypeFile:
+	case AttachmentFilterAny, AttachmentFilterVideo, AttachmentFilterImage, AttachmentFilterAudio, AttachmentFilterFile:
 		return true
 	default:
 		return false
@@ -173,7 +202,7 @@ func (t AttachmentType) IsValid() bool {
 type FeedFilters struct {
 	Query          string
 	Tag            string
-	AttachmentType AttachmentType
+	AttachmentType AttachmentFilter
 }
 
 func (f FeedFilters) Validate(v *validator.Validator) error {

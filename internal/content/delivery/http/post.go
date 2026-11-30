@@ -304,12 +304,12 @@ func (h *PostHandler) parseFeedFilters(r *http.Request) (*dto.FeedFilters, error
 		return nil, fmt.Errorf("invalid attachment type: %w", validator.ErrValidation)
 	}
 
-	attachment := dto.AttachmentType("")
+	attachment := dto.AttachmentFilter("")
 	if len(attachments) == 1 {
-		if !dto.AttachmentType(attachments[0]).IsValid() {
+		if !dto.AttachmentFilter(attachments[0]).IsValid() {
 			return nil, fmt.Errorf("invalid attachment type: %w", validator.ErrValidation)
 		}
-		attachment = dto.AttachmentType(attachments[0])
+		attachment = dto.AttachmentFilter(attachments[0])
 	}
 
 	return &dto.FeedFilters{

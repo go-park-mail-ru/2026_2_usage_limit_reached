@@ -22,22 +22,22 @@ func TestBuildFeedFilters_Empty(t *testing.T) {
 func TestBuildFeedFilters_AttachmentTypeUsesMediaTable(t *testing.T) {
 	t.Parallel()
 
-	sql, args := buildFeedFilters(dto.FeedFilters{AttachmentType: dto.AttachmentTypeVideo}, 4)
+	sql, args := buildFeedFilters(dto.FeedFilters{AttachmentType: dto.AttachmentFilterVideo}, 4)
 
 	require.Contains(t, sql, "JOIN media m ON m.id = pb.media_id")
 	require.Contains(t, sql, "$4 = 'any'")
 	require.Contains(t, sql, "m.media_type = $4")
 	require.NotContains(t, sql, "pb.media_type", "post_block больше не хранит media_type")
-	require.Equal(t, []any{dto.AttachmentTypeVideo}, args)
+	require.Equal(t, []any{dto.AttachmentFilterVideo}, args)
 }
 
 func TestBuildFeedFilters_AttachmentAnyPassesThrough(t *testing.T) {
 	t.Parallel()
 
-	sql, args := buildFeedFilters(dto.FeedFilters{AttachmentType: dto.AttachmentTypeAny}, 4)
+	sql, args := buildFeedFilters(dto.FeedFilters{AttachmentType: dto.AttachmentFilterAny}, 4)
 
 	require.Contains(t, sql, "$4 = 'any'")
-	require.Equal(t, []any{dto.AttachmentTypeAny}, args)
+	require.Equal(t, []any{dto.AttachmentFilterAny}, args)
 }
 
 func TestBuildFeedFilters_PlaceholdersNumbering(t *testing.T) {
@@ -46,7 +46,7 @@ func TestBuildFeedFilters_PlaceholdersNumbering(t *testing.T) {
 	sql, args := buildFeedFilters(dto.FeedFilters{
 		Query:          "кот",
 		Tag:            "Игры",
-		AttachmentType: dto.AttachmentTypeVideo,
+		AttachmentType: dto.AttachmentFilterVideo,
 	}, 4)
 
 	require.True(t, strings.HasPrefix(sql, "AND "))

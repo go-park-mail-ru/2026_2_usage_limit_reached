@@ -80,6 +80,7 @@ type MediaRules struct {
 	MaxVideoSize       int64 `mapstructure:"max_video_size"`
 	MaxAudioSize       int64 `mapstructure:"max_audio_size"`
 	MaxFileSize        int64 `mapstructure:"max_file_size"`
+	MaxFilenameLen     int   `mapstructure:"max_filename_len"`
 	MaxPostAttachments int   `mapstructure:"max_post_attachments"`
 	MaxPendingMedia    int   `mapstructure:"max_pending_media"`
 }
@@ -150,6 +151,7 @@ func DefaultConfig() ValidationConfig {
 			MaxVideoSize:       1 << 30,  // 1 ГиБ
 			MaxAudioSize:       100 << 20,
 			MaxFileSize:        100 << 20,
+			MaxFilenameLen:     255,
 			MaxPostAttachments: 20,
 			MaxPendingMedia:    20,
 		},
@@ -480,6 +482,20 @@ func (v Validator) MaxPostAttachments() int {
 
 func (v Validator) MaxPendingMedia() int {
 	return v.cfg.Media.MaxPendingMedia
+}
+
+func (v Validator) MaxMediaFilenameLen() int {
+	return v.cfg.Media.MaxFilenameLen
+}
+
+func (v Validator) MaxMediaSize() int64 {
+	maxSize := v.MaxImageSize()
+	for _, size := range []int64{v.MaxVideoSize(), v.MaxAudioSize(), v.MaxFileSize()} {
+		if size > maxSize {
+			maxSize = size
+		}
+	}
+	return maxSize
 }
 
 func (v Validator) IsValidSubscriptionTierName(name string) bool {

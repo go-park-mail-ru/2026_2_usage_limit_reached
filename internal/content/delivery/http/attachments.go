@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"strconv"
@@ -22,6 +23,8 @@ import (
 )
 
 const attachmentFormField = "file"
+
+var errUploadTooLarge = errors.New("attachment upload is too large")
 
 type AttachmentsHandler struct {
 	uc        ContentUsecase
@@ -58,7 +61,7 @@ func (h *AttachmentsHandler) UploadAttachment(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	hardCap := h.validator.MaxVideoSize() + 1<<20
+	hardCap := h.validator.MaxMediaSize() + 1<<20
 	r.Body = http.MaxBytesReader(w, r.Body, hardCap)
 
 	reader, err := r.MultipartReader()
@@ -68,63 +71,35 @@ func (h *AttachmentsHandler) UploadAttachment(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	for {
-		part, err := reader.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			h.readError(ctx, w, "upload attachment", err)
-			return
-		}
-
-		if part.FormName() != attachmentFormField {
-			_ = part.Close()
-			continue
-		}
-
-		filename := part.FileName()
-
-		tmp, err := os.CreateTemp("", "attachment-*")
-		if err != nil {
-			_ = part.Close()
-			h.readError(ctx, w, "upload attachment", err)
-			return
-		}
-		defer func() {
-			_ = tmp.Close()
-			_ = os.Remove(tmp.Name())
-		}()
-
-		written, err := io.Copy(tmp, io.LimitReader(part, hardCap+1))
-		_ = part.Close()
-		if err != nil {
-			h.readError(ctx, w, "upload attachment", err)
-			return
-		}
-		if written > hardCap {
-			response.ErrorPayloadTooLarge(w)
-			return
-		}
-
-		if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-			logError(ctx, h.logger, "upload attachment", err)
-			response.ErrorInternal(w)
-			return
-		}
-
-		attachment, err := h.uc.UploadAttachment(ctx, userID, tmp, written, filename)
-		if err != nil {
-			handleError(ctx, h.logger, w, "upload attachment", err)
-			return
-		}
-
-		response.WriteJSON(w, http.StatusCreated, attachment)
+	part, err := nextFilePart(reader)
+	if err != nil {
+		h.uploadReadError(ctx, w, "upload attachment", err)
 		return
 	}
+	defer func() {
+		_ = part.Close()
+	}()
 
-	logError(ctx, h.logger, "upload attachment", errors.New("attachment file is required"))
-	response.ErrorBadRequest(w)
+	tmp, written, err := savePartToTemp(part, hardCap)
+	if err != nil {
+		h.uploadReadError(ctx, w, "upload attachment", err)
+		return
+	}
+	defer func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+	}()
+
+	upload := dto.AttachmentUpload{File: tmp, Size: written, Filename: part.FileName()}
+
+	attachment, err := h.uc.UploadAttachment(ctx, userID, upload)
+	if err != nil {
+		handleError(ctx, h.logger, w, "upload attachment", err)
+		return
+	}
+	attachment.URL = attachmentURL(attachment.ID)
+
+	response.WriteJSON(w, http.StatusCreated, attachment)
 }
 
 // GetAttachment выдаёт файл вложения
@@ -153,51 +128,103 @@ func (h *AttachmentsHandler) GetAttachment(w http.ResponseWriter, r *http.Reques
 	userID := userIDFromContext(ctx)
 	rng := parseRange(r.Header.Get("Range"))
 
-	attachment, body, err := h.uc.OpenAttachment(ctx, userID, id, rng)
+	stream, err := h.uc.OpenAttachment(ctx, userID, id, rng)
 	if err != nil {
+		var rangeErr *contentusecase.RangeNotSatisfiableError
+		if errors.As(err, &rangeErr) {
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", rangeErr.Size))
+		}
 		handleError(ctx, h.logger, w, "get attachment", err)
 		return
 	}
 	defer func() {
-		_ = body.Close()
+		_ = stream.Body.Close()
 	}()
 
-	w.Header().Set("Accept-Ranges", "bytes")
-	w.Header().Set("Content-Type", attachment.MimeType)
-
-	if attachment.MediaType == dto.AttachmentTypeFile {
-		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": attachment.Name}))
-	} else {
-		w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", nil))
-	}
-
-	if rng == nil {
-		w.Header().Set("Content-Length", strconv.FormatInt(attachment.SizeBytes, 10))
-		w.WriteHeader(http.StatusOK)
-	} else {
-		offset, length := contentusecase.ResolveRange(rng, attachment.SizeBytes)
-		end := attachment.SizeBytes - 1
-		if length > 0 {
-			end = offset + length - 1
-		}
-
-		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", offset, end, attachment.SizeBytes))
-		w.Header().Set("Content-Length", strconv.FormatInt(end-offset+1, 10))
-		w.WriteHeader(http.StatusPartialContent)
-	}
+	h.writeAttachmentHeaders(w, stream, rng)
 
 	if r.Method == http.MethodHead {
 		return
 	}
 
-	if _, err := io.Copy(w, body); err != nil {
+	if _, err := io.Copy(w, stream.Body); err != nil {
 		logError(ctx, h.logger, "get attachment", err)
 	}
 }
 
-// parseRange разбирает одиночный Range. Мульти-диапазон и мусор трактуются
-// как отсутствие заголовка: отдаём файл целиком.
-func parseRange(raw string) *contentusecase.AttachmentRange {
+func (h *AttachmentsHandler) writeAttachmentHeaders(w http.ResponseWriter, stream *dto.AttachmentStream, rng *dto.AttachmentRange) {
+	attachment := stream.Attachment
+
+	w.Header().Set("Accept-Ranges", "bytes")
+	w.Header().Set("Content-Type", attachment.MimeType)
+	setContentDisposition(w, attachment)
+
+	if rng == nil {
+		w.Header().Set("Content-Length", strconv.FormatInt(attachment.SizeBytes, 10))
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	end := attachment.SizeBytes - 1
+	if stream.Length > 0 {
+		end = stream.Offset + stream.Length - 1
+	}
+
+	w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", stream.Offset, end, attachment.SizeBytes))
+	w.Header().Set("Content-Length", strconv.FormatInt(end-stream.Offset+1, 10))
+	w.WriteHeader(http.StatusPartialContent)
+}
+
+func nextFilePart(reader *multipart.Reader) (*multipart.Part, error) {
+	for {
+		part, err := reader.NextPart()
+		if err != nil {
+			return nil, err
+		}
+
+		if part.FormName() != attachmentFormField {
+			_ = part.Close()
+			continue
+		}
+
+		return part, nil
+	}
+}
+
+func savePartToTemp(part *multipart.Part, hardCap int64) (*os.File, int64, error) {
+	tmp, err := os.CreateTemp("", "attachment-*")
+	if err != nil {
+		return nil, 0, err
+	}
+
+	written, err := io.Copy(tmp, io.LimitReader(part, hardCap+1))
+	if err == nil && written > hardCap {
+		err = errUploadTooLarge
+	}
+
+	if err == nil {
+		_, err = tmp.Seek(0, io.SeekStart)
+	}
+
+	if err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+		return nil, 0, err
+	}
+
+	return tmp, written, nil
+}
+
+func setContentDisposition(w http.ResponseWriter, attachment *dto.Attachment) {
+	if attachment.MediaType == dto.AttachmentTypeFile {
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": attachment.Name}))
+		return
+	}
+
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", nil))
+}
+
+func parseRange(raw string) *dto.AttachmentRange {
 	const prefix = "bytes="
 
 	raw = strings.TrimSpace(raw)
@@ -219,10 +246,13 @@ func parseRange(raw string) *contentusecase.AttachmentRange {
 
 	if start == "" {
 		suffix, err := strconv.ParseInt(end, 10, 64)
-		if err != nil || suffix <= 0 {
+		if err != nil {
 			return nil
 		}
-		return &contentusecase.AttachmentRange{Start: -suffix, End: -1}
+		if suffix <= 0 {
+			return &dto.AttachmentRange{Unsatisfiable: true}
+		}
+		return &dto.AttachmentRange{Start: -suffix, End: -1}
 	}
 
 	first, err := strconv.ParseInt(start, 10, 64)
@@ -231,22 +261,25 @@ func parseRange(raw string) *contentusecase.AttachmentRange {
 	}
 
 	if end == "" {
-		return &contentusecase.AttachmentRange{Start: first, End: -1}
+		return &dto.AttachmentRange{Start: first, End: -1}
 	}
 
 	last, err := strconv.ParseInt(end, 10, 64)
-	if err != nil || last < first {
+	if err != nil {
 		return nil
 	}
+	if last < first {
+		return &dto.AttachmentRange{Unsatisfiable: true}
+	}
 
-	return &contentusecase.AttachmentRange{Start: first, End: last}
+	return &dto.AttachmentRange{Start: first, End: last}
 }
 
-func (h *AttachmentsHandler) readError(ctx context.Context, w http.ResponseWriter, action string, err error) {
+func (h *AttachmentsHandler) uploadReadError(ctx context.Context, w http.ResponseWriter, action string, err error) {
 	logError(ctx, h.logger, action, err)
 
 	var maxBytesErr *http.MaxBytesError
-	if errors.As(err, &maxBytesErr) {
+	if errors.As(err, &maxBytesErr) || errors.Is(err, errUploadTooLarge) {
 		response.ErrorPayloadTooLarge(w)
 		return
 	}

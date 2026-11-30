@@ -749,7 +749,15 @@ func newTestContentUsecaseWithMedia(
 		s,
 		testutils.SetupValidator(),
 		"/media",
-		testutils.SetupValidator(),
+		contentusecase.MediaLimits{
+			MaxImageSize:       1 << 20,
+			MaxVideoSize:       1 << 20,
+			MaxAudioSize:       1 << 20,
+			MaxFileSize:        1 << 20,
+			MaxFilenameLen:     255,
+			MaxPostAttachments: 20,
+			MaxPendingMedia:    20,
+		},
 		media,
 		testutils.SetupLogger(),
 	)

@@ -121,7 +121,7 @@ func TestRepository_CreateMedia(t *testing.T) {
 
 	repo, pool := newRepository(t)
 	pool.ExpectQuery(createMediaQuery).
-		WithArgs(media.AuthorID, media.MediaType, media.MimeType, media.MediaKey, media.Filename, media.SizeBytes).
+		WithArgs(media.AuthorID, string(media.MediaType), media.MimeType, media.MediaKey, media.Filename, media.SizeBytes).
 		WillReturnRows(pgxmock.NewRows([]string{"id", "created_at", "updated_at"}).
 			AddRow(testMediaID, postCreatedAt, postTime))
 

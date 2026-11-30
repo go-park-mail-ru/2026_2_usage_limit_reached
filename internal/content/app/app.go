@@ -73,7 +73,16 @@ func Run(configPath string) error {
 
 	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
 
-	contentUc := contentuc.New(postRepo, identityClient, monetizationClient, postSanitizer, valid, cfg.S3.PublicPath, valid, s3Client, appLogger)
+	mediaLimits := contentuc.MediaLimits{
+		MaxImageSize:       valid.MaxImageSize(),
+		MaxVideoSize:       valid.MaxVideoSize(),
+		MaxAudioSize:       valid.MaxAudioSize(),
+		MaxFileSize:        valid.MaxFileSize(),
+		MaxFilenameLen:     valid.MaxMediaFilenameLen(),
+		MaxPostAttachments: valid.MaxPostAttachments(),
+		MaxPendingMedia:    valid.MaxPendingMedia(),
+	}
+	contentUc := contentuc.New(postRepo, identityClient, monetizationClient, postSanitizer, valid, cfg.S3.PublicPath, mediaLimits, s3Client, appLogger)
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
@@ -90,7 +99,7 @@ func Run(configPath string) error {
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
-	httprouter.RegisterRoutes(public, private, httprouter.Router{
+	httprouter.RegisterRoutes(public, private, httprouter.Handlers{
 		Post:        contenthttp.NewPostHandler(contentUc, valid, appLogger),
 		Attachments: contenthttp.NewAttachmentsHandler(contentUc, valid, appLogger),
 	})

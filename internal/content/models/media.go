@@ -11,10 +11,19 @@ var (
 	ErrMediaNotFound = errors.New("media not found")
 )
 
+type MediaType string
+
+const (
+	MediaTypeImage MediaType = "image"
+	MediaTypeVideo MediaType = "video"
+	MediaTypeAudio MediaType = "audio"
+	MediaTypeFile  MediaType = "file"
+)
+
 type Media struct {
 	ID        uuid.UUID
 	AuthorID  uuid.UUID
-	MediaType string
+	MediaType MediaType
 	MimeType  string
 	MediaKey  string
 	Filename  string

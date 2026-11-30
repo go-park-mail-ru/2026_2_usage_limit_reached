@@ -130,9 +130,6 @@ func (s *Sanitizer) Sanitize(input string) (string, error) {
 	return output.String(), nil
 }
 
-// AttachmentIDs возвращает id маркеров вложений (<figure data-attachment-id>)
-// в порядке их следования в разметке. Маркеры с некорректным id пропускаются.
-// Вызывается только для санитизированного body.
 func (s *Sanitizer) AttachmentIDs(input string) ([]uuid.UUID, error) {
 	nodes, err := html.ParseFragment(strings.NewReader(input), bodyContext)
 	if err != nil {
@@ -154,9 +151,7 @@ func (s *Sanitizer) collectAttachmentIDs(node *html.Node, ids *[]uuid.UUID) {
 
 	if node.DataAtom == atom.Figure {
 		if id, ok := attachmentID(node); ok {
-			if parsed, err := uuid.Parse(id); err == nil {
-				*ids = append(*ids, parsed)
-			}
+			*ids = append(*ids, id)
 		}
 	}
 
@@ -177,9 +172,6 @@ func HasText(input string) bool {
 	return false
 }
 
-// PlainText возвращает видимый текст разметки: теги отбрасываются, содержимое
-// удаляемых тегов (script, style и т.п.) пропускается, сущности декодируются,
-// пробелы схлопываются. Используется для поискового текста поста.
 func (s *Sanitizer) PlainText(input string) (string, error) {
 	nodes, err := html.ParseFragment(strings.NewReader(input), bodyContext)
 	if err != nil {
@@ -203,7 +195,6 @@ func (s *Sanitizer) collectText(node *html.Node, output *strings.Builder) {
 			return
 		}
 
-		// Разделитель, чтобы текст соседних блоков не склеивался: <p>a</p><p>b</p> → "a b"
 		output.WriteString(" ")
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			s.collectText(child, output)
@@ -256,8 +247,7 @@ func (s *Sanitizer) cleanNode(node *html.Node) []*html.Node {
 		if !ok {
 			return children
 		}
-
-		clean.Attr = []html.Attribute{{Key: attachmentAttr, Val: id}}
+		clean.Attr = []html.Attribute{{Key: attachmentAttr, Val: id.String()}}
 	}
 
 	for _, child := range children {
@@ -276,18 +266,18 @@ func safeURL(raw string) (string, bool) {
 	return parsed.String(), true
 }
 
-func attachmentID(node *html.Node) (string, bool) {
+func attachmentID(node *html.Node) (uuid.UUID, bool) {
 	raw := strings.TrimSpace(attr(node, attachmentAttr))
 	if raw == "" {
-		return "", false
+		return uuid.Nil, false
 	}
 
 	id, err := uuid.Parse(raw)
 	if err != nil {
-		return "", false
+		return uuid.Nil, false
 	}
 
-	return id.String(), true
+	return id, true
 }
 
 func attr(node *html.Node, key string) string {

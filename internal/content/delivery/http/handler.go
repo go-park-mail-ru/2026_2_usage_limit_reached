@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -32,11 +31,23 @@ type ContentUsecase interface {
 	UpdatePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, p dto.PostRequest, lastUpdatedAt time.Time) error
 	DeletePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error
 
-	UploadAttachment(ctx context.Context, userID *uuid.UUID, file io.ReadSeeker, size int64, filename string) (*dto.Attachment, error)
-	OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *contentusecase.AttachmentRange) (*dto.Attachment, io.ReadCloser, error)
+	UploadAttachment(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error)
+	OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error)
 
 	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
+}
+
+const attachmentURLPrefix = "/attachments"
+
+func attachmentURL(id uuid.UUID) string {
+	return attachmentURLPrefix + "/" + id.String()
+}
+
+func applyAttachmentURLs(attachments []*dto.Attachment) {
+	for _, attachment := range attachments {
+		attachment.URL = attachmentURL(attachment.ID)
+	}
 }
 
 func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter, action string, err error) {
@@ -55,7 +66,9 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	case errors.Is(err, contentusecase.ErrUnsupportedMediaType):
 		response.ErrorUnsupportedMediaType(w)
 	case errors.Is(err, contentusecase.ErrRangeNotSatisfiable):
-		w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+		response.ErrorRequestedRangeNotSatisfiable(w)
+	case errors.Is(err, contentusecase.ErrTooManyPendingMedia):
+		response.ErrorTooManyRequests(w)
 	case errors.Is(err, validator.ErrValidation), errors.Is(err, contentusecase.ErrValidation):
 		response.ErrorBadRequest(w)
 	default:

@@ -27,18 +27,16 @@ import (
 var (
 	ErrUnsupportedMediaType = errors.New("unsupported media type")
 	ErrMediaTooLarge        = errors.New("media too large")
+	ErrTooManyPendingMedia  = errors.New("too many pending media")
 	ErrRangeNotSatisfiable  = errors.New("range not satisfiable")
 )
 
 const (
-	mediaKeyPrefix      = "posts"
-	mediaDeleteTimeout  = 5 * time.Second
-	maxMediaFilenameLen = 255
-	mediaSniffSize      = 512
-	attachmentURLPrefix = "/attachments"
+	mediaKeyPrefix     = "posts"
+	mediaDeleteTimeout = 5 * time.Second
+	mediaSniffSize     = 512
 )
 
-// MediaStorage — объектное хранилище медиа; удовлетворяется pkg/s3.Client
 type MediaStorage interface {
 	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error
 	Open(ctx context.Context, key string, offset, length int64) (io.ReadCloser, error)
@@ -52,43 +50,47 @@ type mediaFormat struct {
 }
 
 var imageFormats = map[string]mediaFormat{
-	"jpeg": {dto.AttachmentTypeImage, "image/jpeg", ".jpg"},
-	"png":  {dto.AttachmentTypeImage, "image/png", ".png"},
-	"webp": {dto.AttachmentTypeImage, "image/webp", ".webp"},
+	"jpeg": {attachmentType: dto.AttachmentTypeImage, contentType: "image/jpeg", ext: ".jpg"},
+	"png":  {attachmentType: dto.AttachmentTypeImage, contentType: "image/png", ext: ".png"},
+	"webp": {attachmentType: dto.AttachmentTypeImage, contentType: "image/webp", ext: ".webp"},
 }
 
-// contentFormats — сниффинг не-картинок по http.DetectContentType.
-// ZIP-сигнатура покрывает DOCX/PPTX/XLSX и обычные архивы одинаково.
 var contentFormats = map[string]mediaFormat{
-	"video/mp4":       {dto.AttachmentTypeVideo, "video/mp4", ".mp4"},
-	"audio/mpeg":      {dto.AttachmentTypeAudio, "audio/mpeg", ".mp3"},
-	"application/pdf": {dto.AttachmentTypeFile, "application/pdf", ".pdf"},
-	"application/zip": {dto.AttachmentTypeFile, "application/zip", ".zip"},
+	"video/mp4":       {attachmentType: dto.AttachmentTypeVideo, contentType: "video/mp4", ext: ".mp4"},
+	"audio/mpeg":      {attachmentType: dto.AttachmentTypeAudio, contentType: "audio/mpeg", ext: ".mp3"},
+	"application/pdf": {attachmentType: dto.AttachmentTypeFile, contentType: "application/pdf", ext: ".pdf"},
+	"application/zip": {attachmentType: dto.AttachmentTypeFile, contentType: "application/zip", ext: ".zip"},
 }
 
-// allowedMp4Codecs — форматы sample entry, которые надёжно играют в браузерах:
-// видеодорожки H.264 (avc1/avc3) и аудиодорожки AAC (mp4a)
 var allowedMp4Codecs = map[string]bool{
 	"avc1": true,
 	"avc3": true,
 	"mp4a": true,
 }
 
-// AttachmentRange — разобранный заголовок Range: Start/End в терминах
-// "bytes=start-end"; End == -1 — до конца; Start < 0 — суффикс "bytes=-n".
-type AttachmentRange struct {
-	Start int64
-	End   int64
+type RangeNotSatisfiableError struct {
+	Size int64
 }
 
-// ResolveRange переводит AttachmentRange в (offset, length) для MediaStorage.
-// length < 0 — до конца файла. Некорректный диапазон → offset = -1.
-func ResolveRange(rng *AttachmentRange, size int64) (offset, length int64) {
+func (e *RangeNotSatisfiableError) Error() string {
+	return fmt.Sprintf("range not satisfiable: file size %d", e.Size)
+}
+
+func (e *RangeNotSatisfiableError) Unwrap() error {
+	return ErrRangeNotSatisfiable
+}
+
+// Переводит AttachmentRange в (offset, length) для MediaStorage.
+func ResolveRange(rng *dto.AttachmentRange, size int64) (offset, length int64) {
 	if rng == nil {
 		return 0, -1
 	}
 
-	if rng.Start < 0 { // "bytes=-n" — последние n байт
+	if rng.Unsatisfiable {
+		return -1, 0
+	}
+
+	if rng.Start < 0 {
 		n := -rng.Start
 		if n > size {
 			n = size
@@ -111,120 +113,147 @@ func ResolveRange(rng *AttachmentRange, size int64) (offset, length int64) {
 	return rng.Start, rng.End - rng.Start + 1
 }
 
-// UploadAttachment сохраняет файл в S3 и реестре media и возвращает данные для маркера
-func (uc *ContentUsecase) UploadAttachment(ctx context.Context, userID *uuid.UUID, file io.ReadSeeker, size int64, filename string) (*dto.Attachment, error) {
+func (uc *ContentUsecase) UploadAttachment(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error) {
 	if userID == nil {
 		return nil, fmt.Errorf("upload attachment: %w", ErrUnauthorized)
 	}
-	if size <= 0 {
-		return nil, fmt.Errorf("upload attachment: empty file: %w", ErrUnsupportedMediaType)
-	}
 
-	filename, err := cleanFilename(filename)
+	format, filename, err := uc.validateUpload(ctx, *userID, upload)
 	if err != nil {
 		return nil, fmt.Errorf("upload attachment: %w", err)
 	}
 
-	pending, err := uc.repo.CountPendingMedia(ctx, *userID)
+	created, err := uc.storeAttachment(ctx, *userID, upload, format, filename)
 	if err != nil {
 		return nil, fmt.Errorf("upload attachment: %w", err)
-	}
-	if int(pending) >= uc.attLimits.MaxPendingMedia() {
-		return nil, fmt.Errorf("upload attachment: %w: too many pending files", ErrValidation)
-	}
-
-	format, err := sniffMedia(file)
-	if err != nil {
-		return nil, fmt.Errorf("upload attachment: %w", err)
-	}
-
-	if format.attachmentType == dto.AttachmentTypeVideo {
-		if err := validateMp4Codecs(file); err != nil {
-			return nil, fmt.Errorf("upload attachment: %w", err)
-		}
-	}
-
-	if size > uc.maxAttachmentSize(format.attachmentType) {
-		return nil, fmt.Errorf("upload attachment: %w", ErrMediaTooLarge)
-	}
-
-	key := path.Join(mediaKeyPrefix, userID.String(), uuid.NewString()+format.ext)
-	if err := uc.media.Put(ctx, key, file, size, format.contentType); err != nil {
-		return nil, fmt.Errorf("upload attachment: put media: %w", err)
-	}
-
-	created, err := uc.repo.CreateMedia(ctx, models.Media{
-		AuthorID:  *userID,
-		MediaType: string(format.attachmentType),
-		MimeType:  format.contentType,
-		MediaKey:  key,
-		Filename:  filename,
-		SizeBytes: size,
-	})
-	if err != nil {
-		if delErr := uc.deleteMediaObject(ctx, key); delErr != nil {
-			return nil, errors.Join(fmt.Errorf("upload attachment: %w", mapRepoError("create media", err)), delErr)
-		}
-		return nil, mapRepoError("upload attachment", err)
 	}
 
 	return &dto.Attachment{
 		ID:        created.ID,
-		MediaType: format.attachmentType,
+		MediaType: created.MediaType,
 		MimeType:  format.contentType,
 		Name:      filename,
-		SizeBytes: size,
-		URL:       attachmentURLPrefix + "/" + created.ID.String(),
+		SizeBytes: upload.Size,
 	}, nil
 }
 
-// OpenAttachment проверяет доступ, открывает поток и возвращает метаданные.
-// rng == nil — файл целиком.
-func (uc *ContentUsecase) OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *AttachmentRange) (*dto.Attachment, io.ReadCloser, error) {
+func (uc *ContentUsecase) validateUpload(ctx context.Context, userID uuid.UUID, upload dto.AttachmentUpload) (mediaFormat, string, error) {
+	if upload.Size <= 0 {
+		return mediaFormat{}, "", fmt.Errorf("empty file: %w", ErrValidation)
+	}
+
+	filename, err := cleanFilename(upload.Filename, uc.attLimits.MaxFilenameLen)
+	if err != nil {
+		return mediaFormat{}, "", err
+	}
+
+	pending, err := uc.repo.CountPendingMedia(ctx, userID)
+	if err != nil {
+		return mediaFormat{}, "", err
+	}
+	if int(pending) >= uc.attLimits.MaxPendingMedia {
+		return mediaFormat{}, "", fmt.Errorf("%w: %d pending files, limit %d",
+			ErrTooManyPendingMedia, pending, uc.attLimits.MaxPendingMedia)
+	}
+
+	format, err := sniffMedia(upload.File)
+	if err != nil {
+		return mediaFormat{}, "", err
+	}
+
+	if format.attachmentType == dto.AttachmentTypeVideo {
+		if err := validateMp4Codecs(upload.File); err != nil {
+			return mediaFormat{}, "", err
+		}
+	}
+
+	if upload.Size > uc.maxAttachmentSize(format.attachmentType) {
+		return mediaFormat{}, "", fmt.Errorf("file is too large: %w", ErrMediaTooLarge)
+	}
+
+	return format, filename, nil
+}
+
+func (uc *ContentUsecase) storeAttachment(ctx context.Context, userID uuid.UUID, upload dto.AttachmentUpload, format mediaFormat, filename string) (models.Media, error) {
+	key := path.Join(mediaKeyPrefix, userID.String(), uuid.NewString()+format.ext)
+	if err := uc.media.Put(ctx, key, upload.File, upload.Size, format.contentType); err != nil {
+		return models.Media{}, fmt.Errorf("put media: %w", err)
+	}
+
+	created, err := uc.repo.CreateMedia(ctx, models.Media{
+		AuthorID:  userID,
+		MediaType: format.attachmentType,
+		MimeType:  format.contentType,
+		MediaKey:  key,
+		Filename:  filename,
+		SizeBytes: upload.Size,
+	})
+	if err != nil {
+		if delErr := uc.deleteMediaObject(ctx, key); delErr != nil {
+			return models.Media{}, errors.Join(mapRepoError("create media", err), delErr)
+		}
+		return models.Media{}, mapRepoError("create media", err)
+	}
+
+	return created, nil
+}
+
+func (uc *ContentUsecase) OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error) {
 	stored, err := uc.repo.GetMediaForAccess(ctx, userID, id)
 	if err != nil {
-		return nil, nil, mapRepoError("open attachment", err)
+		return nil, mapRepoError("open attachment", err)
 	}
 
 	offset, length := ResolveRange(rng, stored.SizeBytes)
 	if offset < 0 {
-		return nil, nil, fmt.Errorf("open attachment: %w", ErrRangeNotSatisfiable)
+		return nil, fmt.Errorf("open attachment: %w", &RangeNotSatisfiableError{Size: stored.SizeBytes})
 	}
 
 	body, err := uc.media.Open(ctx, stored.MediaKey, offset, length)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open attachment: %w", err)
+		return nil, fmt.Errorf("open attachment: %w", err)
 	}
 
-	return &dto.Attachment{
-		ID:        stored.ID,
-		MediaType: dto.AttachmentType(stored.MediaType),
-		MimeType:  stored.MimeType,
-		Name:      stored.Filename,
-		SizeBytes: stored.SizeBytes,
-	}, body, nil
+	return &dto.AttachmentStream{
+		Attachment: &dto.Attachment{
+			ID:        stored.ID,
+			MediaType: stored.MediaType,
+			MimeType:  stored.MimeType,
+			Name:      stored.Filename,
+			SizeBytes: stored.SizeBytes,
+		},
+		Body:   body,
+		Offset: offset,
+		Length: length,
+	}, nil
 }
 
 func (uc *ContentUsecase) maxAttachmentSize(t dto.AttachmentType) int64 {
 	switch t {
 	case dto.AttachmentTypeImage:
-		return uc.attLimits.MaxImageSize()
+		return uc.attLimits.MaxImageSize
 	case dto.AttachmentTypeVideo:
-		return uc.attLimits.MaxVideoSize()
+		return uc.attLimits.MaxVideoSize
 	case dto.AttachmentTypeAudio:
-		return uc.attLimits.MaxAudioSize()
+		return uc.attLimits.MaxAudioSize
 	default:
-		return uc.attLimits.MaxFileSize()
+		return uc.attLimits.MaxFileSize
 	}
 }
 
-// sniffMedia определяет формат по содержимому файла, а не по заявленным клиентом данным
+// Определяет формат по содержимому файла, а не по заявленным клиентом данным
 func sniffMedia(file io.ReadSeeker) (mediaFormat, error) {
 	if _, name, err := image.DecodeConfig(file); err == nil {
-		if format, ok := imageFormats[name]; ok {
-			return format, nil
+		format, ok := imageFormats[name]
+		if !ok {
+			return mediaFormat{}, fmt.Errorf("sniff media: %w", ErrUnsupportedMediaType)
 		}
-		return mediaFormat{}, fmt.Errorf("sniff media: %w", ErrUnsupportedMediaType)
+
+		if _, err := file.Seek(0, io.SeekStart); err != nil {
+			return mediaFormat{}, fmt.Errorf("sniff media: rewind: %w", err)
+		}
+
+		return format, nil
 	}
 
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
@@ -241,16 +270,46 @@ func sniffMedia(file io.ReadSeeker) (mediaFormat, error) {
 		return mediaFormat{}, fmt.Errorf("sniff media: rewind: %w", err)
 	}
 
-	if format, ok := contentFormats[http.DetectContentType(buf[:n])]; ok {
+	header := buf[:n]
+	if format, ok := contentFormats[http.DetectContentType(header)]; ok {
+		return format, nil
+	}
+
+	if format, ok := sniffHeader(header); ok {
 		return format, nil
 	}
 
 	return mediaFormat{}, fmt.Errorf("sniff media: %w", ErrUnsupportedMediaType)
 }
 
-// validateMp4Codecs проверяет, что все sample entry в stsd — H.264 (avc1/avc3)
-// или AAC (mp4a). Неразобранная структура и прочие форматы (hvc1, av01 и т.п.)
-// отклоняются: в браузерах надёжно играет только H.264 + AAC.
+func sniffHeader(header []byte) (mediaFormat, bool) {
+	if isMP3Header(header) {
+		return contentFormats["audio/mpeg"], true
+	}
+
+	if bytes.HasPrefix(header, []byte("PK\x05\x06")) {
+		return contentFormats["application/zip"], true
+	}
+
+	return mediaFormat{}, false
+}
+
+func isMP3Header(header []byte) bool {
+	if len(header) < 4 || header[0] != 0xFF || header[1]&0xE0 != 0xE0 {
+		return false
+	}
+
+	version := (header[1] >> 3) & 0x03
+	layer := (header[1] >> 1) & 0x03
+	bitrate := header[2] >> 4
+	sampleRate := (header[2] >> 2) & 0x03
+
+	return version != 0x01 &&
+		layer != 0x00 &&
+		bitrate != 0x00 && bitrate != 0x0F &&
+		sampleRate != 0x03
+}
+
 func validateMp4Codecs(file io.ReadSeeker) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return fmt.Errorf("validate mp4: rewind: %w", err)
@@ -261,7 +320,7 @@ func validateMp4Codecs(file io.ReadSeeker) error {
 		buf    bytes.Buffer
 	)
 
-	if _, err := mp4.ReadBoxStructure(file, func(h *mp4.ReadHandle) (interface{}, error) {
+	if _, err := mp4.ReadBoxStructure(file, func(h *mp4.ReadHandle) (any, error) {
 		if h.BoxInfo.Type != mp4.BoxTypeStsd() {
 			return nil, nil
 		}
@@ -295,8 +354,6 @@ func validateMp4Codecs(file io.ReadSeeker) error {
 	return nil
 }
 
-// parseStsdEntries возвращает форматы (4CC) sample entry из payload бокса stsd:
-// 4 байта version/flags + 4 байта entry_count, далее записи size(4) + type(4)
 func parseStsdEntries(payload []byte) []string {
 	const (
 		headerLen = 8
@@ -321,16 +378,14 @@ func parseStsdEntries(payload []byte) []string {
 	return entries
 }
 
-// cleanFilename приводит клиентское имя к безопасной строке для отображения:
-// без каталогов, без пробелов по краям, не длиннее maxMediaFilenameLen рун.
-func cleanFilename(raw string) (string, error) {
+func cleanFilename(raw string, maxLen int) (string, error) {
 	filename := strings.TrimSpace(path.Base(strings.ReplaceAll(raw, "\\", "/")))
 	if filename == "" || filename == "." || filename == "/" {
 		return "", fmt.Errorf("filename is empty: %w", ErrValidation)
 	}
 
-	if runes := []rune(filename); len(runes) > maxMediaFilenameLen {
-		filename = string(runes[:maxMediaFilenameLen])
+	if runes := []rune(filename); len(runes) > maxLen {
+		filename = string(runes[:maxLen])
 	}
 
 	return filename, nil
@@ -343,8 +398,6 @@ func (uc *ContentUsecase) deleteMediaObject(ctx context.Context, key string) err
 	return uc.media.Delete(ctx, key)
 }
 
-// deleteDetachedMedia вычищает объекты S3, потерявшие последнюю связку.
-// Ошибки логируются и не влияют на результат операции.
 func (uc *ContentUsecase) deleteDetachedMedia(ctx context.Context, keys []string) {
 	for _, key := range keys {
 		if err := uc.deleteMediaObject(ctx, key); err != nil && uc.logger != nil {

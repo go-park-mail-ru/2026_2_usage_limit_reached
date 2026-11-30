@@ -85,14 +85,15 @@ type SanitizedBodyValidator interface {
 	IsValidSanitizedPostBody(raw, sanitized string) bool
 }
 
-// Лимиты вложений. Интерфейс определён здесь, чтобы usecase не зависел от пакета validator целиком
-type AttachmentLimiter interface {
-	MaxImageSize() int64
-	MaxVideoSize() int64
-	MaxAudioSize() int64
-	MaxFileSize() int64
-	MaxPostAttachments() int
-	MaxPendingMedia() int
+// Лимиты вложений, заполняются конфигурацией валидатора при инициализации
+type MediaLimits struct {
+	MaxImageSize       int64
+	MaxVideoSize       int64
+	MaxAudioSize       int64
+	MaxFileSize        int64
+	MaxFilenameLen     int
+	MaxPostAttachments int
+	MaxPendingMedia    int
 }
 
 type ContentUsecase struct {
@@ -101,7 +102,7 @@ type ContentUsecase struct {
 	monetization   MonetizationClient
 	sanitizer      *sanitizer.Sanitizer
 	bodyCheck      SanitizedBodyValidator
-	attLimits      AttachmentLimiter
+	attLimits      MediaLimits
 	media          MediaStorage
 	avatarBasePath string
 	logger         *slog.Logger
@@ -114,7 +115,7 @@ func New(
 	s *sanitizer.Sanitizer,
 	v SanitizedBodyValidator,
 	abp string,
-	limits AttachmentLimiter,
+	limits MediaLimits,
 	media MediaStorage,
 	logger *slog.Logger,
 ) *ContentUsecase {

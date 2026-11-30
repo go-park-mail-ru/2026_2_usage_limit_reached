@@ -28,12 +28,7 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", ErrUnauthorized)
 	}
 
-	body, searchText, err := uc.prepareBody(p.Body)
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
-	}
-
-	attachments, err := uc.extractAttachmentIDs(body)
+	body, searchText, attachments, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
 	}
@@ -406,12 +401,7 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return fmt.Errorf("%s: %w", "update post (unauthorized)", ErrUnauthorized)
 	}
 
-	body, searchText, err := uc.prepareBody(p.Body)
-	if err != nil {
-		return fmt.Errorf("%s: %w", "update post", err)
-	}
-
-	attachments, err := uc.extractAttachmentIDs(body)
+	body, searchText, attachments, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", "update post", err)
 	}
@@ -476,7 +466,7 @@ func (uc *ContentUsecase) DeletePostLike(ctx context.Context, userID *uuid.UUID,
 }
 
 func (uc *ContentUsecase) buildAccess(ctx context.Context, authorID uuid.UUID, p dto.PostRequest, current *models.PostAccess, now time.Time) (models.PostAccess, error) {
-	access := models.PostAccess{Schedule: []models.AccessStage{}}
+	access := models.PostAccess{}
 	if current != nil {
 		access = *current
 	}
@@ -579,18 +569,27 @@ func (uc *ContentUsecase) checkTiers(ctx context.Context, authorID uuid.UUID, ne
 	return nil
 }
 
-func (uc *ContentUsecase) prepareBody(raw string) (string, string, error) {
-	body, err := uc.sanitizeBody(raw)
+func (uc *ContentUsecase) preparePostBody(body string) (string, string, []uuid.UUID, error) {
+	clean, err := uc.sanitizeBody(body)
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 
-	searchText, err := uc.sanitizer.PlainText(body)
+	attachments, err := uc.extractAttachmentIDs(clean)
 	if err != nil {
-		return "", "", fmt.Errorf("sanitize body: %w", ErrValidation)
+		return "", "", nil, err
 	}
 
-	return body, searchText, nil
+	if len(attachments) == 0 && !sanitizer.HasText(clean) {
+		return "", "", nil, fmt.Errorf("sanitize body: %w: no text", ErrValidation)
+	}
+
+	searchText, err := uc.sanitizer.PlainText(clean)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("sanitize body: %w", ErrValidation)
+	}
+
+	return clean, searchText, attachments, nil
 }
 
 func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {
@@ -603,10 +602,6 @@ func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {
 		return "", fmt.Errorf("sanitize body: %w: sanitized body is too large", ErrValidation)
 	}
 
-	if !sanitizer.HasText(clean) {
-		return "", fmt.Errorf("sanitize body: %w: no text", ErrValidation)
-	}
-
 	return clean, nil
 }
 
@@ -617,18 +612,33 @@ func (uc *ContentUsecase) extractAttachmentIDs(body string) ([]uuid.UUID, error)
 		return nil, fmt.Errorf("extract attachments: %w: %w", ErrValidation, err)
 	}
 
-	if len(attachments) > uc.attLimits.MaxPostAttachments() {
+	if len(uniqueIDs(attachments)) > uc.attLimits.MaxPostAttachments {
 		return nil, fmt.Errorf("extract attachments: %w: too many attachments", ErrValidation)
 	}
 
 	return attachments, nil
 }
 
+const attachmentURLPrefix = "/attachments"
+
 // applyAttachmentURLs проставляет вложениям маршрут выдачи файла
 func applyAttachmentURLs(attachments []*dto.Attachment) {
 	for _, attachment := range attachments {
 		attachment.URL = attachmentURLPrefix + "/" + attachment.ID.String()
 	}
+}
+
+func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	result := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	return result
 }
 
 func (uc *ContentUsecase) enrichPostsAuthorsInfo(ctx context.Context, posts []*dto.PostPreview) ([]*dto.PostPreview, error) {

@@ -6,11 +6,9 @@ package mock_delivery_http
 
 import (
 	"context"
-	"io"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -1323,39 +1321,31 @@ func (_c *MockContentUsecase_LikePost_Call) RunAndReturn(run func(ctx context.Co
 }
 
 // OpenAttachment provides a mock function for the type MockContentUsecase
-func (_mock *MockContentUsecase) OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *usecase.AttachmentRange) (*dto.Attachment, io.ReadCloser, error) {
+func (_mock *MockContentUsecase) OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error) {
 	ret := _mock.Called(ctx, userID, id, rng)
 
 	if len(ret) == 0 {
 		panic("no return value specified for OpenAttachment")
 	}
 
-	var r0 *dto.Attachment
-	var r1 io.ReadCloser
-	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *usecase.AttachmentRange) (*dto.Attachment, io.ReadCloser, error)); ok {
+	var r0 *dto.AttachmentStream
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.AttachmentRange) (*dto.AttachmentStream, error)); ok {
 		return returnFunc(ctx, userID, id, rng)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *usecase.AttachmentRange) *dto.Attachment); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.AttachmentRange) *dto.AttachmentStream); ok {
 		r0 = returnFunc(ctx, userID, id, rng)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*dto.Attachment)
+			r0 = ret.Get(0).(*dto.AttachmentStream)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *usecase.AttachmentRange) io.ReadCloser); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.AttachmentRange) error); ok {
 		r1 = returnFunc(ctx, userID, id, rng)
 	} else {
-		if ret.Get(1) != nil {
-			r1 = ret.Get(1).(io.ReadCloser)
-		}
+		r1 = ret.Error(1)
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, *uuid.UUID, uuid.UUID, *usecase.AttachmentRange) error); ok {
-		r2 = returnFunc(ctx, userID, id, rng)
-	} else {
-		r2 = ret.Error(2)
-	}
-	return r0, r1, r2
+	return r0, r1
 }
 
 // MockContentUsecase_OpenAttachment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'OpenAttachment'
@@ -1367,12 +1357,12 @@ type MockContentUsecase_OpenAttachment_Call struct {
 //   - ctx context.Context
 //   - userID *uuid.UUID
 //   - id uuid.UUID
-//   - rng *usecase.AttachmentRange
+//   - rng *dto.AttachmentRange
 func (_e *MockContentUsecase_Expecter) OpenAttachment(ctx any, userID any, id any, rng any) *MockContentUsecase_OpenAttachment_Call {
 	return &MockContentUsecase_OpenAttachment_Call{Call: _e.mock.On("OpenAttachment", ctx, userID, id, rng)}
 }
 
-func (_c *MockContentUsecase_OpenAttachment_Call) Run(run func(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *usecase.AttachmentRange)) *MockContentUsecase_OpenAttachment_Call {
+func (_c *MockContentUsecase_OpenAttachment_Call) Run(run func(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange)) *MockContentUsecase_OpenAttachment_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1386,9 +1376,9 @@ func (_c *MockContentUsecase_OpenAttachment_Call) Run(run func(ctx context.Conte
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 *usecase.AttachmentRange
+		var arg3 *dto.AttachmentRange
 		if args[3] != nil {
-			arg3 = args[3].(*usecase.AttachmentRange)
+			arg3 = args[3].(*dto.AttachmentRange)
 		}
 		run(
 			arg0,
@@ -1400,12 +1390,12 @@ func (_c *MockContentUsecase_OpenAttachment_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *MockContentUsecase_OpenAttachment_Call) Return(attachment *dto.Attachment, readCloser io.ReadCloser, err error) *MockContentUsecase_OpenAttachment_Call {
-	_c.Call.Return(attachment, readCloser, err)
+func (_c *MockContentUsecase_OpenAttachment_Call) Return(attachmentStream *dto.AttachmentStream, err error) *MockContentUsecase_OpenAttachment_Call {
+	_c.Call.Return(attachmentStream, err)
 	return _c
 }
 
-func (_c *MockContentUsecase_OpenAttachment_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *usecase.AttachmentRange) (*dto.Attachment, io.ReadCloser, error)) *MockContentUsecase_OpenAttachment_Call {
+func (_c *MockContentUsecase_OpenAttachment_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error)) *MockContentUsecase_OpenAttachment_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1486,8 +1476,8 @@ func (_c *MockContentUsecase_UpdatePost_Call) RunAndReturn(run func(ctx context.
 }
 
 // UploadAttachment provides a mock function for the type MockContentUsecase
-func (_mock *MockContentUsecase) UploadAttachment(ctx context.Context, userID *uuid.UUID, file io.ReadSeeker, size int64, filename string) (*dto.Attachment, error) {
-	ret := _mock.Called(ctx, userID, file, size, filename)
+func (_mock *MockContentUsecase) UploadAttachment(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error) {
+	ret := _mock.Called(ctx, userID, upload)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UploadAttachment")
@@ -1495,18 +1485,18 @@ func (_mock *MockContentUsecase) UploadAttachment(ctx context.Context, userID *u
 
 	var r0 *dto.Attachment
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, io.ReadSeeker, int64, string) (*dto.Attachment, error)); ok {
-		return returnFunc(ctx, userID, file, size, filename)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.AttachmentUpload) (*dto.Attachment, error)); ok {
+		return returnFunc(ctx, userID, upload)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, io.ReadSeeker, int64, string) *dto.Attachment); ok {
-		r0 = returnFunc(ctx, userID, file, size, filename)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.AttachmentUpload) *dto.Attachment); ok {
+		r0 = returnFunc(ctx, userID, upload)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.Attachment)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, io.ReadSeeker, int64, string) error); ok {
-		r1 = returnFunc(ctx, userID, file, size, filename)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, dto.AttachmentUpload) error); ok {
+		r1 = returnFunc(ctx, userID, upload)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1521,14 +1511,12 @@ type MockContentUsecase_UploadAttachment_Call struct {
 // UploadAttachment is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID *uuid.UUID
-//   - file io.ReadSeeker
-//   - size int64
-//   - filename string
-func (_e *MockContentUsecase_Expecter) UploadAttachment(ctx any, userID any, file any, size any, filename any) *MockContentUsecase_UploadAttachment_Call {
-	return &MockContentUsecase_UploadAttachment_Call{Call: _e.mock.On("UploadAttachment", ctx, userID, file, size, filename)}
+//   - upload dto.AttachmentUpload
+func (_e *MockContentUsecase_Expecter) UploadAttachment(ctx any, userID any, upload any) *MockContentUsecase_UploadAttachment_Call {
+	return &MockContentUsecase_UploadAttachment_Call{Call: _e.mock.On("UploadAttachment", ctx, userID, upload)}
 }
 
-func (_c *MockContentUsecase_UploadAttachment_Call) Run(run func(ctx context.Context, userID *uuid.UUID, file io.ReadSeeker, size int64, filename string)) *MockContentUsecase_UploadAttachment_Call {
+func (_c *MockContentUsecase_UploadAttachment_Call) Run(run func(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload)) *MockContentUsecase_UploadAttachment_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1538,24 +1526,14 @@ func (_c *MockContentUsecase_UploadAttachment_Call) Run(run func(ctx context.Con
 		if args[1] != nil {
 			arg1 = args[1].(*uuid.UUID)
 		}
-		var arg2 io.ReadSeeker
+		var arg2 dto.AttachmentUpload
 		if args[2] != nil {
-			arg2 = args[2].(io.ReadSeeker)
-		}
-		var arg3 int64
-		if args[3] != nil {
-			arg3 = args[3].(int64)
-		}
-		var arg4 string
-		if args[4] != nil {
-			arg4 = args[4].(string)
+			arg2 = args[2].(dto.AttachmentUpload)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -1566,7 +1544,7 @@ func (_c *MockContentUsecase_UploadAttachment_Call) Return(attachment *dto.Attac
 	return _c
 }
 
-func (_c *MockContentUsecase_UploadAttachment_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, file io.ReadSeeker, size int64, filename string) (*dto.Attachment, error)) *MockContentUsecase_UploadAttachment_Call {
+func (_c *MockContentUsecase_UploadAttachment_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error)) *MockContentUsecase_UploadAttachment_Call {
 	_c.Call.Return(run)
 	return _c
 }

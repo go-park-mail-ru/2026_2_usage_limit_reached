@@ -55,7 +55,7 @@ func newRouter(t *testing.T, uc handlers.IdentityUsecase, userID uuid.UUID) *mux
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(staticVerifier{userID: userID}))
 
-	httprouter.RegisterRoutes(public, private, httprouter.Router{
+	httprouter.RegisterRoutes(public, private, httprouter.Handlers{
 		Auth:    authHandler,
 		Profile: profileHandler,
 		CSRF:    csrfHandler,

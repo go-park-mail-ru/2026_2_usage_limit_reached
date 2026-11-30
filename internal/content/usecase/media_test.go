@@ -22,26 +22,15 @@ import (
 
 var testAttachmentID = uuid.MustParse("00000000-0000-4000-8000-000000000301")
 
-type testLimits struct {
-	image, video, audio, file  int64
-	maxAttachments, maxPending int
-}
-
-func (l testLimits) MaxImageSize() int64     { return l.image }
-func (l testLimits) MaxVideoSize() int64     { return l.video }
-func (l testLimits) MaxAudioSize() int64     { return l.audio }
-func (l testLimits) MaxFileSize() int64      { return l.file }
-func (l testLimits) MaxPostAttachments() int { return l.maxAttachments }
-func (l testLimits) MaxPendingMedia() int    { return l.maxPending }
-
-func defaultTestLimits() testLimits {
-	return testLimits{
-		image:          1 << 20,
-		video:          1 << 20,
-		audio:          1 << 20,
-		file:           1 << 20,
-		maxAttachments: 20,
-		maxPending:     20,
+func defaultTestLimits() postusecase.MediaLimits {
+	return postusecase.MediaLimits{
+		MaxImageSize:       1 << 20,
+		MaxVideoSize:       1 << 20,
+		MaxAudioSize:       1 << 20,
+		MaxFileSize:        1 << 20,
+		MaxFilenameLen:     255,
+		MaxPostAttachments: 20,
+		MaxPendingMedia:    20,
 	}
 }
 
@@ -49,7 +38,7 @@ func newMediaTestUsecase(
 	t *testing.T,
 	repo postusecase.Repository,
 	media postusecase.MediaStorage,
-	limits postusecase.AttachmentLimiter,
+	limits postusecase.MediaLimits,
 ) *postusecase.ContentUsecase {
 	t.Helper()
 
@@ -66,6 +55,14 @@ func pngFile(t *testing.T) []byte {
 	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
 
 	return buf.Bytes()
+}
+
+func uploadOf(data []byte, filename string) dto.AttachmentUpload {
+	return dto.AttachmentUpload{
+		File:     bytes.NewReader(data),
+		Size:     int64(len(data)),
+		Filename: filename,
+	}
 }
 
 func TestContentUsecase_UploadAttachment_Success(t *testing.T) {
@@ -90,7 +87,7 @@ func TestContentUsecase_UploadAttachment_Success(t *testing.T) {
 
 	uc := newMediaTestUsecase(t, repo, media, defaultTestLimits())
 
-	got, err := uc.UploadAttachment(context.Background(), &postUserID, bytes.NewReader(data), int64(len(data)), "cat.png")
+	got, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "cat.png"))
 
 	require.NoError(t, err)
 	require.Equal(t, testAttachmentID, got.ID)
@@ -98,7 +95,64 @@ func TestContentUsecase_UploadAttachment_Success(t *testing.T) {
 	require.Equal(t, "image/png", got.MimeType)
 	require.Equal(t, "cat.png", got.Name)
 	require.Equal(t, int64(len(data)), got.SizeBytes)
-	require.Equal(t, "/attachments/"+testAttachmentID.String(), got.URL)
+}
+
+// проверяет, что в хранилище уходит файл целиком с начала, а не остаток после сниффинга
+func TestContentUsecase_UploadAttachment_SendsWholeFile(t *testing.T) {
+	t.Parallel()
+
+	data := pngFile(t)
+	repo := mock_content_usecase.NewMockRepository(t)
+	media := mock_content_usecase.NewMockMediaStorage(t)
+
+	repo.EXPECT().CountPendingMedia(mock.Anything, postUserID).Return(int64(0), nil).Once()
+	media.EXPECT().
+		Put(mock.Anything, mock.Anything, mock.Anything, int64(len(data)), "image/png").
+		RunAndReturn(func(_ context.Context, _ string, r io.Reader, size int64, _ string) error {
+			got, err := io.ReadAll(r)
+			require.NoError(t, err)
+			require.Equal(t, int(size), len(got))
+			require.Equal(t, data, got)
+			return nil
+		}).
+		Once()
+	repo.EXPECT().
+		CreateMedia(mock.Anything, mock.Anything).
+		Return(models.Media{ID: testAttachmentID}, nil).
+		Once()
+
+	uc := newMediaTestUsecase(t, repo, media, defaultTestLimits())
+
+	_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "cat.png"))
+
+	require.NoError(t, err)
+}
+
+func TestContentUsecase_UploadAttachment_MP3WithoutID3(t *testing.T) {
+	t.Parallel()
+
+	// MPEG1 Layer III, 128 kbps, 44.1 kHz — без ID3-тега в начале
+	data := append([]byte{0xFF, 0xFB, 0x90, 0x64}, bytes.Repeat([]byte{0x00}, 256)...)
+
+	repo := mock_content_usecase.NewMockRepository(t)
+	media := mock_content_usecase.NewMockMediaStorage(t)
+
+	repo.EXPECT().CountPendingMedia(mock.Anything, postUserID).Return(int64(0), nil).Once()
+	media.EXPECT().
+		Put(mock.Anything, mock.Anything, mock.Anything, int64(len(data)), "audio/mpeg").
+		Return(nil).
+		Once()
+	repo.EXPECT().
+		CreateMedia(mock.Anything, mock.Anything).
+		Return(models.Media{ID: testAttachmentID, MediaType: models.MediaTypeAudio}, nil).
+		Once()
+
+	uc := newMediaTestUsecase(t, repo, media, defaultTestLimits())
+
+	got, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "track.mp3"))
+
+	require.NoError(t, err)
+	require.Equal(t, dto.AttachmentTypeAudio, got.MediaType)
 }
 
 func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
@@ -111,7 +165,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 
 		uc := newMediaTestUsecase(t, mock_content_usecase.NewMockRepository(t), nil, defaultTestLimits())
 
-		_, err := uc.UploadAttachment(context.Background(), anonymous, bytes.NewReader(pngFile(t)), 8, "cat.png")
+		_, err := uc.UploadAttachment(context.Background(), anonymous, uploadOf(pngFile(t), "cat.png"))
 
 		require.ErrorIs(t, err, postusecase.ErrUnauthorized)
 	})
@@ -121,9 +175,9 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 
 		uc := newMediaTestUsecase(t, mock_content_usecase.NewMockRepository(t), nil, defaultTestLimits())
 
-		_, err := uc.UploadAttachment(context.Background(), &postUserID, bytes.NewReader(nil), 0, "cat.png")
+		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(nil, "cat.png"))
 
-		require.ErrorIs(t, err, postusecase.ErrUnsupportedMediaType)
+		require.ErrorIs(t, err, postusecase.ErrValidation)
 	})
 
 	t.Run("empty filename", func(t *testing.T) {
@@ -132,7 +186,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 		uc := newMediaTestUsecase(t, mock_content_usecase.NewMockRepository(t), nil, defaultTestLimits())
 		data := pngFile(t)
 
-		_, err := uc.UploadAttachment(context.Background(), &postUserID, bytes.NewReader(data), int64(len(data)), "  ")
+		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "  "))
 
 		require.ErrorIs(t, err, postusecase.ErrValidation)
 	})
@@ -146,7 +200,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 		uc := newMediaTestUsecase(t, repo, mock_content_usecase.NewMockMediaStorage(t), defaultTestLimits())
 		data := []byte("просто текст, а не файл")
 
-		_, err := uc.UploadAttachment(context.Background(), &postUserID, bytes.NewReader(data), int64(len(data)), "note.txt")
+		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "note.txt"))
 
 		require.ErrorIs(t, err, postusecase.ErrUnsupportedMediaType)
 	})
@@ -155,7 +209,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 		t.Parallel()
 
 		limits := defaultTestLimits()
-		limits.maxPending = 1
+		limits.MaxPendingMedia = 1
 
 		repo := mock_content_usecase.NewMockRepository(t)
 		repo.EXPECT().CountPendingMedia(mock.Anything, postUserID).Return(int64(1), nil).Once()
@@ -164,16 +218,16 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 		uc := newMediaTestUsecase(t, repo, media, limits)
 		data := pngFile(t)
 
-		_, err := uc.UploadAttachment(context.Background(), &postUserID, bytes.NewReader(data), int64(len(data)), "cat.png")
+		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "cat.png"))
 
-		require.ErrorIs(t, err, postusecase.ErrValidation)
+		require.ErrorIs(t, err, postusecase.ErrTooManyPendingMedia)
 	})
 
 	t.Run("file is too large", func(t *testing.T) {
 		t.Parallel()
 
 		limits := defaultTestLimits()
-		limits.image = 1
+		limits.MaxImageSize = 1
 
 		repo := mock_content_usecase.NewMockRepository(t)
 		repo.EXPECT().CountPendingMedia(mock.Anything, postUserID).Return(int64(0), nil).Once()
@@ -182,7 +236,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 		uc := newMediaTestUsecase(t, repo, media, limits)
 		data := pngFile(t)
 
-		_, err := uc.UploadAttachment(context.Background(), &postUserID, bytes.NewReader(data), int64(len(data)), "cat.png")
+		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "cat.png"))
 
 		require.ErrorIs(t, err, postusecase.ErrMediaTooLarge)
 	})
@@ -201,7 +255,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 		uc := newMediaTestUsecase(t, repo, media, defaultTestLimits())
 		data := pngFile(t)
 
-		_, err := uc.UploadAttachment(context.Background(), &postUserID, bytes.NewReader(data), int64(len(data)), "cat.png")
+		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "cat.png"))
 
 		require.ErrorIs(t, err, technicalErr)
 	})
@@ -214,18 +268,19 @@ func TestResolveRange(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		rng        *postusecase.AttachmentRange
+		rng        *dto.AttachmentRange
 		wantOffset int64
 		wantLength int64
 	}{
 		{name: "whole file", rng: nil, wantOffset: 0, wantLength: -1},
-		{name: "open ended", rng: &postusecase.AttachmentRange{Start: 10, End: -1}, wantOffset: 10, wantLength: -1},
-		{name: "bounded", rng: &postusecase.AttachmentRange{Start: 10, End: 19}, wantOffset: 10, wantLength: 10},
-		{name: "end beyond size", rng: &postusecase.AttachmentRange{Start: 90, End: 200}, wantOffset: 90, wantLength: -1},
-		{name: "suffix", rng: &postusecase.AttachmentRange{Start: -10, End: -1}, wantOffset: 90, wantLength: -1},
-		{name: "suffix larger than file", rng: &postusecase.AttachmentRange{Start: -200, End: -1}, wantOffset: 0, wantLength: -1},
-		{name: "start beyond size", rng: &postusecase.AttachmentRange{Start: 100, End: -1}, wantOffset: -1, wantLength: 0},
-		{name: "inverted bounds", rng: &postusecase.AttachmentRange{Start: 20, End: 10}, wantOffset: -1, wantLength: 0},
+		{name: "open ended", rng: &dto.AttachmentRange{Start: 10, End: -1}, wantOffset: 10, wantLength: -1},
+		{name: "bounded", rng: &dto.AttachmentRange{Start: 10, End: 19}, wantOffset: 10, wantLength: 10},
+		{name: "end beyond size", rng: &dto.AttachmentRange{Start: 90, End: 200}, wantOffset: 90, wantLength: -1},
+		{name: "suffix", rng: &dto.AttachmentRange{Start: -10, End: -1}, wantOffset: 90, wantLength: -1},
+		{name: "suffix larger than file", rng: &dto.AttachmentRange{Start: -200, End: -1}, wantOffset: 0, wantLength: -1},
+		{name: "start beyond size", rng: &dto.AttachmentRange{Start: 100, End: -1}, wantOffset: -1, wantLength: 0},
+		{name: "inverted bounds", rng: &dto.AttachmentRange{Start: 20, End: 10}, wantOffset: -1, wantLength: 0},
+		{name: "unsatisfiable", rng: &dto.AttachmentRange{Unsatisfiable: true}, wantOffset: -1, wantLength: 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -251,7 +306,7 @@ func TestContentUsecase_OpenAttachment(t *testing.T) {
 			Return(models.Media{
 				ID:        testAttachmentID,
 				AuthorID:  postUserID,
-				MediaType: "image",
+				MediaType: models.MediaTypeImage,
 				MimeType:  "image/png",
 				MediaKey:  "posts/a/b.png",
 				Filename:  "cat.png",
@@ -271,13 +326,15 @@ func TestContentUsecase_OpenAttachment(t *testing.T) {
 
 		uc := newMediaTestUsecase(t, normalizer(t), media, defaultTestLimits())
 
-		got, reader, err := uc.OpenAttachment(context.Background(), &postUserID, testAttachmentID, nil)
+		stream, err := uc.OpenAttachment(context.Background(), &postUserID, testAttachmentID, nil)
 
 		require.NoError(t, err)
-		require.NotNil(t, reader)
-		require.Equal(t, "image/png", got.MimeType)
-		require.Equal(t, "cat.png", got.Name)
-		require.Equal(t, int64(100), got.SizeBytes)
+		require.NotNil(t, stream.Body)
+		require.Equal(t, "image/png", stream.Attachment.MimeType)
+		require.Equal(t, "cat.png", stream.Attachment.Name)
+		require.Equal(t, int64(100), stream.Attachment.SizeBytes)
+		require.Equal(t, int64(0), stream.Offset)
+		require.Equal(t, int64(-1), stream.Length)
 	})
 
 	t.Run("range inside file", func(t *testing.T) {
@@ -290,9 +347,11 @@ func TestContentUsecase_OpenAttachment(t *testing.T) {
 
 		uc := newMediaTestUsecase(t, normalizer(t), media, defaultTestLimits())
 
-		_, _, err := uc.OpenAttachment(context.Background(), &postUserID, testAttachmentID, &postusecase.AttachmentRange{Start: 10, End: 19})
+		stream, err := uc.OpenAttachment(context.Background(), &postUserID, testAttachmentID, &dto.AttachmentRange{Start: 10, End: 19})
 
 		require.NoError(t, err)
+		require.Equal(t, int64(10), stream.Offset)
+		require.Equal(t, int64(10), stream.Length)
 	})
 
 	t.Run("range outside file", func(t *testing.T) {
@@ -300,9 +359,13 @@ func TestContentUsecase_OpenAttachment(t *testing.T) {
 
 		uc := newMediaTestUsecase(t, normalizer(t), mock_content_usecase.NewMockMediaStorage(t), defaultTestLimits())
 
-		_, _, err := uc.OpenAttachment(context.Background(), &postUserID, testAttachmentID, &postusecase.AttachmentRange{Start: 500, End: -1})
+		_, err := uc.OpenAttachment(context.Background(), &postUserID, testAttachmentID, &dto.AttachmentRange{Start: 500, End: -1})
 
 		require.ErrorIs(t, err, postusecase.ErrRangeNotSatisfiable)
+
+		var rangeErr *postusecase.RangeNotSatisfiableError
+		require.ErrorAs(t, err, &rangeErr)
+		require.Equal(t, int64(100), rangeErr.Size)
 	})
 
 	t.Run("no access", func(t *testing.T) {
@@ -316,7 +379,7 @@ func TestContentUsecase_OpenAttachment(t *testing.T) {
 
 		uc := newMediaTestUsecase(t, repo, mock_content_usecase.NewMockMediaStorage(t), defaultTestLimits())
 
-		_, _, err := uc.OpenAttachment(context.Background(), anonymous, testAttachmentID, nil)
+		_, err := uc.OpenAttachment(context.Background(), anonymous, testAttachmentID, nil)
 
 		require.ErrorIs(t, err, postusecase.ErrNotFound)
 	})
@@ -368,9 +431,11 @@ func TestContentUsecase_CreatePost_TooManyAttachments(t *testing.T) {
 	t.Parallel()
 
 	limits := defaultTestLimits()
-	limits.maxAttachments = 1
+	limits.MaxPostAttachments = 1
 
-	body := `<p>Текст</p><figure data-attachment-id="` + testAttachmentID.String() + `"></figure><figure data-attachment-id="` + testAttachmentID.String() + `"></figure>`
+	otherID := uuid.MustParse("00000000-0000-4000-8000-000000000302")
+	body := `<p>Текст</p><figure data-attachment-id="` + testAttachmentID.String() +
+		`"></figure><figure data-attachment-id="` + otherID.String() + `"></figure>`
 
 	uc := newMediaTestUsecase(t, mock_content_usecase.NewMockRepository(t), nil, limits)
 
@@ -381,4 +446,58 @@ func TestContentUsecase_CreatePost_TooManyAttachments(t *testing.T) {
 	})
 
 	require.ErrorIs(t, err, postusecase.ErrValidation)
+}
+
+func TestContentUsecase_CreatePost_DuplicateAttachments(t *testing.T) {
+	t.Parallel()
+
+	limits := defaultTestLimits()
+	limits.MaxPostAttachments = 1
+
+	body := `<p>Текст</p><figure data-attachment-id="` + testAttachmentID.String() +
+		`"></figure><figure data-attachment-id="` + testAttachmentID.String() + `"></figure>`
+
+	repo := mock_content_usecase.NewMockRepository(t)
+	repo.EXPECT().
+		CreatePost(mock.Anything, &postUserID, mock.MatchedBy(func(p models.Post) bool {
+			return len(p.Attachments) == 2 &&
+				p.Attachments[0] == testAttachmentID &&
+				p.Attachments[1] == testAttachmentID
+		})).
+		Return(postID, nil).
+		Once()
+
+	uc := newMediaTestUsecase(t, repo, nil, limits)
+
+	_, err := uc.CreatePost(context.Background(), &postUserID, dto.PostRequest{
+		Title:  "Пост",
+		Body:   body,
+		Status: "draft",
+	})
+
+	require.NoError(t, err)
+}
+
+func TestContentUsecase_CreatePost_AttachmentOnly(t *testing.T) {
+	t.Parallel()
+
+	body := `<figure data-attachment-id="` + testAttachmentID.String() + `"></figure>`
+
+	repo := mock_content_usecase.NewMockRepository(t)
+	repo.EXPECT().
+		CreatePost(mock.Anything, &postUserID, mock.MatchedBy(func(p models.Post) bool {
+			return len(p.Attachments) == 1 && p.Attachments[0] == testAttachmentID
+		})).
+		Return(postID, nil).
+		Once()
+
+	uc := newMediaTestUsecase(t, repo, nil, defaultTestLimits())
+
+	_, err := uc.CreatePost(context.Background(), &postUserID, dto.PostRequest{
+		Title:  "Пост",
+		Body:   body,
+		Status: "draft",
+	})
+
+	require.NoError(t, err)
 }

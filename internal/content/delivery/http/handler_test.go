@@ -662,6 +662,36 @@ func TestFeedFilters_Invalid(t *testing.T) {
 	}
 }
 
+func TestFeedFilters_EmptyValuesAreIgnored(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		want   dto.FeedFilters
+	}{
+		{name: "empty values", target: "/feed?sort=new&tag=&attachment_type="},
+		{name: "whitespace values", target: "/feed?sort=new&tag=%20%20&attachment_type=%20"},
+		{name: "empty value next to a real tag", target: "/feed?sort=new&tag=&tag=Игры", want: dto.FeedFilters{Tag: "Игры"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, uc := newRouter(t)
+
+			uc.EXPECT().GetNewPosts(
+				mock.Anything,
+				(*uuid.UUID)(nil),
+				(*dto.TimedPostsCursor)(nil),
+				20,
+				tt.want,
+			).Return(&dto.TimedPostsPage{}, nil)
+
+			recorder := serve(router, httptest.NewRequest(http.MethodGet, tt.target, nil))
+
+			require.Equal(t, http.StatusOK, recorder.Code)
+		})
+	}
+}
+
 func TestFeedFilters_PassedToUsecase(t *testing.T) {
 	router, uc := newRouter(t)
 
@@ -675,7 +705,7 @@ func TestFeedFilters_PassedToUsecase(t *testing.T) {
 
 	recorder := serve(router, httptest.NewRequest(
 		http.MethodGet,
-		"/feed?sort=new&q=%20выпуск%20&tag=Игры&attachment_type=video",
+		"/feed?sort=new&q=%20выпуск%20&tag=%20Игры%20&attachment_type=%20video%20",
 		nil,
 	))
 

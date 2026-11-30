@@ -30,22 +30,41 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 		RETURNING id
 	`
 
-	r.logger.DebugContext(ctx, "executing query",
+	r.logger.DebugContext(ctx, "executing transaction",
 		slog.String("op", "create post"),
 		slog.String("userID", userID.String()),
 	)
 
 	var postID uuid.UUID
-	err := r.pool.QueryRow(ctx, query, userID, p.Title, p.Body, p.Status).Scan(&postID)
-	if err != nil {
-		err = postgres.ParseError(err)
-		switch {
-		case errors.Is(err, postgres.ErrFKViolation):
-			return uuid.Nil, models.ErrInvalidAuthorID
-		case errors.Is(err, postgres.ErrCheckViolation):
-			return uuid.Nil, models.ErrPostValidation
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.Status).Scan(&postID)
+		if err != nil {
+			err = postgres.ParseError(err)
+			switch {
+			case errors.Is(err, postgres.ErrFKViolation):
+				return models.ErrInvalidAuthorID
+			case errors.Is(err, postgres.ErrCheckViolation):
+				return models.ErrPostValidation
+			}
+			return fmt.Errorf("create post error: %w", err)
 		}
-		return uuid.Nil, fmt.Errorf("create post error: %w", err)
+
+		if len(p.Attachments) == 0 {
+			return nil
+		}
+
+		if err := r.checkMediaOwnership(ctx, tx, *userID, p.Attachments); err != nil {
+			return fmt.Errorf("create post error: %w", err)
+		}
+
+		if err := r.insertPostBlocks(ctx, tx, postID, p.Attachments); err != nil {
+			return fmt.Errorf("create post error: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return uuid.Nil, err
 	}
 	return postID, nil
 }
@@ -71,7 +90,7 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 		slog.String("userID", uid(userID)),
 	)
 
-	post := &dto.PostInfo{}
+	post := &dto.PostInfo{Attachments: make([]*dto.Attachment, 0)}
 	err := r.pool.QueryRow(ctx, query, userID, postID).Scan(
 		&post.ID,
 		&post.Author.ID,
@@ -91,12 +110,23 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 		}
 		return nil, fmt.Errorf("get post error: %w", err)
 	}
+
+	if post.Locked {
+		return post, nil
+	}
+
+	attachments, err := r.getPostAttachments(ctx, postID)
+	if err != nil {
+		return nil, fmt.Errorf("get post error: get attachments: %w", err)
+	}
+	post.Attachments = attachments
+
 	return post, nil
 }
 
 func (r *Repository) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	const query = `
-		SELECT 
+		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
@@ -124,7 +154,7 @@ func (r *Repository) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, curso
 
 func (r *Repository) GetMyOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	const query = `
-		SELECT 
+		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
@@ -152,7 +182,7 @@ func (r *Repository) GetMyOldPosts(ctx context.Context, userID *uuid.UUID, curso
 
 func (r *Repository) GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	const query = `
-		SELECT 
+		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
@@ -180,7 +210,7 @@ func (r *Repository) GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, c
 
 func (r *Repository) GetMyNewDrafts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	const query = `
-		SELECT 
+		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
 			FALSE, FALSE
 		FROM post p
@@ -207,7 +237,7 @@ func (r *Repository) GetMyNewDrafts(ctx context.Context, userID *uuid.UUID, curs
 
 func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	const query = `
-		SELECT 
+		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
 			FALSE, FALSE
 		FROM post p
@@ -400,7 +430,7 @@ func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor 
 			ORDER BY p.published_at DESC, p.id DESC
 			LIMIT $4
 		)
-		SELECT 
+		SELECT
 			p.id, p.author_id, p.title,
 			CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
 			p.published_at, p.likes_count, l.locked,
@@ -438,7 +468,7 @@ func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor 
 			ORDER BY p.published_at, p.id
 			LIMIT $4
 		)
-		SELECT 
+		SELECT
 			p.id, p.author_id, p.title,
 			CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
 			p.published_at, p.likes_count, l.locked,
@@ -569,7 +599,7 @@ func scanPosts(rows pgx.Rows) ([]*dto.PostPreview, error) {
 	return posts, nil
 }
 
-func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) error {
+func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) ([]string, error) {
 	const query = `
 		UPDATE post SET
 			title = $3,
@@ -580,76 +610,138 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 								ELSE published_at END
 		WHERE id = $1 AND author_id = $2 AND updated_at = $6
 	`
+	const deleteBlocks = `DELETE FROM post_block WHERE post_id = $1`
 
-	r.logger.DebugContext(ctx, "executing query",
+	r.logger.DebugContext(ctx, "executing transaction",
 		slog.String("op", "update post"),
 		slog.String("postID", p.ID.String()),
 		slog.String("userID", userID.String()),
 		slog.Time("lastUpdatedAt", lastUpdatedAt),
 	)
 
-	result, err := r.pool.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.Status, lastUpdatedAt)
-	if err != nil {
-		err = postgres.ParseError(err)
-		if errors.Is(err, postgres.ErrCheckViolation) {
-			return models.ErrPostValidation
+	detachedKeys := make([]string, 0)
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		result, err := tx.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.Status, lastUpdatedAt)
+		if err != nil {
+			err = postgres.ParseError(err)
+			if errors.Is(err, postgres.ErrCheckViolation) {
+				return models.ErrPostValidation
+			}
+			return fmt.Errorf("update post error: %w", err)
 		}
-		return fmt.Errorf("update post error: %w", err)
-	}
 
-	if result.RowsAffected() == 0 {
-		var (
-			id uuid.UUID
-			ts time.Time
-		)
-		err := r.pool.QueryRow(ctx, `SELECT author_id, updated_at FROM post WHERE id = $1`, p.ID).Scan(
-			&id,
-			&ts,
-		)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return models.ErrPostNotFound
-		case err != nil:
-			return fmt.Errorf("update post error: get post: %w", err)
-		case id != *userID:
-			r.logger.WarnContext(ctx, "update post: forbidden (not author)",
-				slog.String("op", "update post"),
-				slog.String("postID", p.ID.String()),
-				slog.String("userID", userID.String()),
-				slog.String("actualAuthorID", id.String()),
-			)
-			return models.ErrPostNotFound
-		case !ts.Equal(lastUpdatedAt):
-			r.logger.WarnContext(ctx, "update post: conflict (optimistic lock)",
-				slog.String("op", "update post"),
-				slog.String("postID", p.ID.String()),
-				slog.String("userID", userID.String()),
-				slog.Time("expectedUpdatedAt", lastUpdatedAt),
-				slog.Time("actualUpdatedAt", ts),
-			)
-			return models.ErrPostConflict
-		default:
-			return models.ErrPostConflict
+		if result.RowsAffected() == 0 {
+			return r.resolvePostUpdateFailure(ctx, tx, p.ID, *userID, lastUpdatedAt)
 		}
+
+		if len(p.Attachments) > 0 {
+			if err := r.checkMediaOwnership(ctx, tx, *userID, p.Attachments); err != nil {
+				return fmt.Errorf("update post error: %w", err)
+			}
+		}
+
+		previous, err := r.selectPostMediaIDs(ctx, tx, p.ID)
+		if err != nil {
+			return fmt.Errorf("update post error: %w", err)
+		}
+
+		if _, err := tx.Exec(ctx, deleteBlocks, p.ID); err != nil {
+			return fmt.Errorf("update post error: delete blocks: %w", err)
+		}
+
+		if len(p.Attachments) > 0 {
+			if err := r.insertPostBlocks(ctx, tx, p.ID, p.Attachments); err != nil {
+				return fmt.Errorf("update post error: %w", err)
+			}
+		}
+
+		keys, err := r.deleteDetachedMedia(ctx, tx, *userID, previous)
+		if err != nil {
+			return fmt.Errorf("update post error: %w", err)
+		}
+		detachedKeys = keys
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	return detachedKeys, nil
 }
 
-func (r *Repository) DeletePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error {
-	r.logger.DebugContext(ctx, "executing query",
+// resolvePostUpdateFailure разбирает причину, по которой UPDATE post не затронул строку
+func (r *Repository) resolvePostUpdateFailure(ctx context.Context, tx pgx.Tx, postID, userID uuid.UUID, lastUpdatedAt time.Time) error {
+	var (
+		authorID uuid.UUID
+		ts       time.Time
+	)
+	err := tx.QueryRow(ctx, `SELECT author_id, updated_at FROM post WHERE id = $1`, postID).Scan(
+		&authorID,
+		&ts,
+	)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return models.ErrPostNotFound
+	case err != nil:
+		return fmt.Errorf("update post error: get post: %w", err)
+	case authorID != userID:
+		r.logger.WarnContext(ctx, "update post: forbidden (not author)",
+			slog.String("op", "update post"),
+			slog.String("postID", postID.String()),
+			slog.String("userID", userID.String()),
+			slog.String("actualAuthorID", authorID.String()),
+		)
+		return models.ErrPostNotFound
+	case !ts.Equal(lastUpdatedAt):
+		r.logger.WarnContext(ctx, "update post: conflict (optimistic lock)",
+			slog.String("op", "update post"),
+			slog.String("postID", postID.String()),
+			slog.String("userID", userID.String()),
+			slog.Time("expectedUpdatedAt", lastUpdatedAt),
+			slog.Time("actualUpdatedAt", ts),
+		)
+		return models.ErrPostConflict
+	default:
+		return models.ErrPostConflict
+	}
+}
+
+func (r *Repository) DeletePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) ([]string, error) {
+	const query = `DELETE FROM post WHERE id = $1 AND author_id = $2`
+
+	r.logger.DebugContext(ctx, "executing transaction",
 		slog.String("op", "delete post"),
 		slog.String("postID", postID.String()),
 		slog.String("userID", userID.String()),
 	)
 
-	result, err := r.pool.Exec(ctx, `DELETE FROM post WHERE id = $1 AND author_id = $2`, postID, userID)
+	detachedKeys := make([]string, 0)
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		mediaIDs, err := r.selectPostMediaIDs(ctx, tx, postID)
+		if err != nil {
+			return fmt.Errorf("delete post error: %w", err)
+		}
+
+		result, err := tx.Exec(ctx, query, postID, userID)
+		if err != nil {
+			return fmt.Errorf("delete post error: %w", err)
+		}
+		if result.RowsAffected() == 0 {
+			return models.ErrPostNotFound
+		}
+
+		keys, err := r.deleteDetachedMedia(ctx, tx, *userID, mediaIDs)
+		if err != nil {
+			return fmt.Errorf("delete post error: %w", err)
+		}
+		detachedKeys = keys
+
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("delete post error: %w", err)
+		return nil, err
 	}
-	if result.RowsAffected() == 0 {
-		return models.ErrPostNotFound
-	}
-	return nil
+	return detachedKeys, nil
 }
 
 func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error) {

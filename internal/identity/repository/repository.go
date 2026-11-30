@@ -53,33 +53,6 @@ func (r *Repository) CreateUser(ctx context.Context, u models.User) (*models.Use
 	return &u, nil
 }
 
-func (r *Repository) UpdateNickname(ctx context.Context, id uuid.UUID, nickname string) (string, error) {
-	const query = `
-		UPDATE "user"
-		SET nickname = $2
-		WHERE id = $1
-		RETURNING nickname
-	`
-
-	r.logger.DebugContext(ctx, "executing query",
-		slog.String("op", "update nickname"),
-		slog.String("userID", id.String()),
-	)
-
-	var updated string
-
-	err := r.pool.QueryRow(ctx, query, id, nickname).Scan(&updated)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", models.ErrUserNotFound
-		}
-
-		return "", fmt.Errorf("update nickname error: %w", err)
-	}
-
-	return updated, nil
-}
-
 func (r *Repository) UpdateProfile(ctx context.Context, upd models.ProfileUpdate) (*models.ProfileUpdateResult, error) {
 	const (
 		updateNicknameQuery = `
@@ -90,7 +63,7 @@ func (r *Repository) UpdateProfile(ctx context.Context, upd models.ProfileUpdate
 		`
 		updateAuthorQuery = `
 			UPDATE author
-			SET bio = $2, category = $3
+			SET bio = $2, category = COALESCE($3, category)
 			WHERE id = $1
 			RETURNING bio, category
 		`

@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"path"
+	"strings"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/models"
@@ -72,18 +73,21 @@ func (uc *Usecase) UpdateMyProfile(ctx context.Context, userID uuid.UUID, req dt
 	}
 	if req.Author != nil {
 		upd.Author = &models.ProfileAuthor{
-			Bio:      req.Author.Bio,
-			Category: req.Author.Category,
+			Bio:      strings.TrimSpace(req.Author.Bio),
+			Category: normalizeCategory(req.Author.Category),
 		}
 	}
 
 	result, err := uc.repo.UpdateProfile(ctx, upd)
 	if err != nil {
-		if errors.Is(err, models.ErrUserNotFound) {
+		switch {
+		case errors.Is(err, models.ErrUserNotFound):
 			return nil, fmt.Errorf("update profile: %w", ErrProfileNotFound)
+		case errors.Is(err, models.ErrAuthorNotFound):
+			return nil, fmt.Errorf("update profile: %w", ErrNotAuthor)
 		}
 
-		return nil, mapAuthorRepoError("update profile", err)
+		return nil, fmt.Errorf("update profile: %w", err)
 	}
 
 	user.Nickname = result.Nickname

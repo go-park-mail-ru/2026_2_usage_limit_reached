@@ -92,37 +92,6 @@ func TestRepository_CreateUser_OtherConstraintIsNotConflict(t *testing.T) {
 	require.NotErrorIs(t, err, models.ErrUserExists)
 }
 
-func TestRepository_UpdateNickname(t *testing.T) {
-	tests := []struct {
-		name    string
-		rows    *pgxmock.Rows
-		err     error
-		want    string
-		wantErr error
-	}{
-		{name: "updated", rows: pgxmock.NewRows([]string{"nickname"}).AddRow("Новый ник"), want: "Новый ник"},
-		{name: "unknown user", err: pgx.ErrNoRows, wantErr: models.ErrUserNotFound},
-		{name: "database failure", err: errDB, wantErr: errDB},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo, pool := newTestRepository(t)
-			expect := pool.ExpectQuery(`SET nickname = \$2`).WithArgs(testUserID, "Новый ник")
-			if tt.err != nil {
-				expect.WillReturnError(tt.err)
-			} else {
-				expect.WillReturnRows(tt.rows)
-			}
-
-			got, err := repo.UpdateNickname(context.Background(), testUserID, "Новый ник")
-
-			require.ErrorIs(t, err, tt.wantErr)
-			require.Equal(t, tt.want, got)
-			require.NoError(t, pool.ExpectationsWereMet())
-		})
-	}
-}
-
 func TestRepository_UpdateAvatarKey(t *testing.T) {
 	newKey, oldKey := "avatars/new.png", "avatars/old.png"
 	tests := []struct {
@@ -278,4 +247,34 @@ func TestRepository_GetProfileByUsername(t *testing.T) {
 		require.Nil(t, profile)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
+}
+
+func TestRepository_UpdateProfile_KeepsCategoryWhenOmitted(t *testing.T) {
+	bio := "Пишу о книгах"
+	category := "Игры"
+
+	repo, pool := newTestRepository(t)
+	pool.ExpectBeginTx(pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	pool.ExpectQuery(`SET nickname = \$2`).
+		WithArgs(testUserID, "Новый").
+		WillReturnRows(pgxmock.NewRows([]string{"nickname"}).AddRow("Новый"))
+	pool.ExpectQuery(testutils.SQLInOrder(
+		"UPDATE author",
+		"SET bio = $2, category = COALESCE($3, category)",
+	)).
+		WithArgs(testUserID, bio, (*string)(nil)).
+		WillReturnRows(pgxmock.NewRows([]string{"bio", "category"}).AddRow(bio, &category))
+	testutils.ExpectTxCommitted(pool)
+
+	got, err := repo.UpdateProfile(context.Background(), models.ProfileUpdate{
+		UserID:   testUserID,
+		Nickname: "Новый",
+		Author:   &models.ProfileAuthor{Bio: bio},
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, &models.ProfileUpdateResult{
+		Nickname: "Новый",
+		Author:   &models.ProfileAuthor{Bio: bio, Category: &category},
+	}, got)
 }

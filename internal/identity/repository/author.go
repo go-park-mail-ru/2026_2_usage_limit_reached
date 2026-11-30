@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"strings"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/models"
@@ -21,8 +20,7 @@ func (r *Repository) SearchAuthors(ctx context.Context, query string, categories
 		id       *uuid.UUID
 	)
 	if cursor != nil {
-		lower := strings.ToLower(cursor.Nickname)
-		nickname, id = &lower, &cursor.ID
+		nickname, id = &cursor.Nickname, &cursor.ID
 	}
 
 	sqlQuery := `SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key
@@ -44,7 +42,7 @@ func (r *Repository) SearchAuthors(ctx context.Context, query string, categories
 	textArg := len(args) + 1
 	args = append(args, nickname, id)
 	sqlQuery += fmt.Sprintf(
-		" AND ($%d::text IS NULL OR (lower(u.nickname), u.id) > ($%d::text, $%d::uuid))",
+		" AND ($%d::text IS NULL OR (lower(u.nickname), u.id) > (lower($%d::text), $%d::uuid))",
 		textArg, textArg, textArg+1,
 	)
 

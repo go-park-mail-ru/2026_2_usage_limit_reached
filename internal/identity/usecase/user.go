@@ -31,24 +31,6 @@ func (uc *Usecase) createUser(ctx context.Context, req dto.CreateUserRequest) (*
 	return dto.ToUserInfo(user, mediaurl.PublicPtr(uc.avatarBasePath, user.AvatarKey)), nil
 }
 
-func (uc *Usecase) UpdateNickname(ctx context.Context, userID uuid.UUID, nickname string) (string, error) {
-	nickname = strings.TrimSpace(nickname)
-	if nickname == "" {
-		return "", fmt.Errorf("update nickname: %w", ErrInvalidNickname)
-	}
-
-	updated, err := uc.repo.UpdateNickname(ctx, userID, nickname)
-	if err != nil {
-		if errors.Is(err, models.ErrUserNotFound) {
-			return "", fmt.Errorf("update nickname: %w", ErrUserNotFound)
-		}
-
-		return "", fmt.Errorf("update nickname: %w", err)
-	}
-
-	return updated, nil
-}
-
 func (uc *Usecase) UpdateAvatarKey(ctx context.Context, userID uuid.UUID, key *string) (*string, error) {
 	oldKey, err := uc.repo.UpdateAvatarKey(ctx, userID, key)
 	if err != nil {

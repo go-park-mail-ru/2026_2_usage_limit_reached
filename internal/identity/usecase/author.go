@@ -40,7 +40,7 @@ func (uc *Usecase) SearchAuthors(ctx context.Context, req dto.AuthorSearchReques
 	}
 
 	page := feed.Paginate(items, AuthorSearchPageSize, func(card *dto.AuthorSearchItem) dto.AuthorSearchCursor {
-		return dto.AuthorSearchCursor{Nickname: strings.ToLower(card.Nickname), ID: card.ID}
+		return dto.AuthorSearchCursor{Nickname: card.Nickname, ID: card.ID}
 	})
 
 	return &dto.AuthorSearchPage{Items: page.Items, Next: page.Next}, nil
@@ -51,10 +51,23 @@ func (uc *Usecase) CreateAuthor(ctx context.Context, userID uuid.UUID, req dto.A
 		return nil, fmt.Errorf("create author: %w", err)
 	}
 
-	author, err := uc.repo.CreateAuthor(ctx, userID, req.Bio, req.Category)
+	author, err := uc.repo.CreateAuthor(ctx, userID, strings.TrimSpace(req.Bio), normalizeCategory(req.Category))
 	if err != nil {
 		return nil, mapAuthorRepoError("create author", err)
 	}
 
 	return dto.ToAuthorMeResponse(author), nil
+}
+
+func normalizeCategory(category *string) *string {
+	if category == nil {
+		return nil
+	}
+
+	trimmed := strings.TrimSpace(*category)
+	if trimmed == "" {
+		return nil
+	}
+
+	return &trimmed
 }

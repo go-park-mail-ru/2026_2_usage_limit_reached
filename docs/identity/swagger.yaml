@@ -502,6 +502,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/response.ErrorResponse'
           description: Пользователь не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пользователь не является автором
         "500":
           content:
             application/json:

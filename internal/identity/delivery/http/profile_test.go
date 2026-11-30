@@ -229,6 +229,7 @@ func TestUpdateMyProfileErrors(t *testing.T) {
 		{name: "validation", body: `{"nickname":""}`, code: http.StatusBadRequest},
 		{name: "inactive user", body: `{"nickname":"Иван"}`, err: identityuc.ErrUserInactive, code: http.StatusForbidden},
 		{name: "not found", body: `{"nickname":"Иван"}`, err: identityuc.ErrProfileNotFound, code: http.StatusNotFound},
+		{name: "not an author", body: `{"nickname":"Иван"}`, err: identityuc.ErrNotAuthor, code: http.StatusConflict},
 		{name: "internal", body: `{"nickname":"Иван"}`, err: io.ErrUnexpectedEOF, code: http.StatusInternalServerError},
 	}
 

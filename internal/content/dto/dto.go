@@ -14,6 +14,33 @@ import (
 	"github.com/google/uuid"
 )
 
+type OptionalUUID struct {
+	Set   bool
+	Value *uuid.UUID
+}
+
+func (o *OptionalUUID) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	o.Value = nil
+
+	if string(data) == "null" {
+		return nil
+	}
+
+	var id uuid.UUID
+	if err := json.Unmarshal(data, &id); err != nil {
+		return fmt.Errorf("parse uuid: %w", err)
+	}
+
+	if id == uuid.Nil {
+		return fmt.Errorf("uuid must not be empty")
+	}
+
+	o.Value = &id
+
+	return nil
+}
+
 type PostRequest struct {
 	Title             string                         `json:"title" example:"Мой первый пост"`
 	Body              string                         `json:"body" example:"Текст поста"`
@@ -22,6 +49,7 @@ type PostRequest struct {
 	MinTierID         Optional[uuid.UUID]            `json:"min_tier_id" swaggertype:"string"`
 	AccessSchedule    Optional[[]AccessStageRequest] `json:"access_schedule"`
 	PublicationEndsAt Optional[time.Time]            `json:"publication_ends_at" swaggertype:"string"`
+	CoverID           OptionalUUID                   `json:"cover_id" swaggertype:"string" example:"0b1608ac-559b-46a4-9fa4-86dec936b509"`
 }
 
 func (r PostRequest) Validate(v *validator.Validator) error {
@@ -92,6 +120,8 @@ type PostInfo struct {
 	LikesCount        int64              `json:"likes_count" example:"12"`
 	LikedByUser       bool               `json:"liked_by_user" example:"true"`
 	Attachments       []*Attachment      `json:"attachments"`
+	CoverURL          *string            `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
+	CoverMediaID      *uuid.UUID         `json:"-"`
 
 	*PostAuthorAccess
 }
@@ -106,6 +136,8 @@ type PostPreview struct {
 	Locked               bool           `json:"locked" example:"false"`
 	LikesCount           int64          `json:"likes_count" example:"12"`
 	LikedByUser          bool           `json:"liked_by_user" example:"true"`
+	CoverURL             *string        `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
+	CoverMediaID         *uuid.UUID     `json:"-"`
 }
 
 type PostsPageResponse struct {

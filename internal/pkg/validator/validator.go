@@ -131,8 +131,12 @@ func DefaultConfig() ValidationConfig {
 		Nickname: NicknameRules{MaxLen: 64},
 		Bio:      BioRules{MaxLen: 1000},
 		Category: CategoryRules{
-			MaxLen:  64,
-			Allowed: []string{"Творчество", "Образование", "Технологии", "Игры", "Другое"},
+			MaxLen: 64,
+			Allowed: []string{
+				"Бизнес", "Игры", "Искусство", "Кино", "Книги", "Музыка",
+				"Образ жизни", "Образование", "Рукоделие", "Спорт", "Технологии",
+				"Юмор", "Другое",
+			},
 		},
 		Password: PasswordRules{MinLen: 8, MaxLen: 72},
 		Email: EmailRules{

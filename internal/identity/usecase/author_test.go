@@ -44,7 +44,7 @@ func TestUsecase_SearchAuthors(t *testing.T) {
 	t.Run("passes request fields to repository", func(t *testing.T) {
 		request := dto.AuthorSearchRequest{
 			Query:      "ivan",
-			Categories: []string{"Творчество"},
+			Categories: []string{"Книги"},
 			Cursor:     &dto.AuthorSearchCursor{Nickname: "иван", ID: uuid.New()},
 		}
 
@@ -121,7 +121,7 @@ func TestUsecase_SearchAuthors(t *testing.T) {
 
 func TestUsecase_CreateAuthor(t *testing.T) {
 	authorID := testUserID
-	category := "Творчество"
+	category := "Книги"
 
 	t.Run("creates author for active user", func(t *testing.T) {
 		repo := mock_identity_usecase.NewMockRepository(t)

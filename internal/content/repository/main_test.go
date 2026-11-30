@@ -30,6 +30,7 @@ func previewRows(posts []*dto.PostPreview) *pgxmock.Rows {
 			p.LikesCount,
 			p.Locked,
 			p.LikedByUser,
+			p.CoverMediaID,
 		)
 	}
 	return rows

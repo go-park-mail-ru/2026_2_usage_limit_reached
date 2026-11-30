@@ -28,7 +28,8 @@ func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
 
 func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error) {
 	const query = `
-		INSERT INTO post (author_id, title, body, search_text, status, published_at, publication_ends_at)
+		INSERT INTO post (author_id, title, body, search_text, status, published_at, publication_ends_at, cover_media_id)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END, $6, $7)
 		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END, $6)
 		RETURNING id
 	`
@@ -40,11 +41,20 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 
 	var postID uuid.UUID
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.SearchText, p.Status, p.Access.PublicationEndsAt).Scan(&postID)
+		if p.CoverMediaID != nil {
+			if err := r.checkCoverMedia(ctx, tx, *userID, *p.CoverMediaID); err != nil {
+				return fmt.Errorf("create post error: %w", err)
+			}
+		}
+
+		err := tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.SearchText, p.Status, p.Access.PublicationEndsAt, p.CoverMediaID).Scan(&postID)
 		if err != nil {
 			err = postgres.ParseError(err)
 			switch {
 			case errors.Is(err, postgres.ErrFKViolation):
+				if p.CoverMediaID != nil {
+					return models.ErrPostValidation
+				}
 				return models.ErrInvalidAuthorID
 			case errors.Is(err, postgres.ErrCheckViolation):
 				return models.ErrPostValidation
@@ -82,7 +92,8 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 			CASE WHEN p.status = 'published' AND p.publication_ends_at <= now()
 				THEN GREATEST(p.updated_at, p.publication_ends_at) ELSE p.updated_at END,
 			CASE WHEN st.post_id IS NOT NULL THEN st.subscription_type_id ELSE pa.subscription_type_id END AS required_tier_id,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
@@ -118,6 +129,7 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid
 		&post.UpdatedAt,
 		&post.RequiredTierID,
 		&post.LikedByUser,
+		&post.CoverMediaID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -144,7 +156,8 @@ func (r *Repository) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, curso
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'published'
 			AND ($2::timestamptz IS NULL OR (p.published_at, p.id) < ($2::timestamptz, $3::uuid))
@@ -172,7 +185,8 @@ func (r *Repository) GetMyOldPosts(ctx context.Context, userID *uuid.UUID, curso
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'published'
 			AND ($2::timestamptz IS NULL OR (p.published_at, p.id) > ($2::timestamptz, $3::uuid))
@@ -200,7 +214,8 @@ func (r *Repository) GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, c
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'published'
 				AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))
@@ -227,7 +242,8 @@ func (r *Repository) GetMyNewDrafts(ctx context.Context, userID *uuid.UUID, curs
 	const query = `
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
-			FALSE, FALSE
+			FALSE, FALSE,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'draft'
 			AND ($2::timestamptz IS NULL OR (p.updated_at, p.id) < ($2::timestamptz, $3::uuid))
@@ -254,7 +270,8 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 	const query = `
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
-			FALSE, FALSE
+			FALSE, FALSE,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'draft'
 			AND ($2::timestamptz IS NULL OR (p.updated_at, p.id) > ($2::timestamptz, $3::uuid))
@@ -281,7 +298,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 	const query = `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
-			       p.published_at, p.likes_count
+			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
@@ -291,7 +308,8 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 		)
 		SELECT p.id, p.author_id, p.title, p.body AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
-		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+		       p.cover_media_id
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
@@ -333,7 +351,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 	const query = `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
-			       p.published_at, p.likes_count
+			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
@@ -343,7 +361,8 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 		)
 		SELECT p.id, p.author_id, p.title, p.body AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
-		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+		       p.cover_media_id
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
@@ -385,7 +404,7 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 	const query = `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
-			       p.published_at, p.likes_count
+			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
@@ -395,7 +414,8 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 		)
 		SELECT p.id, p.author_id, p.title, p.body AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
-		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+		       p.cover_media_id
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
@@ -620,7 +640,7 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 
 	query := `
 		WITH page AS (
-			SELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
+			SELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count, p.cover_media_id,
 				` + feedLockedExpr + ` AS locked
 			FROM post p
 			LEFT JOIN post_access pa ON pa.post_id = p.id
@@ -634,7 +654,8 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 			p.id, p.author_id, p.title,
 			CASE WHEN p.locked THEN '' ELSE p.body END AS body_preview,
 			p.published_at, p.likes_count, p.locked,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM page p
 		ORDER BY ` + orderBy + `
 	`
@@ -738,6 +759,7 @@ func scanPosts(rows pgx.Rows) ([]*dto.PostPreview, error) {
 			&post.LikesCount,
 			&post.Locked,
 			&post.LikedByUser,
+			&post.CoverMediaID,
 		)
 		if err != nil {
 			return nil, err
@@ -760,10 +782,11 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 			body   = $4,
 			search_text = $5,
 			status = $6,
+			cover_media_id = CASE WHEN $8 THEN $9::uuid ELSE cover_media_id END,
 			published_at = CASE WHEN $6 = 'published'
 								THEN COALESCE(published_at, now())
 								ELSE published_at END,
-			publication_ends_at = $8
+			publication_ends_at = $10
 		WHERE id = $1 AND author_id = $2 AND updated_at = $7
 	`
 	const deleteBlocks = `DELETE FROM post_block WHERE post_id = $1`
@@ -777,10 +800,18 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 
 	detachedKeys := make([]string, 0)
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		result, err := tx.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt, p.Access.PublicationEndsAt)
+		if p.CoverSet && p.CoverMediaID != nil {
+			if err := r.checkCoverMedia(ctx, tx, *userID, *p.CoverMediaID); err != nil {
+				return fmt.Errorf("update post error: %w", err)
+			}
+		}
+
+		result, err := tx.Exec(ctx, query,
+			p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt, p.CoverSet, p.CoverMediaID, p.Access.PublicationEndsAt,
+		)
 		if err != nil {
 			err = postgres.ParseError(err)
-			if errors.Is(err, postgres.ErrCheckViolation) {
+			if errors.Is(err, postgres.ErrFKViolation) || errors.Is(err, postgres.ErrCheckViolation) {
 				return models.ErrPostValidation
 			}
 			return fmt.Errorf("update post error: %w", err)

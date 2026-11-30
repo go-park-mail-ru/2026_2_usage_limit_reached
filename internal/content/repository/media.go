@@ -13,31 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const (
-	countOwnedMediaQuery = `
-		SELECT count(DISTINCT id) FROM media WHERE id = ANY($1::uuid[]) AND author_id = $2
-	`
-	insertPostBlockQuery = `
-		INSERT INTO post_block (post_id, media_id, position)
-		SELECT $1, t.id, t.ord - 1
-		FROM unnest($2::uuid[]) WITH ORDINALITY AS t(id, ord)
-	`
-	selectPostMediaIDsQuery  = `SELECT DISTINCT media_id FROM post_block WHERE post_id = $1`
-	deleteDetachedMediaQuery = `
-		DELETE FROM media m
-		WHERE m.id = ANY($1::uuid[]) AND m.author_id = $2
-			AND NOT EXISTS (SELECT 1 FROM post_block pb WHERE pb.media_id = m.id)
-		RETURNING m.media_key
-	`
-	postAttachmentsQuery = `
-		SELECT m.id, m.media_type, m.mime_type, m.filename, m.size_bytes
-		FROM post_block pb
-		JOIN media m ON m.id = pb.media_id
-		WHERE pb.post_id = $1
-		ORDER BY pb.position
-	`
-)
-
 func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 	seen := make(map[uuid.UUID]struct{}, len(ids))
 	result := make([]uuid.UUID, 0, len(ids))
@@ -53,10 +28,14 @@ func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 
 // Проверяет, что все медиа существуют и принадлежат автору
 func (r *Repository) checkMediaOwnership(ctx context.Context, tx pgx.Tx, userID uuid.UUID, mediaIDs []uuid.UUID) error {
+	const query = `
+		SELECT count(DISTINCT id) FROM media WHERE id = ANY($1::uuid[]) AND author_id = $2
+	`
+
 	owned := uniqueIDs(mediaIDs)
 
 	var count int64
-	if err := tx.QueryRow(ctx, countOwnedMediaQuery, owned, userID).Scan(&count); err != nil {
+	if err := tx.QueryRow(ctx, query, owned, userID).Scan(&count); err != nil {
 		return fmt.Errorf("check media ownership: %w", err)
 	}
 	if int(count) != len(owned) {
@@ -66,8 +45,33 @@ func (r *Repository) checkMediaOwnership(ctx context.Context, tx pgx.Tx, userID 
 	return nil
 }
 
+func (r *Repository) checkCoverMedia(ctx context.Context, tx pgx.Tx, authorID, mediaID uuid.UUID) error {
+	const query = `SELECT media_type FROM media WHERE id = $1 AND author_id = $2`
+
+	var mediaType string
+	err := tx.QueryRow(ctx, query, mediaID, authorID).Scan(&mediaType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.ErrPostValidation
+	}
+	if err != nil {
+		return fmt.Errorf("check cover media: %w", err)
+	}
+
+	if mediaType != string(models.MediaTypeImage) {
+		return models.ErrPostValidation
+	}
+
+	return nil
+}
+
 func (r *Repository) insertPostBlocks(ctx context.Context, tx pgx.Tx, postID uuid.UUID, mediaIDs []uuid.UUID) error {
-	if _, err := tx.Exec(ctx, insertPostBlockQuery, postID, mediaIDs); err != nil {
+	const query = `
+		INSERT INTO post_block (post_id, media_id, position)
+		SELECT $1, t.id, t.ord - 1
+		FROM unnest($2::uuid[]) WITH ORDINALITY AS t(id, ord)
+	`
+
+	if _, err := tx.Exec(ctx, query, postID, mediaIDs); err != nil {
 		err = postgres.ParseError(err)
 		if errors.Is(err, postgres.ErrFKViolation) || errors.Is(err, postgres.ErrCheckViolation) {
 			return models.ErrPostValidation
@@ -79,7 +83,9 @@ func (r *Repository) insertPostBlocks(ctx context.Context, tx pgx.Tx, postID uui
 }
 
 func (r *Repository) selectPostMediaIDs(ctx context.Context, tx pgx.Tx, postID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := tx.Query(ctx, selectPostMediaIDsQuery, postID)
+	const query = `SELECT DISTINCT media_id FROM post_block WHERE post_id = $1`
+
+	rows, err := tx.Query(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -101,11 +107,18 @@ func (r *Repository) selectPostMediaIDs(ctx context.Context, tx pgx.Tx, postID u
 }
 
 func (r *Repository) deleteDetachedMedia(ctx context.Context, tx pgx.Tx, userID uuid.UUID, mediaIDs []uuid.UUID) ([]string, error) {
+	const query = `
+		DELETE FROM media m
+		WHERE m.id = ANY($1::uuid[]) AND m.author_id = $2
+			AND NOT EXISTS (SELECT 1 FROM post_block pb WHERE pb.media_id = m.id)
+		RETURNING m.media_key
+	`
+
 	if len(mediaIDs) == 0 {
 		return []string{}, nil
 	}
 
-	rows, err := tx.Query(ctx, deleteDetachedMediaQuery, mediaIDs, userID)
+	rows, err := tx.Query(ctx, query, mediaIDs, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +140,15 @@ func (r *Repository) deleteDetachedMedia(ctx context.Context, tx pgx.Tx, userID 
 }
 
 func (r *Repository) getPostAttachments(ctx context.Context, postID uuid.UUID) ([]*dto.Attachment, error) {
-	rows, err := r.pool.Query(ctx, postAttachmentsQuery, postID)
+	const query = `
+		SELECT m.id, m.media_type, m.mime_type, m.filename, m.size_bytes
+		FROM post_block pb
+		JOIN media m ON m.id = pb.media_id
+		WHERE pb.post_id = $1
+		ORDER BY pb.position
+	`
+
+	rows, err := r.pool.Query(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -223,6 +244,12 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, m
 					WHERE pb.media_id = m.id
 						AND p.status = 'published'
 						AND NOT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $2)
+				)
+				OR EXISTS (
+					SELECT 1
+					FROM post p
+					WHERE p.cover_media_id = m.id
+						AND p.status = 'published'
 				)
 			)
 	`

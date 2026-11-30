@@ -1,6 +1,8 @@
 package dto
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -10,15 +12,45 @@ import (
 	"github.com/google/uuid"
 )
 
+const MaxAccessStages = 20
+
 type PostRequest struct {
-	Title         string     `json:"title" example:"Мой первый пост"`
-	Body          string     `json:"body" example:"Текст поста"`
-	Status        string     `json:"status" enums:"draft,published" example:"published"`
-	LastUpdatedAt *time.Time `json:"last_updated_at,omitempty" example:"2026-11-02T12:00:00Z"`
+	Title             string                         `json:"title" example:"Мой первый пост"`
+	Body              string                         `json:"body" example:"Текст поста"`
+	Status            string                         `json:"status" enums:"draft,published" example:"published"`
+	MinTierID         Optional[uuid.UUID]            `json:"min_tier_id"`
+	AccessSchedule    Optional[[]AccessStageRequest] `json:"access_schedule"`
+	PublicationEndsAt Optional[time.Time]            `json:"publication_ends_at"`
+	LastUpdatedAt     *time.Time                     `json:"last_updated_at,omitempty" example:"2026-11-02T12:00:00Z"`
+}
+
+func (r PostRequest) validateAccess() error {
+	if !r.AccessSchedule.Set || r.AccessSchedule.Value == nil {
+		return nil
+	}
+	stages := *r.AccessSchedule.Value
+	if len(stages) > MaxAccessStages {
+		return fmt.Errorf("%w: too many stages", validator.ErrValidation)
+	}
+	seen := make(map[int64]struct{}, len(stages))
+	for _, s := range stages {
+		if s.StartsAt == nil {
+			return fmt.Errorf("%w: starts_at is required", validator.ErrValidation)
+		}
+		key := s.StartsAt.UnixMicro()
+		if _, dup := seen[key]; dup {
+			return fmt.Errorf("%w: duplicate starts_at", validator.ErrValidation)
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
 }
 
 func (r PostRequest) Validate(v *validator.Validator) error {
 	errs := make([]error, 0)
+	if err := r.validateAccess(); err != nil {
+		errs = append(errs, err)
+	}
 	switch {
 	case !v.IsValidPostTitle(r.Title):
 		errs = append(errs, fmt.Errorf("invalid title"))
@@ -109,4 +141,28 @@ type (
 type PostLikeResponse struct {
 	LikesCount  int64 `json:"likes_count" example:"13"`
 	LikedByUser bool  `json:"liked_by_user" example:"true"`
+}
+
+type Optional[T any] struct {
+	Set   bool
+	Value *T
+}
+
+func (o *Optional[T]) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if string(bytes.TrimSpace(b)) == "null" {
+		o.Value = nil
+		return nil
+	}
+	var v T
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+	return nil
+}
+
+type AccessStageRequest struct {
+	StartsAt  *time.Time `json:"starts_at"`
+	MinTierID *uuid.UUID `json:"min_tier_id"`
 }

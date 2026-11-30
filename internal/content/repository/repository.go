@@ -25,8 +25,8 @@ func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
 
 func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error) {
 	const query = `
-		INSERT INTO post (author_id, title, body, status, published_at)
-		VALUES ($1, $2, $3, $4, CASE WHEN $4 = 'published' THEN now() END)
+		INSERT INTO post (author_id, title, body, status, published_at, publication_ends_at)
+		VALUES ($1, $2, $3, $4, CASE WHEN $4 = 'published' THEN now() END, $5)
 		RETURNING id
 	`
 
@@ -35,8 +35,14 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 		slog.String("userID", userID.String()),
 	)
 
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("create post error: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
 	var postID uuid.UUID
-	err := r.pool.QueryRow(ctx, query, userID, p.Title, p.Body, p.Status).Scan(&postID)
+	err = tx.QueryRow(ctx, query, userID, p.Title, p.Body, p.Status, p.Access.PublicationEndsAt).Scan(&postID)
 	if err != nil {
 		err = postgres.ParseError(err)
 		switch {
@@ -46,6 +52,14 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 			return uuid.Nil, models.ErrPostValidation
 		}
 		return uuid.Nil, fmt.Errorf("create post error: %w", err)
+	}
+
+	if err := saveAccess(ctx, tx, postID, p.Access); err != nil {
+		return uuid.Nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return uuid.Nil, mapAccessError(err)
 	}
 	return postID, nil
 }
@@ -577,9 +591,11 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 			status = $5,
 			published_at = CASE WHEN $5 = 'published'
 								THEN COALESCE(published_at, now())
-								ELSE published_at END
+								ELSE published_at END,
+			publication_ends_at = $7
 		WHERE id = $1 AND author_id = $2 AND updated_at = $6
 	`
+	const selectPost = `SELECT author_id, updated_at FROM post WHERE id = $1`
 
 	r.logger.DebugContext(ctx, "executing query",
 		slog.String("op", "update post"),
@@ -588,49 +604,59 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 		slog.Time("lastUpdatedAt", lastUpdatedAt),
 	)
 
-	result, err := r.pool.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.Status, lastUpdatedAt)
-	if err != nil {
-		err = postgres.ParseError(err)
-		if errors.Is(err, postgres.ErrCheckViolation) {
-			return models.ErrPostValidation
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		result, err := tx.Exec(ctx, query, p.ID, userID, p.Title, p.Body, p.Status, lastUpdatedAt, p.Access.PublicationEndsAt)
+		if err != nil {
+			err = postgres.ParseError(err)
+			if errors.Is(err, postgres.ErrCheckViolation) {
+				return models.ErrPostValidation
+			}
+			return fmt.Errorf("update post error: %w", err)
 		}
-		return fmt.Errorf("update post error: %w", err)
-	}
 
-	if result.RowsAffected() == 0 {
-		var (
-			id uuid.UUID
-			ts time.Time
-		)
-		err := r.pool.QueryRow(ctx, `SELECT author_id, updated_at FROM post WHERE id = $1`, p.ID).Scan(
-			&id,
-			&ts,
-		)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return models.ErrPostNotFound
-		case err != nil:
-			return fmt.Errorf("update post error: get post: %w", err)
-		case id != *userID:
-			r.logger.WarnContext(ctx, "update post: forbidden (not author)",
-				slog.String("op", "update post"),
-				slog.String("postID", p.ID.String()),
-				slog.String("userID", userID.String()),
-				slog.String("actualAuthorID", id.String()),
+		if result.RowsAffected() == 0 {
+			var (
+				id uuid.UUID
+				ts time.Time
 			)
-			return models.ErrPostNotFound
-		case !ts.Equal(lastUpdatedAt):
-			r.logger.WarnContext(ctx, "update post: conflict (optimistic lock)",
-				slog.String("op", "update post"),
-				slog.String("postID", p.ID.String()),
-				slog.String("userID", userID.String()),
-				slog.Time("expectedUpdatedAt", lastUpdatedAt),
-				slog.Time("actualUpdatedAt", ts),
+			err := r.pool.QueryRow(ctx, selectPost, p.ID).Scan(
+				&id,
+				&ts,
 			)
-			return models.ErrPostConflict
-		default:
-			return models.ErrPostConflict
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				return models.ErrPostNotFound
+			case err != nil:
+				return fmt.Errorf("update post error: get post: %w", err)
+			case id != *userID:
+				r.logger.WarnContext(ctx, "update post: forbidden (not author)",
+					slog.String("op", "update post"),
+					slog.String("postID", p.ID.String()),
+					slog.String("userID", userID.String()),
+					slog.String("actualAuthorID", id.String()),
+				)
+				return models.ErrPostNotFound
+			case !ts.Equal(lastUpdatedAt):
+				r.logger.WarnContext(ctx, "update post: conflict (optimistic lock)",
+					slog.String("op", "update post"),
+					slog.String("postID", p.ID.String()),
+					slog.String("userID", userID.String()),
+					slog.Time("expectedUpdatedAt", lastUpdatedAt),
+					slog.Time("actualUpdatedAt", ts),
+				)
+				return models.ErrPostConflict
+			default:
+				return models.ErrPostConflict
+			}
 		}
+
+		return saveAccess(ctx, tx, p.ID, p.Access)
+	})
+	if err != nil {
+		if errors.Is(postgres.ParseError(err), postgres.ErrCheckViolation) {
+			return models.ErrInvalidAccessSchedule
+		}
+		return err
 	}
 	return nil
 }
@@ -796,6 +822,74 @@ func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uu
 	}
 
 	return result, nil
+}
+
+func (r *Repository) GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error) {
+	const head = `
+		SELECT p.publication_ends_at, pa.subscription_type_id
+		FROM post p
+		LEFT JOIN post_access pa ON pa.post_id = p.id
+		WHERE p.id = $1 AND p.author_id = $2`
+	const stages = `
+		SELECT starts_at, subscription_type_id
+		FROM post_access_stage WHERE post_id = $1 ORDER BY starts_at`
+
+	a := &models.PostAccess{Schedule: []models.AccessStage{}}
+	if err := r.pool.QueryRow(ctx, head, postID, userID).Scan(&a.PublicationEndsAt, &a.MinTierID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, models.ErrPostNotFound
+		}
+		return nil, fmt.Errorf("get post access: %w", err)
+	}
+	rows, err := r.pool.Query(ctx, stages, postID)
+	if err != nil {
+		return nil, fmt.Errorf("get post access stages: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s models.AccessStage
+		if err := rows.Scan(&s.StartsAt, &s.MinTierID); err != nil {
+			return nil, fmt.Errorf("scan access stage: %w", err)
+		}
+		a.Schedule = append(a.Schedule, s)
+	}
+	return a, rows.Err()
+}
+
+func saveAccess(ctx context.Context, tx pgx.Tx, postID uuid.UUID, a models.PostAccess) error {
+	if a.MinTierID != nil {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO post_access (post_id, subscription_type_id) VALUES ($1, $2)
+			ON CONFLICT (post_id) DO UPDATE SET subscription_type_id = EXCLUDED.subscription_type_id`,
+			postID, a.MinTierID); err != nil {
+			return mapAccessError(err)
+		}
+	} else if _, err := tx.Exec(ctx, `DELETE FROM post_access WHERE post_id = $1`, postID); err != nil {
+		return mapAccessError(err)
+	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM post_access_stage WHERE post_id = $1`, postID); err != nil {
+		return mapAccessError(err)
+	}
+	for _, s := range a.Schedule {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO post_access_stage (post_id, starts_at, subscription_type_id) VALUES ($1, $2, $3)`,
+			postID, s.StartsAt, s.MinTierID); err != nil {
+			return mapAccessError(err)
+		}
+	}
+	return nil
+}
+
+func mapAccessError(err error) error {
+	err = postgres.ParseError(err)
+	switch {
+	case errors.Is(err, postgres.ErrFKViolation):
+		return models.ErrInvalidMinTier
+	case errors.Is(err, postgres.ErrCheckViolation):
+		return models.ErrInvalidAccessSchedule
+	}
+	return fmt.Errorf("save post access: %w", err)
 }
 
 func uid(id *uuid.UUID) string {

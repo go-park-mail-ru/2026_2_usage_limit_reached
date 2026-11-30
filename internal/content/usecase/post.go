@@ -26,17 +26,17 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", ErrUnauthorized)
 	}
 
-	body, searchText, attachments, err := uc.preparePostBody(p.Body)
+	prepared, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%s: %w", "create post", err)
 	}
 
 	post := models.Post{
 		Title:       p.Title,
-		Body:        body,
-		SearchText:  searchText,
+		Body:        prepared.body,
+		SearchText:  prepared.searchText,
 		Status:      p.Status,
-		Attachments: attachments,
+		Attachments: prepared.attachments,
 	}
 	postID, err := uc.repo.CreatePost(ctx, userID, post)
 	if err != nil {
@@ -342,7 +342,7 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return fmt.Errorf("%s: %w", "update post (unauthorized)", ErrUnauthorized)
 	}
 
-	body, searchText, attachments, err := uc.preparePostBody(p.Body)
+	prepared, err := uc.preparePostBody(p.Body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", "update post", err)
 	}
@@ -350,10 +350,10 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 	post := models.Post{
 		ID:          postID,
 		Title:       p.Title,
-		Body:        body,
-		SearchText:  searchText,
+		Body:        prepared.body,
+		SearchText:  prepared.searchText,
 		Status:      p.Status,
-		Attachments: attachments,
+		Attachments: prepared.attachments,
 	}
 
 	keys, err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt)
@@ -403,27 +403,37 @@ func (uc *ContentUsecase) DeletePostLike(ctx context.Context, userID *uuid.UUID,
 	return likes, nil
 }
 
-func (uc *ContentUsecase) preparePostBody(body string) (string, string, []uuid.UUID, error) {
+type preparedPostBody struct {
+	body        string
+	searchText  string
+	attachments []uuid.UUID
+}
+
+func (uc *ContentUsecase) preparePostBody(body string) (preparedPostBody, error) {
 	clean, err := uc.sanitizeBody(body)
 	if err != nil {
-		return "", "", nil, err
+		return preparedPostBody{}, err
 	}
 
 	attachments, err := uc.extractAttachmentIDs(clean)
 	if err != nil {
-		return "", "", nil, err
+		return preparedPostBody{}, err
 	}
 
 	if len(attachments) == 0 && !sanitizer.HasText(clean) {
-		return "", "", nil, fmt.Errorf("sanitize body: %w: no text", ErrValidation)
+		return preparedPostBody{}, fmt.Errorf("sanitize body: %w: no text", ErrValidation)
 	}
 
 	searchText, err := uc.sanitizer.PlainText(clean)
 	if err != nil {
-		return "", "", nil, fmt.Errorf("sanitize body: %w", ErrValidation)
+		return preparedPostBody{}, fmt.Errorf("sanitize body: %w", ErrValidation)
 	}
 
-	return clean, searchText, attachments, nil
+	return preparedPostBody{
+		body:        clean,
+		searchText:  searchText,
+		attachments: attachments,
+	}, nil
 }
 
 func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {

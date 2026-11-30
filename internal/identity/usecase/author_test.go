@@ -127,12 +127,12 @@ func TestUsecase_CreateAuthor(t *testing.T) {
 		repo := mock_identity_usecase.NewMockRepository(t)
 		repo.EXPECT().GetUserByID(mock.Anything, authorID).Return(testUser(), nil)
 		repo.EXPECT().CreateAuthor(mock.Anything, authorID, "Пишу о книгах", &category).
-			Return(&models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, nil)
+			Return(&models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: category}, nil)
 
 		got, err := newAuthorUsecase(repo).CreateAuthor(context.Background(), authorID, dto.AuthorCreateRequest{Bio: "Пишу о книгах", Category: &category})
 
 		require.NoError(t, err)
-		require.Equal(t, dto.AuthorMeResponse{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, *got)
+		require.Equal(t, dto.AuthorMeResponse{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: category}, *got)
 	})
 
 	t.Run("user not found", func(t *testing.T) {

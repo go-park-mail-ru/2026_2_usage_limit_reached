@@ -230,7 +230,7 @@ func (r *Repository) CountPendingMedia(ctx context.Context, authorID uuid.UUID) 
 }
 
 func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, mediaID uuid.UUID) (models.Media, error) {
-	const query = `
+	query := `
 		SELECT m.id, m.author_id, m.media_type, m.mime_type, m.media_key, m.filename, m.size_bytes
 		FROM media m
 		WHERE m.id = $1
@@ -243,7 +243,7 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, m
 					LEFT JOIN post_access pa ON pa.post_id = p.id
 					WHERE pb.media_id = m.id
 						AND p.status = 'published'
-						AND NOT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $2)
+						AND ` + accessGrantedExpr(2) + `
 				)
 				OR EXISTS (
 					SELECT 1

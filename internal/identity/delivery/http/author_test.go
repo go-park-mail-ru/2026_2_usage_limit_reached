@@ -113,7 +113,7 @@ func TestAuthorHandler_BecomeAuthor(t *testing.T) {
 
 	userID := testUserID
 	category := "Книги"
-	author := &dto.AuthorMeResponse{ID: userID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}
+	author := &dto.AuthorMeResponse{ID: userID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: category}
 
 	t.Run("creates author", func(t *testing.T) {
 		t.Parallel()

@@ -241,7 +241,7 @@ func TestRepository_GetProfileByUsername(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, testUserID, profile.User.ID)
 		require.NotNil(t, profile.Author)
-		require.Equal(t, &models.ProfileAuthor{Bio: "Пишу о книгах", Category: &category}, profile.Author)
+		require.Equal(t, &models.ProfileAuthor{Bio: "Пишу о книгах", Category: category}, profile.Author)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 

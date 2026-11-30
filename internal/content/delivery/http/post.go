@@ -26,6 +26,7 @@ const (
 	queryField      = "q"
 	tagField        = "tag"
 	attachmentField = "attachment_type"
+	accessibleField = "accessible_only"
 )
 
 type (
@@ -56,8 +57,9 @@ func NewPostHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logg
 // @Param q query string false "Поиск по заголовку и видимому тексту поста"
 // @Param tag query string false "Тема автора" Enums(Бизнес, Игры, Искусство, Кино, Книги, Музыка, Образ жизни, Образование, Рукоделие, Спорт, Технологии, Юмор, Другое)
 // @Param attachment_type query string false "Тип вложения" Enums(any, video, image, audio, file)
+// @Param accessible_only query bool false "Только посты, доступные текущему читателю"
 // @Success 200 {object} dto.PostsPageResponse "Страница постов"
-// @Failure 400 {object} response.ErrorResponse "Неверный sort, cursor, tag или attachment_type"
+// @Failure 400 {object} response.ErrorResponse "Неверный sort, cursor, q, tag, attachment_type или accessible_only"
 // @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
 // @Router /feed [get]
 func (h *PostHandler) Feed(w http.ResponseWriter, r *http.Request) {
@@ -314,10 +316,27 @@ func (h *PostHandler) parseFeedFilters(r *http.Request) (*dto.FeedFilters, error
 		attachment = dto.AttachmentFilter(attachments[0])
 	}
 
+	accessible := params[accessibleField]
+	if len(accessible) > 1 {
+		return nil, fmt.Errorf("invalid accessible_only: %w", validator.ErrValidation)
+	}
+
+	accessibleOnly := false
+	if len(accessible) == 1 {
+		switch accessible[0] {
+		case "true":
+			accessibleOnly = true
+		case "false":
+		default:
+			return nil, fmt.Errorf("invalid accessible_only: %w", validator.ErrValidation)
+		}
+	}
+
 	return &dto.FeedFilters{
 		Query:          strings.TrimSpace(params.Get(queryField)),
 		Tag:            tag,
 		AttachmentType: attachment,
+		AccessibleOnly: accessibleOnly,
 	}, nil
 }
 

@@ -294,7 +294,7 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 }
 
 func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
-	const query = `
+	query := `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
 			       p.published_at, p.likes_count, p.cover_media_id
@@ -312,7 +312,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
-			SELECT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1) AS locked
+			SELECT ` + accessLockedExpr(1) + ` AS locked
 		) l
 		ORDER BY p.published_at DESC, p.id DESC
 	`
@@ -347,7 +347,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 }
 
 func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
-	const query = `
+	query := `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
 			       p.published_at, p.likes_count, p.cover_media_id
@@ -365,7 +365,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
-			SELECT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1) AS locked
+			SELECT ` + accessLockedExpr(1) + ` AS locked
 		) l
 		ORDER BY p.published_at ASC, p.id ASC
 	`
@@ -400,7 +400,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 }
 
 func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error) {
-	const query = `
+	query := `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
 			       p.published_at, p.likes_count, p.cover_media_id
@@ -418,7 +418,7 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
-			SELECT (pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1) AS locked
+			SELECT ` + accessLockedExpr(1) + ` AS locked
 		) l
 		ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC
 	`
@@ -523,6 +523,14 @@ func mapAccessError(err error) error {
 }
 
 const feedLockedExpr = `(pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $1)`
+
+func accessLockedExpr(userArg int) string {
+	return fmt.Sprintf(`(pa.post_id IS NOT NULL AND p.author_id IS DISTINCT FROM $%d)`, userArg)
+}
+
+func accessGrantedExpr(userArg int) string {
+	return "NOT " + accessLockedExpr(userArg)
+}
 
 type feedCursor struct {
 	condition string
@@ -640,7 +648,7 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 	query := `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count, p.cover_media_id,
-				` + feedLockedExpr + ` AS locked
+				` + accessLockedExpr(1) + ` AS locked
 			FROM post p
 			LEFT JOIN post_access pa ON pa.post_id = p.id
 			WHERE p.status = 'published'
@@ -663,14 +671,14 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 }
 
 func buildFeedFilters(filters dto.FeedFilters, nextArg int) (string, []any) {
-	conditions := make([]string, 0, 3)
+	conditions := make([]string, 0, 4)
 	args := make([]any, 0, 3)
 
 	if filters.Query != "" {
 		args = append(args, "%"+util.EscapeLike(filters.Query)+"%")
 		conditions = append(conditions, fmt.Sprintf(
-			"(p.title ILIKE $%d OR (NOT %s AND p.search_text ILIKE $%d))",
-			nextArg, feedLockedExpr, nextArg,
+			"(p.title ILIKE $%d OR (%s AND p.search_text ILIKE $%d))",
+			nextArg, accessGrantedExpr(1), nextArg,
 		))
 		nextArg++
 	}
@@ -687,10 +695,14 @@ func buildFeedFilters(filters dto.FeedFilters, nextArg int) (string, []any) {
 	if filters.AttachmentType != "" {
 		args = append(args, filters.AttachmentType)
 		conditions = append(conditions, fmt.Sprintf(
-			"NOT %s AND EXISTS (SELECT 1 FROM post_block pb JOIN media m ON m.id = pb.media_id WHERE pb.post_id = p.id AND ($%d = 'any' OR m.media_type = $%d))",
-			feedLockedExpr, nextArg, nextArg,
+			"%s AND EXISTS (SELECT 1 FROM post_block pb JOIN media m ON m.id = pb.media_id WHERE pb.post_id = p.id AND ($%d = 'any' OR m.media_type = $%d))",
+			accessGrantedExpr(1), nextArg, nextArg,
 		))
 		nextArg++
+	}
+
+	if filters.AccessibleOnly {
+		conditions = append(conditions, accessGrantedExpr(1))
 	}
 
 	if len(conditions) == 0 {
@@ -936,11 +948,12 @@ func (r *Repository) DeletePost(ctx context.Context, userID *uuid.UUID, postID u
 }
 
 func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error) {
-	const getPostAuthor = `
+	getPostAuthor := `
 		SELECT p.author_id
 		FROM post p
 		WHERE p.id = $1
 			AND p.status = 'published'
+			AND ` + accessGrantedExpr(1) + `
 		FOR KEY SHARE OF p`
 	const insertLike = `
 		INSERT INTO post_like (post_id, user_id)

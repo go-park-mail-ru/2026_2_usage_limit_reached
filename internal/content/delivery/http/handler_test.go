@@ -353,6 +353,38 @@ func TestPostHandler_ViewPost_Success(t *testing.T) {
 	}
 }
 
+func TestPostHandler_ViewPost_AttachmentURLs(t *testing.T) {
+	t.Parallel()
+
+	post := &dto.PostInfo{
+		ID:     postID,
+		Author: dto.AuthorResponse{ID: postAuthorID},
+		Title:  "Пост с вложением",
+		Body:   `<p>Текст</p><figure data-attachment-id="` + attachmentID.String() + `"></figure>`,
+		Status: "published",
+		Attachments: []*dto.Attachment{
+			{
+				ID:        attachmentID,
+				MediaType: dto.AttachmentTypeImage,
+				MimeType:  "image/png",
+				Name:      "cat.png",
+				SizeBytes: 10,
+			},
+		},
+	}
+
+	router, uc := newRouter(t)
+	uc.EXPECT().GetPost(mock.Anything, anonymous, postID).Return(post, nil)
+
+	rec := serve(router, newRequest(http.MethodGet, "/posts/"+postID.String(), "", anonymous))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	got := testutils.DecodeJSON[dto.PostInfo](t, rec)
+	require.Len(t, got.Attachments, 1)
+	require.Equal(t, "/api/attachments/"+attachmentID.String(), got.Attachments[0].URL)
+}
+
 func TestPostHandler_ErrorStatuses(t *testing.T) {
 	t.Parallel()
 

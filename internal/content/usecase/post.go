@@ -32,11 +32,12 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 	}
 
 	post := models.Post{
-		Title:       p.Title,
-		Body:        prepared.body,
-		SearchText:  prepared.searchText,
-		Status:      p.Status,
-		Attachments: prepared.attachments,
+		Title:        p.Title,
+		Body:         prepared.body,
+		SearchText:   prepared.searchText,
+		Status:       p.Status,
+		Attachments:  prepared.attachments,
+		CoverMediaID: p.CoverID.Value,
 	}
 	postID, err := uc.repo.CreatePost(ctx, userID, post)
 	if err != nil {
@@ -348,12 +349,14 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 	}
 
 	post := models.Post{
-		ID:          postID,
-		Title:       p.Title,
-		Body:        prepared.body,
-		SearchText:  prepared.searchText,
-		Status:      p.Status,
-		Attachments: prepared.attachments,
+		ID:           postID,
+		Title:        p.Title,
+		Body:         prepared.body,
+		SearchText:   prepared.searchText,
+		Status:       p.Status,
+		Attachments:  prepared.attachments,
+		CoverMediaID: p.CoverID.Value,
+		CoverSet:     p.CoverID.Set,
 	}
 
 	keys, err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt)

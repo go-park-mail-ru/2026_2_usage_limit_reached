@@ -613,6 +613,113 @@ func TestPostHandler_EditPost_InvalidRequest(t *testing.T) {
 	}
 }
 
+const coverIDJSON = "0b1608ac-559b-46a4-9fa4-86dec936b509"
+
+var coverMediaID = uuid.MustParse(coverIDJSON)
+
+func coverMatches(got dto.OptionalUUID, wantSet bool, wantID *uuid.UUID) bool {
+	if got.Set != wantSet {
+		return false
+	}
+
+	if wantID == nil {
+		return got.Value == nil
+	}
+
+	return got.Value != nil && *got.Value == *wantID
+}
+
+func TestPostHandler_NewPost_CoverID(t *testing.T) {
+	t.Parallel()
+
+	const base = `{"title":"Мой первый пост","body":"Текст поста","status":"published"`
+
+	tests := []struct {
+		name    string
+		body    string
+		wantSet bool
+		wantID  *uuid.UUID
+	}{
+		{name: "field is absent", body: base + `}`},
+		{name: "explicit null", body: base + `,"cover_id":null}`, wantSet: true},
+		{name: "uuid value", body: base + `,"cover_id":"` + coverIDJSON + `"}`, wantSet: true, wantID: &coverMediaID},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			uc.EXPECT().
+				CreatePost(mock.Anything, &postUserID, mock.MatchedBy(func(p dto.PostRequest) bool {
+					return coverMatches(p.CoverID, tt.wantSet, tt.wantID)
+				})).
+				Return(postID, nil).
+				Once()
+
+			rec := serve(router, newRequest(http.MethodPost, "/posts", tt.body, &postUserID))
+
+			require.Equal(t, http.StatusOK, rec.Code)
+		})
+	}
+}
+
+func TestPostHandler_EditPost_CoverID(t *testing.T) {
+	t.Parallel()
+
+	const base = `{"title":"Мой первый пост","body":"Текст поста","status":"published","last_updated_at":"2026-09-01T12:00:00Z"`
+
+	tests := []struct {
+		name    string
+		body    string
+		wantSet bool
+		wantID  *uuid.UUID
+	}{
+		{name: "field is absent", body: base + `}`},
+		{name: "explicit null", body: base + `,"cover_id":null}`, wantSet: true},
+		{name: "uuid value", body: base + `,"cover_id":"` + coverIDJSON + `"}`, wantSet: true, wantID: &coverMediaID},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			uc.EXPECT().
+				UpdatePost(mock.Anything, &postUserID, postID, mock.MatchedBy(func(p dto.PostRequest) bool {
+					return coverMatches(p.CoverID, tt.wantSet, tt.wantID)
+				}), postTime).
+				Return(nil).
+				Once()
+
+			rec := serve(router, newRequest(http.MethodPut, "/posts/"+postID.String(), tt.body, &postUserID))
+
+			require.Equal(t, http.StatusOK, rec.Code)
+		})
+	}
+}
+
+func TestPostHandler_InvalidCoverID(t *testing.T) {
+	t.Parallel()
+
+	bodies := map[string]string{
+		"not a uuid": `"cover_id":"nope"`,
+		"wrong type": `"cover_id":42`,
+		"empty uuid": `"cover_id":"00000000-0000-0000-0000-000000000000"`,
+	}
+	for name, cover := range bodies {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			router, _ := newRouter(t)
+
+			createBody := `{"title":"Мой первый пост","body":"Текст поста","status":"published",` + cover + `}`
+			editBody := `{"title":"Мой первый пост","body":"Текст поста","status":"published","last_updated_at":"2026-09-01T12:00:00Z",` + cover + `}`
+
+			require.Equal(t, http.StatusBadRequest, serve(router, newRequest(http.MethodPost, "/posts", createBody, &postUserID)).Code)
+			require.Equal(t, http.StatusBadRequest, serve(router, newRequest(http.MethodPut, "/posts/"+postID.String(), editBody, &postUserID)).Code)
+		})
+	}
+}
+
 func TestPostHandler_DeletePost(t *testing.T) {
 	t.Parallel()
 

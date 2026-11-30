@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,11 +13,39 @@ import (
 	"github.com/google/uuid"
 )
 
+type OptionalUUID struct {
+	Set   bool
+	Value *uuid.UUID
+}
+
+func (o *OptionalUUID) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	o.Value = nil
+
+	if string(data) == "null" {
+		return nil
+	}
+
+	var id uuid.UUID
+	if err := json.Unmarshal(data, &id); err != nil {
+		return fmt.Errorf("parse uuid: %w", err)
+	}
+
+	if id == uuid.Nil {
+		return fmt.Errorf("uuid must not be empty")
+	}
+
+	o.Value = &id
+
+	return nil
+}
+
 type PostRequest struct {
-	Title         string     `json:"title" example:"Мой первый пост"`
-	Body          string     `json:"body" example:"Текст поста"`
-	Status        string     `json:"status" enums:"draft,published" example:"published"`
-	LastUpdatedAt *time.Time `json:"last_updated_at,omitempty" example:"2026-11-02T12:00:00Z"`
+	Title         string       `json:"title" example:"Мой первый пост"`
+	Body          string       `json:"body" example:"Текст поста"`
+	Status        string       `json:"status" enums:"draft,published" example:"published"`
+	LastUpdatedAt *time.Time   `json:"last_updated_at,omitempty" example:"2026-11-02T12:00:00Z"`
+	CoverID       OptionalUUID `json:"cover_id" swaggertype:"string" example:"0b1608ac-559b-46a4-9fa4-86dec936b509"`
 }
 
 func (r PostRequest) Validate(v *validator.Validator) error {
@@ -48,21 +77,20 @@ type AuthorResponse struct {
 }
 
 type PostInfo struct {
-	ID          uuid.UUID      `json:"id" example:"00000000-0000-4000-8000-000000000101"`
-	Author      AuthorResponse `json:"author"`
-	Title       string         `json:"title" example:"Мой первый пост"`
-	Body        string         `json:"body" example:"Текст поста"`
-	Status      string         `json:"status" example:"published"`
-	PublishedAt *time.Time     `json:"published_at" example:"2026-09-01T12:00:00Z"`
-	CreatedAt   time.Time      `json:"created_at" example:"2026-09-01T11:00:00Z"`
-	UpdatedAt   time.Time      `json:"updated_at" example:"2026-09-01T12:00:00Z"`
-	Locked      bool           `json:"locked" example:"false"`
-	LikesCount  int64          `json:"likes_count" example:"12"`
-	LikedByUser bool           `json:"liked_by_user" example:"true"`
-	Attachments []*Attachment  `json:"attachments"`
-	CoverURL *string `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
-	// CoverMediaID заполняется репозиторием, delivery превращает его в CoverURL
-	CoverMediaID *uuid.UUID `json:"-"`
+	ID           uuid.UUID      `json:"id" example:"00000000-0000-4000-8000-000000000101"`
+	Author       AuthorResponse `json:"author"`
+	Title        string         `json:"title" example:"Мой первый пост"`
+	Body         string         `json:"body" example:"Текст поста"`
+	Status       string         `json:"status" example:"published"`
+	PublishedAt  *time.Time     `json:"published_at" example:"2026-09-01T12:00:00Z"`
+	CreatedAt    time.Time      `json:"created_at" example:"2026-09-01T11:00:00Z"`
+	UpdatedAt    time.Time      `json:"updated_at" example:"2026-09-01T12:00:00Z"`
+	Locked       bool           `json:"locked" example:"false"`
+	LikesCount   int64          `json:"likes_count" example:"12"`
+	LikedByUser  bool           `json:"liked_by_user" example:"true"`
+	Attachments  []*Attachment  `json:"attachments"`
+	CoverURL     *string        `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
+	CoverMediaID *uuid.UUID     `json:"-"`
 }
 
 type PostPreview struct {

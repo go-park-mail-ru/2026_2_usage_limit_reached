@@ -7,6 +7,7 @@ import (
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
+	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
@@ -36,7 +37,8 @@ type Config struct {
 }
 
 type ServiceConfig struct {
-	HTTP httpserver.HTTPConfig `mapstructure:"http"`
+	HTTP             httpserver.HTTPConfig   `mapstructure:"http"`
+	ExpirationWorker expirationworker.Config `mapstructure:"expiration_worker"`
 }
 
 func DefaultConfig() Config {
@@ -44,7 +46,10 @@ func DefaultConfig() Config {
 	httpCfg.Port = "8082"
 
 	return Config{
-		Content:      ServiceConfig{HTTP: httpCfg},
+		Content: ServiceConfig{
+			HTTP:             httpCfg,
+			ExpirationWorker: expirationworker.DefaultConfig(),
+		},
 		Identity:     identityclient.DefaultConfig(),
 		Monetization: monetizationclient.DefaultConfig(),
 		Postgres:     postgres.DefaultConfig(),
@@ -61,6 +66,7 @@ func DefaultConfig() Config {
 func (c Config) Validate() error {
 	return errors.Join(
 		c.Content.HTTP.Validate(),
+		c.Content.ExpirationWorker.Validate(),
 		c.Identity.Validate(),
 		c.Monetization.Validate(),
 		c.Postgres.Validate(),

@@ -939,6 +939,39 @@ func (r *Repository) GetPostAccess(ctx context.Context, userID *uuid.UUID, postI
 	return a, rows.Err()
 }
 
+func (r *Repository) DraftExpiredPosts(ctx context.Context, limit int) (int, error) {
+	const query = `
+		WITH expired_posts AS MATERIALIZED (
+			SELECT id
+			FROM post
+			WHERE status = 'published'
+			  AND publication_ends_at IS NOT NULL
+			  AND publication_ends_at <= statement_timestamp()
+			ORDER BY publication_ends_at, id
+			LIMIT $1
+			FOR UPDATE SKIP LOCKED
+		)
+		UPDATE post AS p
+		SET status = 'draft',
+		    updated_at = statement_timestamp()
+		FROM expired_posts AS ep
+		WHERE p.id = ep.id
+		  AND p.status = 'published'
+	`
+
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "draft expired posts"),
+		slog.Int("limit", limit),
+	)
+
+	tag, err := r.pool.Exec(ctx, query, limit)
+	if err != nil {
+		return 0, fmt.Errorf("draft expired posts: %w", err)
+	}
+
+	return int(tag.RowsAffected()), nil
+}
+
 func saveAccess(ctx context.Context, tx pgx.Tx, postID uuid.UUID, a models.PostAccess) error {
 	if a.MinTierID != nil {
 		if _, err := tx.Exec(ctx, `

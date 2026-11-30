@@ -13,6 +13,7 @@ import (
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
 	contentrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/repository"
 	contentuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	postexpirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
@@ -99,6 +100,11 @@ func Run(configPath string) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
 		return httpSrv.Run(gctx, router)
+	})
+
+	g.Go(func() error {
+		postexpirationworker.RunExpirationWorker(gctx, postRepo, appLogger)
+		return nil
 	})
 
 	return g.Wait()

@@ -3,8 +3,10 @@ package dto
 import (
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/google/uuid"
@@ -57,6 +59,7 @@ type PostInfo struct {
 	Locked      bool           `json:"locked" example:"false"`
 	LikesCount  int64          `json:"likes_count" example:"12"`
 	LikedByUser bool           `json:"liked_by_user" example:"true"`
+	Attachments []*Attachment  `json:"attachments"`
 }
 
 type PostPreview struct {
@@ -94,4 +97,41 @@ type (
 type PostLikeResponse struct {
 	LikesCount  int64 `json:"likes_count" example:"13"`
 	LikedByUser bool  `json:"liked_by_user" example:"true"`
+}
+
+type AttachmentType = models.MediaType
+
+const (
+	AttachmentTypeImage = models.MediaTypeImage
+	AttachmentTypeVideo = models.MediaTypeVideo
+	AttachmentTypeAudio = models.MediaTypeAudio
+	AttachmentTypeFile  = models.MediaTypeFile
+)
+
+type Attachment struct {
+	ID        uuid.UUID      `json:"id" example:"00000000-0000-4000-8000-000000000301"`
+	MediaType AttachmentType `json:"media_type" enums:"image,video,audio,file" example:"image"`
+	MimeType  string         `json:"mime_type" example:"image/jpeg"`
+	Name      string         `json:"name" example:"Студия.jpg"`
+	SizeBytes int64          `json:"size_bytes" example:"430080"`
+	URL       string         `json:"url" example:"/attachments/00000000-0000-4000-8000-000000000301"`
+}
+
+type AttachmentUpload struct {
+	File     io.ReadSeeker
+	Size     int64
+	Filename string
+}
+
+type AttachmentRange struct {
+	Start         int64
+	End           int64
+	Unsatisfiable bool
+}
+
+type AttachmentStream struct {
+	Attachment *Attachment
+	Body       io.ReadCloser
+	Offset     int64
+	Length     int64
 }

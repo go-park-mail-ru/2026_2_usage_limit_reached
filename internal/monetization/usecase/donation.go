@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const paymentStatusPaid = "paid"
-
 func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, donationReq dto.CreateDonationRequest) (*dto.SentDonation, error) {
 	if donorID == uuid.Nil || donationReq.AuthorID == uuid.Nil {
 		return nil, ErrValidation

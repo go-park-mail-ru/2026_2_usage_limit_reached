@@ -30,7 +30,6 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 	const query = `
 		INSERT INTO post (author_id, title, body, search_text, status, published_at, publication_ends_at, cover_media_id)
 		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END, $6, $7)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END, $6)
 		RETURNING id
 	`
 

@@ -53,6 +53,7 @@ func TestRepository_GetPost_Attachments(t *testing.T) {
 		post.UpdatedAt,
 		post.Locked,
 		post.LikedByUser,
+		post.CoverMediaID,
 	}
 
 	repo, pool := newRepository(t)
@@ -95,6 +96,7 @@ func TestRepository_GetPost_LockedSkipsAttachments(t *testing.T) {
 		post.UpdatedAt,
 		post.Locked,
 		post.LikedByUser,
+		post.CoverMediaID,
 	}
 
 	repo, pool := newRepository(t)
@@ -165,6 +167,21 @@ func TestRepository_CountPendingMedia(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, int64(2), got)
+}
+
+func TestRepository_GetMediaForAccess_CoverOfPublishedPost(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newRepository(t)
+	pool.ExpectQuery(coverAccessQuery).WithArgs(testMediaID, anonymous).
+		WillReturnRows(pgxmock.NewRows(mediaColumns).
+			AddRow(testMediaID, postAuthorID, "image", "image/png", testMediaKey, "cover.png", int64(2048)))
+
+	got, err := repo.GetMediaForAccess(context.Background(), anonymous, testMediaID)
+
+	require.NoError(t, err)
+	require.Equal(t, testMediaID, got.ID)
+	require.Equal(t, "cover.png", got.Filename)
 }
 
 func TestRepository_GetMediaForAccess(t *testing.T) {

@@ -32,7 +32,9 @@ type Post struct {
 	UpdatedAt   time.Time
 	// Attachments — id медиа из маркеров body в порядке следования.
 	// Порядок элементов задаёт position связок post_block.
-	Attachments []uuid.UUID
+	Attachments  []uuid.UUID
+	CoverMediaID *uuid.UUID
+	CoverSet     bool
 }
 
 type AccessStage struct {

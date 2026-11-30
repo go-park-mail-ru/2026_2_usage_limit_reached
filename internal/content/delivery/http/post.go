@@ -167,6 +167,7 @@ func (h *PostHandler) userPostsTimed(
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(page.Items)
 
 	next, err := TimedPostsCursor.Encode(page.Next)
 	if err != nil {
@@ -193,6 +194,7 @@ func (h *PostHandler) userPostsPopular(
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(page.Items)
 
 	next, err := PopularPostsCursor.Encode(page.Next)
 	if err != nil {
@@ -333,6 +335,7 @@ func (h *PostHandler) feedTimed(
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(page.Items)
 	next, err := TimedPostsCursor.Encode(page.Next)
 	if err != nil {
 		return nil, err
@@ -353,6 +356,7 @@ func (h *PostHandler) feedPopular(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(page.Items)
 	next, err := PopularPostsCursor.Encode(page.Next)
 	if err != nil {
 		return nil, err
@@ -386,6 +390,7 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	applyAttachmentURLs(post.Attachments)
+	applyCoverURL(post)
 
 	response.WriteJSON(w, http.StatusOK, post)
 }

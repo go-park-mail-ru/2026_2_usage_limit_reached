@@ -153,41 +153,56 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			return fmt.Errorf("get subscription tier billing plan: %w", err)
 		}
 
-		if req.Status == "open" {
-			const checkPriceOrder = `
-				SELECT EXISTS (
-					SELECT 1
-					FROM billing_plan bp
-					JOIN subscription_type st ON st.id = bp.subscription_type_id
-					WHERE st.author_id = $1
-						AND st.id <> $2
-						AND st.retired_at IS NULL
-						AND bp.retired_at IS NULL
-						AND bp.interval_unit = $3
-						AND bp.interval_count = $4
-						AND bp.currency = $5
-						AND (
-							bp.amount_minor = $6
-							OR ($7::bigint < bp.amount_minor AND $6::bigint >= bp.amount_minor)
-							OR ($7::bigint > bp.amount_minor AND $6::bigint <= bp.amount_minor)
-						)
-				)
+		if req.Status == dto.TierStatusArchived {
+			const updateTier = `
+				UPDATE subscription_type
+				SET retired_at = now()
+				WHERE id = $1 AND author_id = $2
+				RETURNING retired_at, updated_at
 			`
-			var changesOrder bool
-			if err := tx.QueryRow(ctx, checkPriceOrder,
-				authorID,
-				tierID,
-				billingPlanIntervalUnitDay,
-				billingPlanIntervalCount30,
-				subscriptionTierCurrency,
-				req.PriceMinor,
-				previousPrice,
-			).Scan(&changesOrder); err != nil {
-				return fmt.Errorf("check subscription tier price order: %w", err)
+
+			if err := tx.QueryRow(ctx, updateTier, tierID, authorID).Scan(&tier.ArchivedAt, &tier.UpdatedAt); err != nil {
+				return mapSubscriptionTierConstraintError(err, false)
 			}
-			if changesOrder {
-				return models.ErrSubscriptionTierConflict
-			}
+
+			tier.PriceMinor = previousPrice
+			return nil
+		}
+
+		const checkPriceOrder = `
+			SELECT EXISTS (
+				SELECT 1
+				FROM billing_plan bp
+				JOIN subscription_type st ON st.id = bp.subscription_type_id
+				WHERE st.author_id = $1
+					AND st.id <> $2
+					AND st.retired_at IS NULL
+					AND bp.retired_at IS NULL
+					AND bp.interval_unit = $3
+					AND bp.interval_count = $4
+					AND bp.currency = $5
+					AND (
+						bp.amount_minor = $6
+						OR ($7::bigint < bp.amount_minor AND $6::bigint >= bp.amount_minor)
+						OR ($7::bigint > bp.amount_minor AND $6::bigint <= bp.amount_minor)
+					)
+			)
+		`
+
+		var changesOrder bool
+		if err := tx.QueryRow(ctx, checkPriceOrder,
+			authorID,
+			tierID,
+			billingPlanIntervalUnitDay,
+			billingPlanIntervalCount30,
+			subscriptionTierCurrency,
+			req.PriceMinor,
+			previousPrice,
+		).Scan(&changesOrder); err != nil {
+			return fmt.Errorf("check subscription tier price order: %w", err)
+		}
+		if changesOrder {
+			return models.ErrSubscriptionTierConflict
 		}
 
 		if req.PriceMinor != previousPrice {
@@ -212,10 +227,7 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			WHERE id = $1 AND author_id = $2
 			RETURNING retired_at, updated_at
 		`
-		if req.Status == "archived" {
-			req.Name = tier.Name
-			req.Description = tier.Description
-		}
+
 		if err := tx.QueryRow(ctx, updateTier, tierID, authorID, req.Name, req.Description, req.Status).
 			Scan(&tier.ArchivedAt, &tier.UpdatedAt); err != nil {
 			return mapSubscriptionTierConstraintError(err, false)

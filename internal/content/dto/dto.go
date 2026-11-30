@@ -102,6 +102,8 @@ type PostPreview struct {
 	Locked               bool           `json:"locked" example:"false"`
 	LikesCount           int64          `json:"likes_count" example:"12"`
 	LikedByUser          bool           `json:"liked_by_user" example:"true"`
+	CoverURL             *string        `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
+	CoverMediaID         *uuid.UUID     `json:"-"`
 }
 
 type PostsPageResponse struct {

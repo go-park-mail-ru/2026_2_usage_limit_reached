@@ -143,7 +143,8 @@ func (r *Repository) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, curso
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'published'
 			AND ($2::timestamptz IS NULL OR (p.published_at, p.id) < ($2::timestamptz, $3::uuid))
@@ -171,7 +172,8 @@ func (r *Repository) GetMyOldPosts(ctx context.Context, userID *uuid.UUID, curso
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'published'
 			AND ($2::timestamptz IS NULL OR (p.published_at, p.id) > ($2::timestamptz, $3::uuid))
@@ -199,7 +201,8 @@ func (r *Repository) GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, c
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'published'
 				AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))
@@ -226,7 +229,8 @@ func (r *Repository) GetMyNewDrafts(ctx context.Context, userID *uuid.UUID, curs
 	const query = `
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
-			FALSE, FALSE
+			FALSE, FALSE,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'draft'
 			AND ($2::timestamptz IS NULL OR (p.updated_at, p.id) < ($2::timestamptz, $3::uuid))
@@ -253,7 +257,8 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 	const query = `
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
-			FALSE, FALSE
+			FALSE, FALSE,
+			p.cover_media_id
 		FROM post p
 		WHERE p.status = 'draft'
 			AND ($2::timestamptz IS NULL OR (p.updated_at, p.id) > ($2::timestamptz, $3::uuid))
@@ -280,7 +285,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 	const query = `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
-			       p.published_at, p.likes_count
+			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
@@ -290,7 +295,8 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 		)
 		SELECT p.id, p.author_id, p.title, CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
-		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+		       p.cover_media_id
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
@@ -332,7 +338,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 	const query = `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
-			       p.published_at, p.likes_count
+			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
@@ -342,7 +348,8 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 		)
 		SELECT p.id, p.author_id, p.title, CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
-		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+		       p.cover_media_id
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
@@ -384,7 +391,7 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 	const query = `
 		WITH page AS (
 			SELECT p.id, p.author_id, p.title, p.body,
-			       p.published_at, p.likes_count
+			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
 			  AND p.author_id = $2
@@ -394,7 +401,8 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 		)
 		SELECT p.id, p.author_id, p.title, CASE WHEN l.locked THEN '' ELSE p.body END AS body_preview,
 		       p.published_at, p.likes_count, l.locked,
-		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+		       p.cover_media_id
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		CROSS JOIN LATERAL (
@@ -550,7 +558,7 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 
 	query := `
 		WITH page AS (
-			SELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
+			SELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count, p.cover_media_id,
 				` + feedLockedExpr + ` AS locked
 			FROM post p
 			LEFT JOIN post_access pa ON pa.post_id = p.id
@@ -564,7 +572,8 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 			p.id, p.author_id, p.title,
 			CASE WHEN p.locked THEN '' ELSE p.body END AS body_preview,
 			p.published_at, p.likes_count, p.locked,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me
+			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+			p.cover_media_id
 		FROM page p
 		ORDER BY ` + orderBy + `
 	`
@@ -668,6 +677,7 @@ func scanPosts(rows pgx.Rows) ([]*dto.PostPreview, error) {
 			&post.LikesCount,
 			&post.Locked,
 			&post.LikedByUser,
+			&post.CoverMediaID,
 		)
 		if err != nil {
 			return nil, err

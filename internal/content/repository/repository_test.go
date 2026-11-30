@@ -18,17 +18,18 @@ import (
 const pageLimit = 21
 
 var (
-	postUserID    = uuid.MustParse("00000000-0000-4000-8000-000000000001")
-	postAuthorID  = uuid.MustParse("00000000-0000-4000-8000-000000000002")
-	postID        = uuid.MustParse("00000000-0000-4000-8000-000000000101")
-	lockedPostID  = uuid.MustParse("00000000-0000-4000-8000-000000000102")
-	postLikeID    = uuid.MustParse("00000000-0000-4000-8000-000000000201")
-	postTime      = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
-	postCreatedAt = time.Date(2026, time.September, 1, 11, 0, 0, 0, time.UTC)
-	anonymous     = (*uuid.UUID)(nil)
-	noCover       = (*uuid.UUID)(nil)
-	technicalErr  = errors.New("post storage unavailable")
-	likeTxOptions = pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
+	postUserID     = uuid.MustParse("00000000-0000-4000-8000-000000000001")
+	postAuthorID   = uuid.MustParse("00000000-0000-4000-8000-000000000002")
+	postID         = uuid.MustParse("00000000-0000-4000-8000-000000000101")
+	lockedPostID   = uuid.MustParse("00000000-0000-4000-8000-000000000102")
+	postLikeID     = uuid.MustParse("00000000-0000-4000-8000-000000000201")
+	postTime       = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
+	postCreatedAt  = time.Date(2026, time.September, 1, 11, 0, 0, 0, time.UTC)
+	anonymous      = (*uuid.UUID)(nil)
+	noCover        = (*uuid.UUID)(nil)
+	previewCoverID = uuid.MustParse("00000000-0000-4000-8000-000000000303")
+	technicalErr   = errors.New("post storage unavailable")
+	likeTxOptions  = pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
 	createPostQuery    = testutils.SQLInOrder("INSERT INTO post (author_id, title, body, search_text, status, published_at, cover_media_id)", "RETURNING id")
 	getPostQuery       = testutils.SQLInOrder("FROM post p", "WHERE p.id = $2", "AND (p.status = 'published' OR p.author_id = $1)")
@@ -43,7 +44,7 @@ var (
 	deleteLikeQuery    = testutils.SQLInOrder("DELETE FROM post_like WHERE post_id = $1 AND user_id = $2")
 
 	postColumns         = []string{"id", "author_id", "title", "body", "status", "published_at", "likes_count", "created_at", "updated_at", "locked", "liked_by_me", "cover_media_id"}
-	previewColumns      = []string{"id", "author_id", "title", "body_preview", "published_at", "likes_count", "locked", "liked_by_me"}
+	previewColumns      = []string{"id", "author_id", "title", "body_preview", "published_at", "likes_count", "locked", "liked_by_me", "cover_media_id"}
 	postVersionColumns  = []string{"author_id", "updated_at"}
 	authorIDColumn      = []string{"author_id"}
 	likeIDColumn        = []string{"id"}
@@ -80,6 +81,7 @@ func previews() []*dto.PostPreview {
 			PublishedOrUpdatedAt: &postTime,
 			LikesCount:           12,
 			LikedByUser:          true,
+			CoverMediaID:         &previewCoverID,
 		},
 		{
 			ID:                   lockedPostID,

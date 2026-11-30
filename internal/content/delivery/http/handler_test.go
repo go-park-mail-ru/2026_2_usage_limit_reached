@@ -157,6 +157,39 @@ func TestPostHandler_List_Pages(t *testing.T) {
 	}
 }
 
+func TestPostHandler_List_CoverURL(t *testing.T) {
+	t.Parallel()
+
+	coverID := attachmentID
+	wantURL := "/api/attachments/" + coverID.String()
+
+	for _, e := range listEndpoints() {
+		t.Run(e.name, func(t *testing.T) {
+			t.Parallel()
+
+			items := previews(3)
+			items[0].CoverMediaID = &coverID
+			items[1].CoverMediaID = &coverID
+			items[1].Locked = true
+
+			router, uc := newRouter(t)
+			e.expect(uc, &postUserID, "", defaultLimit).Return(pageOf(e.kind, items, nil), nil)
+
+			rec := serve(router, newRequest(http.MethodGet, e.target, "", &postUserID))
+
+			require.Equal(t, http.StatusOK, rec.Code)
+
+			got := testutils.DecodeJSON[dto.PostsPageResponse](t, rec)
+			require.Len(t, got.Items, 3)
+			require.NotNil(t, got.Items[0].CoverURL)
+			require.Equal(t, wantURL, *got.Items[0].CoverURL)
+			require.NotNil(t, got.Items[1].CoverURL)
+			require.Equal(t, wantURL, *got.Items[1].CoverURL)
+			require.Nil(t, got.Items[2].CoverURL)
+		})
+	}
+}
+
 func TestPostHandler_List_CursorAndLimit(t *testing.T) {
 	t.Parallel()
 

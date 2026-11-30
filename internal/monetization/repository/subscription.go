@@ -153,8 +153,24 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			return fmt.Errorf("get subscription tier billing plan: %w", err)
 		}
 
-		if req.Status == "open" {
-			const checkPriceOrder = `
+		if req.Status == dto.TierStatusArchived {
+			const updateTier = `
+				UPDATE subscription_type
+				SET retired_at = now()
+				WHERE id = $1 AND author_id = $2
+				RETURNING retired_at, updated_at
+			`
+
+			if err := tx.QueryRow(ctx, updateTier, tierID, authorID).
+				Scan(&tier.ArchivedAt, &tier.UpdatedAt); err != nil {
+				return mapSubscriptionTierConstraintError(err, false)
+			}
+
+			tier.PriceMinor = previousPrice
+
+			return nil
+		}
+		const checkPriceOrder = `
 				SELECT EXISTS (
 					SELECT 1
 					FROM billing_plan bp
@@ -173,21 +189,20 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 						)
 				)
 			`
-			var changesOrder bool
-			if err := tx.QueryRow(ctx, checkPriceOrder,
-				authorID,
-				tierID,
-				billingPlanIntervalUnitDay,
-				billingPlanIntervalCount30,
-				subscriptionTierCurrency,
-				req.PriceMinor,
-				previousPrice,
-			).Scan(&changesOrder); err != nil {
-				return fmt.Errorf("check subscription tier price order: %w", err)
-			}
-			if changesOrder {
-				return models.ErrSubscriptionTierConflict
-			}
+		var changesOrder bool
+		if err := tx.QueryRow(ctx, checkPriceOrder,
+			authorID,
+			tierID,
+			billingPlanIntervalUnitDay,
+			billingPlanIntervalCount30,
+			subscriptionTierCurrency,
+			req.PriceMinor,
+			previousPrice,
+		).Scan(&changesOrder); err != nil {
+			return fmt.Errorf("check subscription tier price order: %w", err)
+		}
+		if changesOrder {
+			return models.ErrSubscriptionTierConflict
 		}
 
 		if req.PriceMinor != previousPrice {
@@ -212,10 +227,7 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			WHERE id = $1 AND author_id = $2
 			RETURNING retired_at, updated_at
 		`
-		if req.Status == "archived" {
-			req.Name = tier.Name
-			req.Description = tier.Description
-		}
+
 		if err := tx.QueryRow(ctx, updateTier, tierID, authorID, req.Name, req.Description, req.Status).
 			Scan(&tier.ArchivedAt, &tier.UpdatedAt); err != nil {
 			return mapSubscriptionTierConstraintError(err, false)

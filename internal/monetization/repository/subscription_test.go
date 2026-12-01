@@ -585,13 +585,10 @@ func TestMonetizationRepository_UpdateSubscriptionTier_AllowsArchiveAtMatchingPr
 		tierID, billingPlanIntervalUnitDay, billingPlanIntervalCount30, subscriptionTierCurrency,
 	).WillReturnRows(pgxmock.NewRows([]string{"id", "amount_minor", "currency"}).
 		AddRow(planID, int64(50000), subscriptionTierCurrency))
-	pool.ExpectExec("UPDATE billing_plan").WithArgs(req.PriceMinor, planID).
-		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	archivedAt := repoTestTime
-	pool.ExpectQuery("UPDATE subscription_type").WithArgs(
-		tierID, repoTestAuthorID, req.Name, req.Description, req.Status,
-	).WillReturnRows(pgxmock.NewRows([]string{"retired_at", "updated_at"}).
-		AddRow(&archivedAt, repoTestTime))
+	pool.ExpectQuery("UPDATE subscription_type").WithArgs(tierID, repoTestAuthorID).
+		WillReturnRows(pgxmock.NewRows([]string{"retired_at", "updated_at"}).
+			AddRow(&archivedAt, repoTestTime))
 	repoExpectCommit(pool)
 
 	got, err := repo.UpdateSubscriptionTier(context.Background(), repoTestAuthorID, tierID, req)
@@ -602,7 +599,7 @@ func TestMonetizationRepository_UpdateSubscriptionTier_AllowsArchiveAtMatchingPr
 		AuthorID:    repoTestAuthorID,
 		Name:        req.Name,
 		Description: req.Description,
-		PriceMinor:  req.PriceMinor,
+		PriceMinor:  50000,
 		Currency:    subscriptionTierCurrency,
 		ArchivedAt:  &archivedAt,
 		CreatedAt:   repoTestTime,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
@@ -226,6 +227,25 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			expectedStatus: models.StatusFailed,
 		},
 		{
+			name: "Not found charge fails attempt with a default reason",
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				repo.EXPECT().StartAttempt(mock.Anything, orderID).
+					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
+				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
+					Status: paymentprovider.ChargeNotFound,
+				}, nil)
+				repo.EXPECT().FailAttempt(
+					mock.Anything,
+					orderID,
+					attemptID,
+					"payment attempt not found by provider",
+				).Return(nil)
+				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
+					Return(order(models.StatusFailed), nil).Once()
+			},
+			expectedStatus: models.StatusFailed,
+		},
+		{
 			name: "Fail attempt error is mapped",
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				repo.EXPECT().StartAttempt(mock.Anything, orderID).
@@ -284,6 +304,38 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+func TestPaymentUsecase_ReconcileNotFoundAttempt(t *testing.T) {
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	provider := mock_pkg_payment_provider.NewMockProvider(t)
+	uc := newPaymentUsecase(t, repo, provider)
+
+	repo.EXPECT().GetProcessingAttempts(mock.Anything, 25).
+		Return([]dto.AttemptToReconcile{{ID: attemptID, OrderID: orderID}}, nil)
+	provider.EXPECT().GetPaymentStatus(mock.Anything, attemptID).
+		Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil)
+	repo.EXPECT().FailAttempt(mock.Anything, orderID, attemptID, "payment attempt not found by provider").Return(nil)
+
+	reconciled, err := uc.ReconcileProcessingAttempts(context.Background(), 25)
+
+	require.NoError(t, err)
+	require.Equal(t, 1, reconciled)
+}
+
+func TestPaymentUsecase_CancelExpiredOrders(t *testing.T) {
+	const limit = 25
+	const processingAttemptTimeout = 10 * time.Minute
+
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	provider := mock_pkg_payment_provider.NewMockProvider(t)
+	repo.EXPECT().CancelExpiredOrders(mock.Anything, limit, processingAttemptTimeout).Return(3, nil)
+	uc := newPaymentUsecase(t, repo, provider)
+
+	count, err := uc.CancelExpiredOrders(context.Background(), limit, processingAttemptTimeout)
+
+	require.NoError(t, err)
+	require.Equal(t, 3, count)
 }
 
 func TestPaymentUsecase_Pay_RepoErrorMapping(t *testing.T) {

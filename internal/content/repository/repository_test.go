@@ -29,10 +29,12 @@ var (
 	technicalErr  = errors.New("post storage unavailable")
 	likeTxOptions = pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
-	createPostQuery    = testutils.SQLInOrder("INSERT INTO post (author_id, title, body, status, published_at)", "RETURNING id")
-	getPostQuery       = testutils.SQLInOrder("FROM post p", "WHERE p.id = $2", "AND (p.status = 'published' OR p.author_id = $1)")
-	updatePostQuery    = testutils.SQLInOrder("UPDATE post SET", "WHERE id = $1 AND author_id = $2 AND updated_at = $6")
+	createPostQuery    = testutils.SQLInOrder("INSERT INTO post (author_id, title, body, status, published_at, publication_ends_at)", "RETURNING id")
+	getPostQuery       = testutils.SQLInOrder("FROM post p", "WHERE p.id = $2", "p.author_id = $1 OR", "p.status = 'published'", "p.publication_ends_at > statement_timestamp()")
+	updatePostQuery    = testutils.SQLInOrder("UPDATE post SET", "publication_ends_at = $7", "WHERE id = $1 AND author_id = $2", "END = $6")
 	postVersionQuery   = testutils.SQLInOrder("SELECT author_id, updated_at FROM post WHERE id = $1")
+	deletePostAccess   = testutils.SQLInOrder("DELETE FROM post_access WHERE post_id = $1")
+	deletePostStages   = testutils.SQLInOrder("DELETE FROM post_access_stage WHERE post_id = $1")
 	deletePostQuery    = testutils.SQLInOrder("DELETE FROM post WHERE id = $1 AND author_id = $2")
 	availablePostQuery = testutils.SQLInOrder("SELECT p.author_id", "WHERE p.id = $2", "AND p.status = 'published'", "FOR KEY SHARE OF p")
 	insertLikeQuery    = testutils.SQLInOrder("INSERT INTO post_like (post_id, user_id)", "ON CONFLICT (post_id, user_id) DO NOTHING", "RETURNING id")
@@ -81,29 +83,33 @@ func listMethods() []listMethod {
 	var methods []listMethod
 
 	methods = append(methods, timed("GetMyNewPosts",
-		testutils.SQLInOrder("WHERE p.status = 'published'", "(p.published_at, p.id) < ($2::timestamptz, $3::uuid)",
-			"AND p.author_id = $1", "ORDER BY p.published_at DESC, p.id DESC", "LIMIT $4"),
+		testutils.SQLInOrder("WHERE p.author_id = $1", "AND p.status = 'published'",
+			"p.publication_ends_at > statement_timestamp()", "(p.published_at, p.id) < ($2::timestamptz, $3::uuid)",
+			"ORDER BY p.published_at DESC, p.id DESC", "LIMIT $4"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error) {
 			return r.GetMyNewPosts
 		})...)
 
 	methods = append(methods, timed("GetMyOldPosts",
-		testutils.SQLInOrder("WHERE p.status = 'published'", "(p.published_at, p.id) > ($2::timestamptz, $3::uuid)",
-			"AND p.author_id = $1", "ORDER BY p.published_at, p.id", "LIMIT $4"),
+		testutils.SQLInOrder("WHERE p.author_id = $1", "AND p.status = 'published'",
+			"p.publication_ends_at > statement_timestamp()", "(p.published_at, p.id) > ($2::timestamptz, $3::uuid)",
+			"ORDER BY p.published_at, p.id", "LIMIT $4"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error) {
 			return r.GetMyOldPosts
 		})...)
 
 	methods = append(methods, timed("GetMyNewDrafts",
-		testutils.SQLInOrder("p.updated_at", "WHERE p.status = 'draft'", "(p.updated_at, p.id) < ($2::timestamptz, $3::uuid)",
-			"AND p.author_id = $1", "ORDER BY p.updated_at DESC, p.id DESC", "LIMIT $4"),
+		testutils.SQLInOrder("p.updated_at", "WHERE p.author_id = $1", "p.status = 'draft'",
+			"p.publication_ends_at <= statement_timestamp()", "(p.updated_at, p.id) < ($2::timestamptz, $3::uuid)",
+			"ORDER BY p.updated_at DESC, p.id DESC", "LIMIT $4"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error) {
 			return r.GetMyNewDrafts
 		})...)
 
 	methods = append(methods, timed("GetMyOldDrafts",
-		testutils.SQLInOrder("p.updated_at", "WHERE p.status = 'draft'", "(p.updated_at, p.id) > ($2::timestamptz, $3::uuid)",
-			"AND p.author_id = $1", "ORDER BY p.updated_at, p.id", "LIMIT $4"),
+		testutils.SQLInOrder("p.updated_at", "WHERE p.author_id = $1", "p.status = 'draft'",
+			"p.publication_ends_at <= statement_timestamp()", "(p.updated_at, p.id) > ($2::timestamptz, $3::uuid)",
+			"ORDER BY p.updated_at, p.id", "LIMIT $4"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error) {
 			return r.GetMyOldDrafts
 		})...)
@@ -125,9 +131,9 @@ func listMethods() []listMethod {
 		})...)
 
 	methods = append(methods, popular("GetMyPopularPosts",
-		testutils.SQLInOrder("WHERE p.status = 'published'",
+		testutils.SQLInOrder("WHERE p.author_id = $1", "AND p.status = 'published'", "p.publication_ends_at > statement_timestamp()",
 			"(p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid)",
-			"AND p.author_id = $1", "ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC", "LIMIT $5"),
+			"ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC", "LIMIT $5"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.PopularPostsCursor, int) ([]*dto.PostPreview, error) {
 			return r.GetMyPopularPosts
 		})...)
@@ -172,8 +178,14 @@ func TestRepository_CreatePost_Success(t *testing.T) {
 
 	post := models.Post{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
 	repo, pool := newRepository(t)
-	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.Status).
+	pool.ExpectBeginTx(likeTxOptions)
+	pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.Status, post.Access.PublicationEndsAt).
 		WillReturnRows(pgxmock.NewRows(createdPostIDColumn).AddRow(postID))
+	pool.ExpectExec(deletePostAccess).WithArgs(postID).
+		WillReturnResult(pgxmock.NewResult("DELETE", 0))
+	pool.ExpectExec(deletePostStages).WithArgs(postID).
+		WillReturnResult(pgxmock.NewResult("DELETE", 0))
+	testutils.ExpectTxCommitted(pool)
 
 	got, err := repo.CreatePost(context.Background(), &postUserID, post)
 
@@ -199,7 +211,11 @@ func TestRepository_CreatePost_Errors(t *testing.T) {
 
 			post := models.Post{Title: "Мой первый пост", Body: "Текст поста", Status: "draft"}
 			repo, pool := newRepository(t)
-			pool.ExpectQuery(createPostQuery).WithArgs(&postUserID, post.Title, post.Body, post.Status).WillReturnError(tt.dbErr)
+			pool.ExpectBeginTx(likeTxOptions)
+			pool.ExpectQuery(createPostQuery).
+				WithArgs(&postUserID, post.Title, post.Body, post.Status, post.Access.PublicationEndsAt).
+				WillReturnError(tt.dbErr)
+			pool.ExpectRollback()
 
 			got, err := repo.CreatePost(context.Background(), &postUserID, post)
 
@@ -354,7 +370,8 @@ func TestRepository_UpdatePost(t *testing.T) {
 
 	post := models.Post{ID: postID, Title: "Новый заголовок", Body: "Новый текст", Status: "published"}
 	notUpdated := func(pool pgxmock.PgxPoolIface) {
-		pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime).
+		pool.ExpectExec(updatePostQuery).
+			WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime, post.Access.PublicationEndsAt).
 			WillReturnResult(pgxmock.NewResult("UPDATE", 0))
 	}
 	currentVersion := func(pool pgxmock.PgxPoolIface, authorID uuid.UUID, updatedAt time.Time) {
@@ -370,14 +387,20 @@ func TestRepository_UpdatePost(t *testing.T) {
 		{
 			name: "actual version",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime).
+				pool.ExpectExec(updatePostQuery).
+					WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime, post.Access.PublicationEndsAt).
 					WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				pool.ExpectExec(deletePostAccess).WithArgs(post.ID).
+					WillReturnResult(pgxmock.NewResult("DELETE", 0))
+				pool.ExpectExec(deletePostStages).WithArgs(post.ID).
+					WillReturnResult(pgxmock.NewResult("DELETE", 0))
 			},
 		},
 		{
 			name: "check constraint",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime).
+				pool.ExpectExec(updatePostQuery).
+					WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime, post.Access.PublicationEndsAt).
 					WillReturnError(testutils.PgError("23514"))
 			},
 			wantErr: models.ErrPostValidation,
@@ -385,7 +408,8 @@ func TestRepository_UpdatePost(t *testing.T) {
 		{
 			name: "update storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(updatePostQuery).WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime).
+				pool.ExpectExec(updatePostQuery).
+					WithArgs(post.ID, &postUserID, post.Title, post.Body, post.Status, postTime, post.Access.PublicationEndsAt).
 					WillReturnError(technicalErr)
 			},
 			wantErr: technicalErr,
@@ -427,7 +451,13 @@ func TestRepository_UpdatePost(t *testing.T) {
 			t.Parallel()
 
 			repo, pool := newRepository(t)
+			pool.ExpectBeginTx(likeTxOptions)
 			tt.expect(pool)
+			if tt.wantErr != nil {
+				testutils.ExpectTxRolledBack(pool)
+			} else {
+				testutils.ExpectTxCommitted(pool)
+			}
 
 			err := repo.UpdatePost(context.Background(), &postUserID, post, postTime)
 

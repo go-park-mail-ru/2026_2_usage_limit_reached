@@ -43,7 +43,7 @@ func (m *MockProvider) GetPaymentStatus(_ context.Context, attemptID uuid.UUID) 
 	m.mu.RUnlock()
 
 	if !ok {
-		return provider.ChargeResult{Status: provider.ChargePending}, nil
+		return provider.ChargeResult{Status: provider.ChargeNotFound}, nil
 	}
 
 	return result, nil

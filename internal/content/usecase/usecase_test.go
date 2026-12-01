@@ -33,7 +33,10 @@ var (
 	timedCursor   = &dto.TimedPostsCursor{PublishedOrUpdatedAt: postTime, PostID: postID}
 	popularCursor = &dto.PopularPostsCursor{Likes: 10, PublishedAt: postTime, PostID: postID}
 	postRequest   = dto.PostRequest{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
-	postModel     = models.Post{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
+	postModel     = models.Post{
+		Title: "Мой первый пост", Body: "Текст поста", Status: "published",
+		Access: models.PostAccess{Schedule: []models.AccessStage{}},
+	}
 )
 
 type noopMonetizationClient struct{}
@@ -547,7 +550,8 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 	t.Parallel()
 
 	technicalErr := errors.New("post storage unavailable")
-	updated := models.Post{ID: postID, Title: postModel.Title, Body: postModel.Body, Status: postModel.Status}
+	updated := postModel
+	updated.ID = postID
 
 	tests := []struct {
 		name    string
@@ -566,6 +570,8 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 			t.Parallel()
 
 			repo := mock_content_usecase.NewMockRepository(t)
+			repo.EXPECT().GetPostAccess(mock.Anything, &postUserID, postID).
+				Return(&models.PostAccess{Schedule: []models.AccessStage{}}, nil).Once()
 			repo.EXPECT().UpdatePost(mock.Anything, &postUserID, updated, postTime).Return(tt.repoErr)
 
 			uc := newTestContentUsecase(repo)

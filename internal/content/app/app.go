@@ -57,7 +57,7 @@ func Run(configPath string) error {
 	defer identityConn.Close()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
-	contentUc := contentuc.New(postRepo, identityClient, postSanitizer, valid, cfg.S3.PublicPath, appLogger)
+	contentUc := contentuc.New(postRepo, identityClient, postSanitizer, valid, appLogger)
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 

@@ -31,6 +31,23 @@ services:
     command: ["-path=/migrations", "-database=${MIGRATE_DATABASE_URL}", "up"]
     restart: "no"
 
+  post-search-backfill:
+    build:
+      context: .
+      dockerfile: deployments/content/Dockerfile
+    entrypoint: ["/app/backfill-search-text"]
+    command: ["--config-file", "/etc/app/config.yaml"]
+    env_file:
+      - .env
+    profiles:
+      - backfill
+    depends_on:
+      db_migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./configs/content.yaml:/etc/app/config.yaml:ro
+    restart: "no"
+
   seaweedfs:
     image: chrislusf/seaweedfs:4.48
     # mini запускает master, volume, filer и S3 в одном процессе, бакет S3_BUCKET создаётся при старте

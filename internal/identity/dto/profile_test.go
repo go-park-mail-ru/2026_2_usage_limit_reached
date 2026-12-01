@@ -36,7 +36,9 @@ func TestUpdateProfileRequest_Validate(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "Valid", req: dto.UpdateProfileRequest{Nickname: "Nick"}},
+		{name: "Valid with author", req: dto.UpdateProfileRequest{Nickname: "Nick", Author: &dto.AuthorCreateRequest{Bio: "Пишу о книгах"}}},
 		{name: "Empty nickname", req: dto.UpdateProfileRequest{Nickname: "  "}, wantErr: true},
+		{name: "Invalid author bio", req: dto.UpdateProfileRequest{Nickname: "Nick", Author: &dto.AuthorCreateRequest{Bio: ""}}, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -57,11 +59,11 @@ func TestToProfileResponse(t *testing.T) {
 	avatar := "/media/avatars/ivan.png"
 
 	t.Run("Nil profile", func(t *testing.T) {
-		require.Nil(t, dto.ToProfileResponse(nil, &avatar))
+		require.Nil(t, dto.ToProfileResponse(nil, &avatar, nil))
 	})
 
 	t.Run("Profile without avatar", func(t *testing.T) {
-		got := dto.ToProfileResponse(newProfile(), nil)
+		got := dto.ToProfileResponse(newProfile(), nil, nil)
 
 		require.Equal(t, "ivan@gmail.com", got.User.Email)
 		require.Equal(t, "ivan001", got.User.Username)
@@ -69,11 +71,19 @@ func TestToProfileResponse(t *testing.T) {
 	})
 
 	t.Run("Profile with avatar", func(t *testing.T) {
-		got := dto.ToProfileResponse(newProfile(), &avatar)
+		got := dto.ToProfileResponse(newProfile(), &avatar, nil)
 
 		require.Equal(t, profileUserID, got.User.ID)
 		require.Equal(t, profileTime, got.User.CreatedAt)
 		require.Equal(t, &avatar, got.User.AvatarURL)
+	})
+
+	t.Run("Profile with author block", func(t *testing.T) {
+		author := &dto.AuthorResponse{Bio: "Пишу о книгах"}
+
+		got := dto.ToProfileResponse(newProfile(), nil, author)
+
+		require.Equal(t, author, got.Author)
 	})
 }
 
@@ -81,11 +91,11 @@ func TestToPublicProfileResponse(t *testing.T) {
 	avatar := "/media/avatars/ivan.png"
 
 	t.Run("Nil profile", func(t *testing.T) {
-		require.Nil(t, dto.ToPublicProfileResponse(nil, &avatar))
+		require.Nil(t, dto.ToPublicProfileResponse(nil, &avatar, nil))
 	})
 
 	t.Run("Public response has no email", func(t *testing.T) {
-		got := dto.ToPublicProfileResponse(newProfile(), &avatar)
+		got := dto.ToPublicProfileResponse(newProfile(), &avatar, nil)
 
 		require.Equal(t, dto.PublicProfileUserResponse{
 			ID:        profileUserID,

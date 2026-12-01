@@ -179,7 +179,7 @@ func (uc *MonetizationUsecase) CreateSubscription(
 		return nil, ErrValidation
 	}
 	if readerID == req.AuthorID {
-		return nil, ErrForbidden
+		return nil, mapRepoError("create subscription", models.ErrSelfSubscription)
 	}
 	if err := req.Validate(uc.validator); err != nil {
 		return nil, fmt.Errorf("create subscription: %w: %w", ErrValidation, err)

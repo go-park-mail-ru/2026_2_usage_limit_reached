@@ -216,6 +216,7 @@ func TestMonetizationRepository_CreateSubscriptionTier_DuplicateActivePrice(t *t
 
 	require.Nil(t, got)
 	require.ErrorIs(t, err, models.ErrSubscriptionTierConflict)
+	require.ErrorIs(t, err, models.ErrSubscriptionTierPriceTaken)
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 
@@ -473,6 +474,14 @@ func TestMonetizationRepository_UpdateSubscriptionTier_ChangesPriceWithoutReorde
 		billingPlanIntervalCount30,
 		subscriptionTierCurrency,
 		req.PriceMinor,
+	).WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(false))
+	pool.ExpectQuery("SELECT EXISTS").WithArgs(
+		repoTestAuthorID,
+		tierID,
+		billingPlanIntervalUnitDay,
+		billingPlanIntervalCount30,
+		subscriptionTierCurrency,
+		req.PriceMinor,
 		int64(50000),
 	).WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(false))
 	pool.ExpectExec("UPDATE billing_plan").WithArgs(req.PriceMinor, planID).
@@ -516,12 +525,16 @@ func TestMonetizationRepository_UpdateSubscriptionTier_RejectsArchivedTier(t *te
 		WillReturnRows(pgxmock.NewRows([]string{
 			"id", "author_id", "name", "description", "retired_at", "created_at", "updated_at",
 		}).AddRow(tierID, repoTestAuthorID, "Bronze", "Bronze tier", &archivedAt, repoTestTime, repoTestTime))
+	pool.ExpectQuery("FROM billing_plan").WithArgs(
+		tierID, billingPlanIntervalUnitDay, billingPlanIntervalCount30, subscriptionTierCurrency,
+	).WillReturnRows(pgxmock.NewRows([]string{"id", "amount_minor", "currency"}).
+		AddRow(uuid.New(), int64(50000), subscriptionTierCurrency))
 	repoExpectRollback(pool)
 
 	got, err := repo.UpdateSubscriptionTier(context.Background(), repoTestAuthorID, tierID, req)
 
 	require.Nil(t, got)
-	require.ErrorIs(t, err, models.ErrSubscriptionTierConflict)
+	require.ErrorIs(t, err, models.ErrSubscriptionTierArchived)
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 
@@ -553,6 +566,14 @@ func TestMonetizationRepository_UpdateSubscriptionTier_RejectsReorderingPrice(t 
 		billingPlanIntervalCount30,
 		subscriptionTierCurrency,
 		req.PriceMinor,
+	).WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(false))
+	pool.ExpectQuery("SELECT EXISTS").WithArgs(
+		repoTestAuthorID,
+		tierID,
+		billingPlanIntervalUnitDay,
+		billingPlanIntervalCount30,
+		subscriptionTierCurrency,
+		req.PriceMinor,
 		int64(50000),
 	).WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(true))
 	repoExpectRollback(pool)
@@ -561,6 +582,43 @@ func TestMonetizationRepository_UpdateSubscriptionTier_RejectsReorderingPrice(t 
 
 	require.Nil(t, got)
 	require.ErrorIs(t, err, models.ErrSubscriptionTierConflict)
+	require.ErrorIs(t, err, models.ErrSubscriptionTierPriceOutOfOrder)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestMonetizationRepository_UpdateSubscriptionTier_RepeatedArchive(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newPaymentRepositoryTest(t)
+	tierID := uuid.New()
+	planID := uuid.New()
+	req := dto.UpdateSubscriptionTierRequest{Status: dto.TierStatusArchived}
+	archivedAt := repoTestTime
+	repoExpectBegin(pool)
+	pool.ExpectQuery("FROM subscription_type").WithArgs(tierID, repoTestAuthorID).
+		WillReturnRows(pgxmock.NewRows([]string{
+			"id", "author_id", "name", "description", "retired_at", "created_at", "updated_at",
+		}).AddRow(tierID, repoTestAuthorID, "Bronze", "Bronze tier", &archivedAt, repoTestTime, repoTestTime))
+	pool.ExpectQuery("FROM billing_plan").WithArgs(
+		tierID, billingPlanIntervalUnitDay, billingPlanIntervalCount30, subscriptionTierCurrency,
+	).WillReturnRows(pgxmock.NewRows([]string{"id", "amount_minor", "currency"}).
+		AddRow(planID, int64(50000), subscriptionTierCurrency))
+	repoExpectCommit(pool)
+
+	got, err := repo.UpdateSubscriptionTier(context.Background(), repoTestAuthorID, tierID, req)
+
+	require.NoError(t, err)
+	require.Equal(t, &models.SubscriptionTier{
+		ID:          tierID,
+		AuthorID:    repoTestAuthorID,
+		Name:        "Bronze",
+		Description: "Bronze tier",
+		PriceMinor:  50000,
+		Currency:    subscriptionTierCurrency,
+		ArchivedAt:  &archivedAt,
+		CreatedAt:   repoTestTime,
+		UpdatedAt:   repoTestTime,
+	}, got)
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 

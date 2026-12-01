@@ -10,6 +10,12 @@ import (
 	"github.com/google/uuid"
 )
 
+var (
+	ErrInvalidTierName        = errors.New("invalid tier name")
+	ErrInvalidTierDescription = errors.New("invalid tier description")
+	ErrInvalidTierPrice       = errors.New("invalid tier price")
+)
+
 const (
 	TierStatusOpen     = "open"
 	TierStatusArchived = "archived"
@@ -49,13 +55,13 @@ type CreateSubscriptionTierRequest struct {
 func (r CreateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	errs := make([]error, 0)
 	if !v.IsValidSubscriptionTierName(r.Name) {
-		errs = append(errs, fmt.Errorf("invalid tier name"))
+		errs = append(errs, ErrInvalidTierName)
 	}
 	if !v.IsValidSubscriptionTierDescription(r.Description) {
-		errs = append(errs, fmt.Errorf("invalid tier description"))
+		errs = append(errs, ErrInvalidTierDescription)
 	}
-	if !v.IsValidPaymentAmountMinor(r.PriceMinor) || !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
-		errs = append(errs, fmt.Errorf("invalid tier price"))
+	if !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
+		errs = append(errs, ErrInvalidTierPrice)
 	}
 	if len(errs) == 0 {
 		return nil
@@ -78,13 +84,13 @@ func (r UpdateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	}
 	if r.Status == TierStatusOpen {
 		if !v.IsValidSubscriptionTierName(r.Name) {
-			errs = append(errs, fmt.Errorf("invalid tier name"))
+			errs = append(errs, ErrInvalidTierName)
 		}
 		if !v.IsValidSubscriptionTierDescription(r.Description) {
-			errs = append(errs, fmt.Errorf("invalid tier description"))
+			errs = append(errs, ErrInvalidTierDescription)
 		}
-		if !v.IsValidPaymentAmountMinor(r.PriceMinor) || !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
-			errs = append(errs, fmt.Errorf("invalid tier price"))
+		if !v.IsValidSubscriptionTierPriceMinor(r.PriceMinor) {
+			errs = append(errs, ErrInvalidTierPrice)
 		}
 	}
 	if len(errs) == 0 {

@@ -132,7 +132,7 @@ func userPopular(name, query string, method userPopularFunc) []listMethod {
 
 func expectAvailablePost(pool pgxmock.PgxPoolIface, authorID uuid.UUID) {
 	pool.ExpectBeginTx(likeTxOptions)
-	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID).
+	pool.ExpectQuery(availablePostQuery).WithArgs(postID).
 		WillReturnRows(pgxmock.NewRows(authorIDColumn).AddRow(authorID))
 }
 

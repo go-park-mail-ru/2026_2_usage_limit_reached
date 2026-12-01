@@ -11,6 +11,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -59,7 +60,7 @@ func (r *MonetizationRepository) CreateSubscriptionTier(ctx context.Context, aut
 			return fmt.Errorf("check active subscription tier price: %w", err)
 		}
 		if activePriceExists {
-			return models.ErrSubscriptionTierConflict
+			return subscriptionTierConflict(models.ErrSubscriptionTierPriceTaken)
 		}
 
 		const insertTier = `
@@ -123,10 +124,6 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			}
 			return fmt.Errorf("get subscription tier for update: %w", err)
 		}
-		if tier.ArchivedAt != nil {
-			return models.ErrSubscriptionTierConflict
-		}
-
 		const selectPlan = `
 			SELECT id, amount_minor, currency
 			FROM billing_plan
@@ -153,6 +150,14 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			return fmt.Errorf("get subscription tier billing plan: %w", err)
 		}
 
+		if tier.ArchivedAt != nil {
+			if req.Status != dto.TierStatusArchived {
+				return subscriptionTierConflict(models.ErrSubscriptionTierArchived)
+			}
+			tier.PriceMinor = previousPrice
+			return nil
+		}
+
 		if req.Status == dto.TierStatusArchived {
 			const updateTier = `
 				UPDATE subscription_type
@@ -169,7 +174,7 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			return nil
 		}
 
-		const checkPriceOrder = `
+		const checkActivePrice = `
 			SELECT EXISTS (
 				SELECT 1
 				FROM billing_plan bp
@@ -181,11 +186,30 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 					AND bp.interval_unit = $3
 					AND bp.interval_count = $4
 					AND bp.currency = $5
-					AND (
-						bp.amount_minor = $6
-						OR ($7::bigint < bp.amount_minor AND $6::bigint >= bp.amount_minor)
-						OR ($7::bigint > bp.amount_minor AND $6::bigint <= bp.amount_minor)
-					)
+					AND bp.amount_minor = $6
+			)
+		`
+		var activePriceExists bool
+		if err := tx.QueryRow(ctx, checkActivePrice, authorID, tierID, billingPlanIntervalUnitDay, billingPlanIntervalCount30, subscriptionTierCurrency, req.PriceMinor).Scan(&activePriceExists); err != nil {
+			return fmt.Errorf("check active subscription tier price: %w", err)
+		}
+		if activePriceExists {
+			return subscriptionTierConflict(models.ErrSubscriptionTierPriceTaken)
+		}
+
+		const checkPriceOrder = `
+			SELECT EXISTS (
+				SELECT 1
+				FROM billing_plan bp
+				JOIN subscription_type st ON st.id = bp.subscription_type_id
+				WHERE st.author_id = $1
+					AND st.id <> $2
+					AND bp.retired_at IS NULL
+					AND bp.interval_unit = $3
+					AND bp.interval_count = $4
+					AND bp.currency = $5
+					AND (($7::bigint < bp.amount_minor AND $6::bigint >= bp.amount_minor)
+						OR ($7::bigint > bp.amount_minor AND $6::bigint <= bp.amount_minor))
 			)
 		`
 
@@ -202,7 +226,7 @@ func (r *MonetizationRepository) UpdateSubscriptionTier(ctx context.Context, aut
 			return fmt.Errorf("check subscription tier price order: %w", err)
 		}
 		if changesOrder {
-			return models.ErrSubscriptionTierConflict
+			return subscriptionTierConflict(models.ErrSubscriptionTierPriceOutOfOrder)
 		}
 
 		if req.PriceMinor != previousPrice {
@@ -249,6 +273,10 @@ func mapSubscriptionTierConstraintError(err error, authorReference bool) error {
 	parsedErr := postgres.ParseError(err)
 	switch {
 	case errors.Is(parsedErr, postgres.ErrUniqViolation):
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.ConstraintName == "uk_subscription_type_active_name" {
+			return errors.Join(models.ErrSubscriptionTierConflict, models.ErrSubscriptionTierNameTaken)
+		}
 		return models.ErrSubscriptionTierConflict
 	case errors.Is(parsedErr, postgres.ErrCheckViolation):
 		return models.ErrSubscriptionTierValidation
@@ -257,6 +285,10 @@ func mapSubscriptionTierConstraintError(err error, authorReference bool) error {
 	default:
 		return err
 	}
+}
+
+func subscriptionTierConflict(reason error) error {
+	return errors.Join(models.ErrSubscriptionTierConflict, reason)
 }
 
 func (r *MonetizationRepository) GetSubscriptionTiers(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) ([]*models.SubscriptionTier, error) {

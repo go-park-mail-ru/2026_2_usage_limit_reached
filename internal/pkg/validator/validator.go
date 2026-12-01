@@ -101,6 +101,8 @@ type SubscriptionTierRules struct {
 	MinNameLen        int             `mapstructure:"min_name_len"`
 	MaxNameLen        int             `mapstructure:"max_name_len"`
 	MaxDescriptionLen int             `mapstructure:"max_description_len"`
+	MinPriceMinor     int64           `mapstructure:"min_price_minor"`
+	MaxPriceMinor     int64           `mapstructure:"max_price_minor"`
 	PriceStepMinor    int64           `mapstructure:"price_step_minor"`
 	AllowedStatuses   map[string]bool `mapstructure:"allowed_statuses"`
 }
@@ -182,7 +184,9 @@ func DefaultConfig() ValidationConfig {
 			MinNameLen:        3,
 			MaxNameLen:        64,
 			MaxDescriptionLen: 1000,
-			PriceStepMinor:    1,
+			MinPriceMinor:     100,
+			MaxPriceMinor:     99999900,
+			PriceStepMinor:    100,
 			AllowedStatuses:   map[string]bool{subscriptionStatusOpen: true, subscriptionsStatusArchived: true},
 		},
 	}
@@ -291,6 +295,12 @@ func (c ValidationConfig) Validate() error {
 	}
 	if c.SubscriptionTier.PriceStepMinor <= 0 {
 		errs = append(errs, fmt.Errorf("validator: subscription_tier.price_step_minor must be positive, got %d", c.SubscriptionTier.PriceStepMinor))
+	}
+	if c.SubscriptionTier.MinPriceMinor <= 0 {
+		errs = append(errs, fmt.Errorf("validator: subscription_tier.min_price_minor must be positive, got %d", c.SubscriptionTier.MinPriceMinor))
+	}
+	if c.SubscriptionTier.MaxPriceMinor < c.SubscriptionTier.MinPriceMinor {
+		errs = append(errs, fmt.Errorf("validator: subscription_tier.max_price_minor (%d) < subscription_tier.min_price_minor (%d)", c.SubscriptionTier.MaxPriceMinor, c.SubscriptionTier.MinPriceMinor))
 	}
 	if c.SubscriptionTier.MinNameLen > c.SubscriptionTier.MaxNameLen {
 		errs = append(errs, fmt.Errorf("validator: subscription_tier.min_name_len (%d) > subscription_tier.max_name_len (%d)", c.SubscriptionTier.MinNameLen, c.SubscriptionTier.MaxNameLen))
@@ -492,12 +502,12 @@ func (v Validator) IsValidSubscriptionTierName(name string) bool {
 
 func (v Validator) IsValidSubscriptionTierDescription(description string) bool {
 	description = strings.TrimSpace(description)
-	return len(description) > 0 && utf8.RuneCountInString(description) <= v.cfg.SubscriptionTier.MaxDescriptionLen
+	return utf8.RuneCountInString(description) <= v.cfg.SubscriptionTier.MaxDescriptionLen
 }
 
 func (v Validator) IsValidSubscriptionTierPriceMinor(priceMinor int64) bool {
 	rules := v.cfg.SubscriptionTier
-	return priceMinor%rules.PriceStepMinor == 0
+	return priceMinor >= rules.MinPriceMinor && priceMinor <= rules.MaxPriceMinor && priceMinor%rules.PriceStepMinor == 0
 }
 
 func (v Validator) IsValidSubscriptionTierStatus(status string) bool {

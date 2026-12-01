@@ -19,8 +19,8 @@ type PaymentRepository interface {
 	StartAttempt(ctx context.Context, orderID uuid.UUID) (*models.PaymentOrder, *models.PaymentAttempt, bool, error)
 	CompleteSuccessfulAttempt(ctx context.Context, attempt dto.AttemptToComplete) (bool, error)
 	FailAttempt(ctx context.Context, orderID, attemptID uuid.UUID, reason string) error
-	GetProcessingAttempts(ctx context.Context) ([]dto.AttemptToReconcile, error)
-	CancelExpiredOrders(ctx context.Context, limit int) (int, error)
+	GetProcessingAttempts(ctx context.Context, limit int) ([]dto.AttemptToReconcile, error)
+	CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error)
 	RefundPaidOrder(ctx context.Context, orderID uuid.UUID, reason string) error
 }
 
@@ -86,8 +86,8 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (stri
 	return string(final.Status), nil
 }
 
-func (uc *MonetizationUsecase) ReconcileProcessingAttempts(ctx context.Context) (int, error) {
-	attempts, err := uc.paymentRepo.GetProcessingAttempts(ctx)
+func (uc *MonetizationUsecase) ReconcileProcessingAttempts(ctx context.Context, limit int) (int, error) {
+	attempts, err := uc.paymentRepo.GetProcessingAttempts(ctx, limit)
 	if err != nil {
 		return 0, mapRepoError("get processing attempts", err)
 	}
@@ -123,8 +123,8 @@ func (uc *MonetizationUsecase) ReconcileProcessingAttempts(ctx context.Context) 
 	return reconciled, errors.Join(reconcileErrors...)
 }
 
-func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int) (int, error) {
-	count, err := uc.paymentRepo.CancelExpiredOrders(ctx, limit)
+func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error) {
+	count, err := uc.paymentRepo.CancelExpiredOrders(ctx, limit, processingAttemptTimeout)
 	if err != nil {
 		return 0, mapRepoError("cancel expired orders", err)
 	}
@@ -151,10 +151,14 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 			return mapRepoError("complete attempt", err)
 		}
 
-	case paymentProvider.ChargeFailed:
+	case paymentProvider.ChargeFailed, paymentProvider.ChargeNotFound:
 		reason := strings.TrimSpace(res.FailureReason)
 		if reason == "" {
-			reason = "payment rejected by provider"
+			if res.Status == paymentProvider.ChargeNotFound {
+				reason = "payment attempt not found by provider"
+			} else {
+				reason = "payment rejected by provider"
+			}
 		}
 
 		if err := uc.paymentRepo.FailAttempt(ctx, orderID, attemptID, reason); err != nil {

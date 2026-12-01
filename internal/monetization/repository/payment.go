@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
@@ -20,8 +21,7 @@ const (
 	reasonOrderExpired     = "order_expired"
 	reasonAmountMismatch   = "amount_mismatch"
 
-	defaultPaymentProvider    = "mock"
-	defaultExpiredOrdersLimit = 100
+	defaultPaymentProvider = "mock"
 )
 
 func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, req dto.CreateDonationWithPayment) (*models.Donation, *models.PaymentOrder, error) {
@@ -710,19 +710,21 @@ func (r *MonetizationRepository) makeRefund(ctx context.Context, tx pgx.Tx, atte
 	return nil
 }
 
-func (r *MonetizationRepository) GetProcessingAttempts(ctx context.Context) ([]dto.AttemptToReconcile, error) {
+func (r *MonetizationRepository) GetProcessingAttempts(ctx context.Context, limit int) ([]dto.AttemptToReconcile, error) {
 	const query = `
 		SELECT id, payment_order_id
 		FROM payment_attempt
 		WHERE status = 'processing'
+			AND updated_at < now() - interval '1 minute'
 		ORDER BY created_at, id
+		LIMIT $1
 	`
 
 	r.logger.DebugContext(ctx, "executing query",
 		slog.String("op", "get processing attempts"),
 	)
 
-	rows, err := r.pool.Query(ctx, query)
+	rows, err := r.pool.Query(ctx, query, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get processing attempts: query: %w", err)
 	}
@@ -855,12 +857,12 @@ func markAttemptFailed(ctx context.Context, tx pgx.Tx, orderID, attemptID uuid.U
 	return changeAttemptStatus(ctx, tx, orderID, attemptID, models.AttemptStatusFailed, reason)
 }
 
-func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit int) (int, error) {
-	if limit <= 0 {
-		limit = defaultExpiredOrdersLimit
-	}
-
+func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error) {
 	var canceledCount int
+
+	r.logger.DebugContext(ctx, "executing transaction",
+		slog.String("op", "cancel expired orders"),
+	)
 
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		const query = `
@@ -874,13 +876,14 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 					FROM payment_attempt pa
 					WHERE pa.payment_order_id = po.id
 						AND pa.status = 'processing'
+						AND pa.updated_at > now() - ($1 * interval '1 second')
 				)
 			ORDER BY po.expires_at, po.id
-			LIMIT $1
+			LIMIT $2
 			FOR UPDATE OF po SKIP LOCKED
         `
 
-		rows, err := tx.Query(ctx, query, limit)
+		rows, err := tx.Query(ctx, query, processingAttemptTimeout.Seconds(), limit)
 		if err != nil {
 			return fmt.Errorf("get expired payment orders: %w", err)
 		}

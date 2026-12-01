@@ -9,19 +9,21 @@ import (
 )
 
 type PaymentWorker interface {
-	ReconcileProcessingAttempts(ctx context.Context) (int, error)
-	CancelExpiredOrders(ctx context.Context, limit int) (int, error)
+	ReconcileProcessingAttempts(ctx context.Context, limit int) (int, error)
+	CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error)
 }
 
 type Config struct {
-	Interval  time.Duration `mapstructure:"interval"`
-	BatchSize int           `mapstructure:"batch_size"`
+	Interval                 time.Duration `mapstructure:"interval"`
+	BatchSize                int           `mapstructure:"batch_size"`
+	ProcessingAttemptTimeout time.Duration `mapstructure:"processing_attempt_timeout"`
 }
 
 func DefaultConfig() Config {
 	return Config{
-		Interval:  30 * time.Second,
-		BatchSize: 100,
+		Interval:                 30 * time.Second,
+		BatchSize:                100,
+		ProcessingAttemptTimeout: 10 * time.Minute,
 	}
 }
 
@@ -34,6 +36,12 @@ func (c Config) Validate() error {
 	if c.BatchSize <= 0 {
 		errs = append(errs, fmt.Errorf("payment expiration worker: batch_size must be positive, got %d", c.BatchSize))
 	}
+	if c.ProcessingAttemptTimeout <= 0 {
+		errs = append(errs, fmt.Errorf(
+			"payment expiration worker: processing_attempt_timeout must be positive, got %s",
+			c.ProcessingAttemptTimeout,
+		))
+	}
 
 	return errors.Join(errs...)
 }
@@ -43,14 +51,14 @@ func RunExpirationWorker(ctx context.Context, worker PaymentWorker, cfg Config, 
 	defer ticker.Stop()
 
 	process := func() {
-		reconciled, err := worker.ReconcileProcessingAttempts(ctx)
+		reconciled, err := worker.ReconcileProcessingAttempts(ctx, cfg.BatchSize)
 		if err != nil {
 			logger.ErrorContext(ctx, "failed to reconcile processing payment attempts", "error", err)
 		} else if reconciled > 0 {
 			logger.InfoContext(ctx, "processing payment attempts reconciled", "count", reconciled)
 		}
 
-		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize)
+		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize, cfg.ProcessingAttemptTimeout)
 		if err != nil {
 			logger.ErrorContext(ctx, "failed to cancel expired payment orders", "error", err)
 			return

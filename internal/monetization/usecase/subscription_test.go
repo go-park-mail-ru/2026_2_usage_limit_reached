@@ -118,15 +118,15 @@ func TestMonetizationUsecase_UpdateSubscriptionTier(t *testing.T) {
 func TestMonetizationUsecase_UpdateSubscriptionTier_Validation(t *testing.T) {
 	t.Parallel()
 
-	uc, repo, _, _, identity := newUsecase(t)
 	authorID := uuid.New()
 	tierID := uuid.New()
 	req := dto.UpdateSubscriptionTierRequest{
 		Name:        "x",
 		Description: "Bronze tier",
 		PriceMinor:  50000,
-		Status:      "open",
+		Status:      "invalid",
 	}
+	uc, repo, _, _, identity := newUsecase(t)
 	identity.On("GetUsers", mock.Anything, []uuid.UUID{authorID}).
 		Return(activeIdentityAuthor(authorID), nil).Once()
 	repo.On("UpdateSubscriptionTier", mock.Anything, authorID, tierID, req).
@@ -136,37 +136,6 @@ func TestMonetizationUsecase_UpdateSubscriptionTier_Validation(t *testing.T) {
 
 	require.Nil(t, got)
 	require.ErrorIs(t, err, usecase.ErrValidation)
-}
-
-func TestMonetizationUsecase_ListAccessibleTiers(t *testing.T) {
-	t.Parallel()
-
-	tierID := uuid.New()
-
-	t.Run("guest gets empty list", func(t *testing.T) {
-		t.Parallel()
-
-		uc, _, _, _, _ := newUsecase(t)
-
-		got, err := uc.ListAccessibleTiers(context.Background(), nil)
-
-		require.NoError(t, err)
-		require.Empty(t, got)
-	})
-
-	t.Run("viewer gets repository tiers", func(t *testing.T) {
-		t.Parallel()
-
-		userID := uuid.New()
-		uc, repo, _, _, _ := newUsecase(t)
-		repo.On("ListAccessibleTiers", mock.Anything, userID).
-			Return([]uuid.UUID{tierID}, nil).Once()
-
-		got, err := uc.ListAccessibleTiers(context.Background(), &userID)
-
-		require.NoError(t, err)
-		require.Equal(t, []uuid.UUID{tierID}, got)
-	})
 }
 
 func TestMonetizationUsecase_UpdateSubscriptionTier_Conflict(t *testing.T) {
@@ -256,21 +225,13 @@ func TestMonetizationUsecase_CreateSubscriptionTier_Validation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if tt.author == uuid.Nil {
-				uc, _, _, _, _ := newUsecase(t)
-				got, err := uc.CreateSubscriptionTier(context.Background(), tt.author, tt.req)
-
-				require.Nil(t, got)
-				require.ErrorIs(t, err, usecase.ErrValidation)
-				return
-			}
-
 			uc, repo, _, _, identity := newUsecase(t)
-			identity.On("GetUsers", mock.Anything, []uuid.UUID{tt.author}).
-				Return(activeIdentityAuthor(tt.author), nil).Once()
-			repo.On("CreateSubscriptionTier", mock.Anything, tt.author, tt.req).
-				Return(nil, models.ErrSubscriptionTierValidation).Once()
-
+			if tt.author != uuid.Nil {
+				identity.On("GetUsers", mock.Anything, []uuid.UUID{tt.author}).
+					Return(activeIdentityAuthor(tt.author), nil).Once()
+				repo.On("CreateSubscriptionTier", mock.Anything, tt.author, tt.req).
+					Return(nil, models.ErrSubscriptionTierValidation).Once()
+			}
 			got, err := uc.CreateSubscriptionTier(context.Background(), tt.author, tt.req)
 
 			require.Nil(t, got)

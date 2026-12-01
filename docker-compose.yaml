@@ -72,6 +72,8 @@ services:
     command: ["--config-file", "/etc/app/config.yaml"]
     ports:
       - "127.0.0.1:8081:8081"
+    expose:
+      - "9101"
     env_file:
       - .env
     depends_on:
@@ -90,6 +92,8 @@ services:
     command: ["--config-file", "/etc/app/config.yaml"]
     ports:
       - "127.0.0.1:8082:8082"
+    expose:
+      - "9102"
     env_file:
       - .env
     depends_on:
@@ -108,6 +112,8 @@ services:
     command: ["--config-file", "/etc/app/config.yaml"]
     ports:
       - "127.0.0.1:8083:8083"
+    expose:
+      - "9103"
     env_file:
       - .env
     depends_on:
@@ -119,6 +125,60 @@ services:
       - ./configs/monetization.yaml:/etc/app/config.yaml:ro
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deployments/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheusdata:/prometheus
+    depends_on:
+      - identity
+      - content
+      - monetization
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/backend-overview.json
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./deployments/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deployments/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/host"
+    pid: host
+    expose:
+      - "9100"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host:ro
+    restart: unless-stopped
+
 volumes:
     pgdata:
     seaweedfsdata:
+    prometheusdata:
+    grafanadata:

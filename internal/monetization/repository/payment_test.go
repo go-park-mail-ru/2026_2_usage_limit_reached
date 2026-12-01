@@ -31,7 +31,9 @@ var (
 	repoTestFailureReason   = "insufficient funds"
 )
 
-const repoExpiredOrdersQueryPattern = `(?s)SELECT\s+po\.id\s+FROM\s+payment_order\s+po.*NOT\s+EXISTS.*pa\.status\s*=\s*'processing'`
+const repoTestProcessingAttemptTimeout = 10 * time.Minute
+
+const repoExpiredOrdersQueryPattern = `(?s)SELECT\s+po\.id\s+FROM\s+payment_order\s+po.*NOT\s+EXISTS.*pa\.status\s*=\s*'processing'.*pa\.updated_at\s*>\s*now\(\)\s*-\s*\(\$1\s*\*\s*interval\s+'1 second'\)`
 
 var repoTestOrderColumns = []string{
 	"id", "payer_id", "request_key", "purpose", "origin", "expected_amount_minor", "currency", "status",
@@ -1344,13 +1346,13 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 		{name: "uses provided limit and cancels selected expired orders", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(2).
+			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 2).
 				WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(repoTestOrderID).AddRow(repoTestSecondOrderID))
 			repoExpectExpiredOrderCancellation(pool, repoTestOrderID, repoTestAttemptID, models.StatusPending)
 			repoExpectExpiredOrderCancellation(pool, repoTestSecondOrderID, uuid.Nil, models.StatusProcessing)
 			repoExpectCommit(pool)
 
-			count, err := repo.CancelExpiredOrders(context.Background(), 2)
+			count, err := repo.CancelExpiredOrders(context.Background(), 2, repoTestProcessingAttemptTimeout)
 
 			require.NoError(t, err)
 			require.Equal(t, 2, count)
@@ -1366,11 +1368,13 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 				t.Run(name, func(t *testing.T) {
 					repo, pool := newPaymentRepositoryTest(t)
 					repoExpectBegin(pool)
-					pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(defaultExpiredOrdersLimit).
+					pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(
+						repoTestProcessingAttemptTimeout.Seconds(), defaultExpiredOrdersLimit,
+					).
 						WillReturnRows(pgxmock.NewRows([]string{"id"}))
 					repoExpectCommit(pool)
 
-					count, err := repo.CancelExpiredOrders(context.Background(), limit)
+					count, err := repo.CancelExpiredOrders(context.Background(), limit, repoTestProcessingAttemptTimeout)
 
 					require.NoError(t, err)
 					require.Zero(t, count)
@@ -1382,24 +1386,34 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 		{name: "returns zero when there are no expired orders", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(10).
+			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 10).
 				WillReturnRows(pgxmock.NewRows([]string{"id"}))
 			repoExpectCommit(pool)
 
-			count, err := repo.CancelExpiredOrders(context.Background(), 10)
+			count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingAttemptTimeout)
 
 			require.NoError(t, err)
 			require.Zero(t, count)
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
+		{name: "rejects a non-positive processing attempt timeout", run: func(t *testing.T) {
+			repo, _ := newPaymentRepositoryTest(t)
+
+			count, err := repo.CancelExpiredOrders(context.Background(), 10, 0)
+
+			require.ErrorContains(t, err, "processing attempt timeout must be positive")
+			require.Zero(t, count)
+		}},
 
 		{name: "wraps expired order selection error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(10).WillReturnError(repoTestDBErr)
+			pool.ExpectQuery(repoExpiredOrdersQueryPattern).
+				WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 10).
+				WillReturnError(repoTestDBErr)
 			repoExpectRollback(pool)
 
-			count, err := repo.CancelExpiredOrders(context.Background(), 10)
+			count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingAttemptTimeout)
 
 			require.ErrorIs(t, err, repoTestDBErr)
 			require.Zero(t, count)
@@ -1410,11 +1424,11 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 		{name: "returns error if an expired order ID cannot be scanned", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(10).
+			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 10).
 				WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow("not-a-uuid"))
 			repoExpectRollback(pool)
 
-			count, err := repo.CancelExpiredOrders(context.Background(), 10)
+			count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingAttemptTimeout)
 
 			require.Error(t, err)
 			require.Zero(t, count)
@@ -1426,10 +1440,12 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			rows := pgxmock.NewRows([]string{"id"}).AddRow(repoTestOrderID).CloseError(repoTestDBErr)
 			repoExpectBegin(pool)
-			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(10).WillReturnRows(rows)
+			pool.ExpectQuery(repoExpiredOrdersQueryPattern).
+				WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 10).
+				WillReturnRows(rows)
 			repoExpectRollback(pool)
 
-			count, err := repo.CancelExpiredOrders(context.Background(), 10)
+			count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingAttemptTimeout)
 
 			require.ErrorIs(t, err, repoTestDBErr)
 			require.Zero(t, count)
@@ -1440,12 +1456,12 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 		{name: "rolls back whole batch if one selected order disappeared", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(2).
+			pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 2).
 				WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(repoTestOrderID))
 			pool.ExpectQuery("FROM payment_order").WithArgs(repoTestOrderID).WillReturnError(pgx.ErrNoRows)
 			repoExpectRollback(pool)
 
-			count, err := repo.CancelExpiredOrders(context.Background(), 2)
+			count, err := repo.CancelExpiredOrders(context.Background(), 2, repoTestProcessingAttemptTimeout)
 
 			require.ErrorIs(t, err, models.ErrPaymentOrderNotFound)
 			require.Zero(t, count)

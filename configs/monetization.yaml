@@ -6,6 +6,7 @@ monetization:
   expiration_worker:
     interval: 30s
     batch_size: 100
+    processing_attempt_timeout: 10m
 
 identity:
   address: identity:50051

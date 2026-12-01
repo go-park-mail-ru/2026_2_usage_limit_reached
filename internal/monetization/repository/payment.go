@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
@@ -810,9 +811,12 @@ func markAttemptFailed(ctx context.Context, tx pgx.Tx, orderID, attemptID uuid.U
 	return changeAttemptStatus(ctx, tx, orderID, attemptID, models.AttemptStatusFailed, reason)
 }
 
-func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit int) (int, error) {
+func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error) {
 	if limit <= 0 {
 		limit = defaultExpiredOrdersLimit
+	}
+	if processingAttemptTimeout <= 0 {
+		return 0, fmt.Errorf("cancel expired payment orders: processing attempt timeout must be positive")
 	}
 
 	var canceledCount int
@@ -829,13 +833,14 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 					FROM payment_attempt pa
 					WHERE pa.payment_order_id = po.id
 						AND pa.status = 'processing'
+						AND pa.updated_at > now() - ($1 * interval '1 second')
 				)
 			ORDER BY po.expires_at, po.id
-			LIMIT $1
+			LIMIT $2
 			FOR UPDATE OF po SKIP LOCKED
         `
 
-		rows, err := tx.Query(ctx, query, limit)
+		rows, err := tx.Query(ctx, query, processingAttemptTimeout.Seconds(), limit)
 		if err != nil {
 			return fmt.Errorf("get expired payment orders: %w", err)
 		}

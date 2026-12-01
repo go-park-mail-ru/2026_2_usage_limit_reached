@@ -12,6 +12,7 @@ const (
 	ChargePending   ChargeStatus = "pending"
 	ChargeSucceeded ChargeStatus = "succeeded"
 	ChargeFailed    ChargeStatus = "failed"
+	ChargeNotFound  ChargeStatus = "not_found"
 )
 
 type ChargeRequest struct {

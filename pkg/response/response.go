@@ -50,6 +50,14 @@ func ErrorPayloadTooLarge(w http.ResponseWriter) {
 	write(w, http.StatusRequestEntityTooLarge, ErrorResponse{Error: "payload too large"})
 }
 
+func ErrorRequestedRangeNotSatisfiable(w http.ResponseWriter) {
+	write(w, http.StatusRequestedRangeNotSatisfiable, ErrorResponse{Error: "range not satisfiable"})
+}
+
+func ErrorTooManyRequests(w http.ResponseWriter) {
+	write(w, http.StatusTooManyRequests, ErrorResponse{Error: "too many requests"})
+}
+
 func ErrorUnsupportedMediaType(w http.ResponseWriter) {
 	write(w, http.StatusUnsupportedMediaType, ErrorResponse{Error: "unsupported media type"})
 }

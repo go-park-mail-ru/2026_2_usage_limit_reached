@@ -130,6 +130,36 @@ func (s *Sanitizer) Sanitize(input string) (string, error) {
 	return output.String(), nil
 }
 
+func (s *Sanitizer) AttachmentIDs(input string) ([]uuid.UUID, error) {
+	nodes, err := html.ParseFragment(strings.NewReader(input), bodyContext)
+	if err != nil {
+		return nil, fmt.Errorf("parse html: %w", err)
+	}
+
+	var ids []uuid.UUID
+	for _, node := range nodes {
+		s.collectAttachmentIDs(node, &ids)
+	}
+
+	return ids, nil
+}
+
+func (s *Sanitizer) collectAttachmentIDs(node *html.Node, ids *[]uuid.UUID) {
+	if node.Type != html.ElementNode {
+		return
+	}
+
+	if node.DataAtom == atom.Figure {
+		if id, ok := attachmentID(node); ok {
+			*ids = append(*ids, id)
+		}
+	}
+
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		s.collectAttachmentIDs(child, ids)
+	}
+}
+
 func HasText(input string) bool {
 	tokenizer := html.NewTokenizer(strings.NewReader(input))
 
@@ -217,8 +247,7 @@ func (s *Sanitizer) cleanNode(node *html.Node) []*html.Node {
 		if !ok {
 			return children
 		}
-
-		clean.Attr = []html.Attribute{{Key: attachmentAttr, Val: id}}
+		clean.Attr = []html.Attribute{{Key: attachmentAttr, Val: id.String()}}
 	}
 
 	for _, child := range children {
@@ -237,18 +266,18 @@ func safeURL(raw string) (string, bool) {
 	return parsed.String(), true
 }
 
-func attachmentID(node *html.Node) (string, bool) {
+func attachmentID(node *html.Node) (uuid.UUID, bool) {
 	raw := strings.TrimSpace(attr(node, attachmentAttr))
 	if raw == "" {
-		return "", false
+		return uuid.Nil, false
 	}
 
 	id, err := uuid.Parse(raw)
 	if err != nil {
-		return "", false
+		return uuid.Nil, false
 	}
 
-	return id.String(), true
+	return id, true
 }
 
 func attr(node *html.Node, key string) string {

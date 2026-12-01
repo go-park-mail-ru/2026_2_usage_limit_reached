@@ -43,10 +43,10 @@ swagger-content:
 	@mkdir -p docs/content
 	$(SWAG) init -g cmd/content/main.go -o docs/content $(SWAG_FLAGS) --tags posts
 
-swagger-monetization:
-	@mkdir -p docs/monetization
-	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations
-
 # Пересчитывает post.search_text у существующих постов санитайзером из pkg/sanitizer
 backfill-search-text:
 	go run ./cmd/backfill-search-text --config-file=configs/content.yaml
+
+swagger-monetization:
+	@mkdir -p docs/monetization
+	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions

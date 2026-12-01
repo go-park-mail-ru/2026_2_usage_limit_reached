@@ -210,7 +210,7 @@ func TestRepository_GetProfileByUsername(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, testUserID, profile.User.ID)
 		require.NotNil(t, profile.Author)
-		require.Equal(t, &models.ProfileAuthor{Bio: "Пишу о книгах", Category: &category}, profile.Author)
+		require.Equal(t, &models.ProfileAuthor{Bio: "Пишу о книгах", Category: category}, profile.Author)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 
@@ -263,18 +263,18 @@ func TestRepository_UpdateProfile_KeepsCategoryWhenOmitted(t *testing.T) {
 		"SET bio = $2, category = COALESCE($3, category)",
 	)).
 		WithArgs(testUserID, bio, (*string)(nil)).
-		WillReturnRows(pgxmock.NewRows([]string{"bio", "category"}).AddRow(bio, &category))
+		WillReturnRows(pgxmock.NewRows([]string{"bio", "category"}).AddRow(bio, category))
 	testutils.ExpectTxCommitted(pool)
 
 	got, err := repo.UpdateProfile(context.Background(), models.ProfileUpdate{
 		UserID:   testUserID,
 		Nickname: "Новый",
-		Author:   &models.ProfileAuthor{Bio: bio},
+		Author:   &models.ProfileAuthorUpdate{Bio: bio},
 	})
 
 	require.NoError(t, err)
 	require.Equal(t, &models.ProfileUpdateResult{
 		Nickname: "Новый",
-		Author:   &models.ProfileAuthor{Bio: bio, Category: &category},
+		Author:   &models.ProfileAuthor{Bio: bio, Category: category},
 	}, got)
 }

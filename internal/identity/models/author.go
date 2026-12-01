@@ -14,5 +14,5 @@ type AuthorCard struct {
 	Nickname  string
 	AvatarKey *string
 	Bio       string
-	Category  *string
+	Category  string
 }

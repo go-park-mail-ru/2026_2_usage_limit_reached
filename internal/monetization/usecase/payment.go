@@ -21,6 +21,7 @@ type PaymentRepository interface {
 	FailAttempt(ctx context.Context, orderID, attemptID uuid.UUID, reason string) error
 	GetProcessingAttempts(ctx context.Context, limit int) ([]dto.AttemptToReconcile, error)
 	CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error)
+	RefundPaidOrder(ctx context.Context, orderID uuid.UUID, reason string) error
 }
 
 func (uc *MonetizationUsecase) GetPayments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]*models.PaymentOrder, error) {

@@ -255,10 +255,10 @@ func TestUpdateMyProfileTrimsAuthor(t *testing.T) {
 	repo.EXPECT().UpdateProfile(mock.Anything, models.ProfileUpdate{
 		UserID:   testUserID,
 		Nickname: "Новый",
-		Author:   &models.ProfileAuthor{Bio: bio, Category: &category},
+		Author:   &models.ProfileAuthorUpdate{Bio: bio, Category: &category},
 	}).Return(&models.ProfileUpdateResult{
 		Nickname: "Новый",
-		Author:   &models.ProfileAuthor{Bio: bio, Category: &category},
+		Author:   &models.ProfileAuthor{Bio: bio, Category: category},
 	}, nil)
 
 	spacedCategory := "  Творчество  "
@@ -269,7 +269,7 @@ func TestUpdateMyProfileTrimsAuthor(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, bio, got.Author.Bio)
-	require.Equal(t, &category, got.Author.Category)
+	require.Equal(t, category, got.Author.Category)
 }
 
 func TestUpdateMyProfileNotAuthor(t *testing.T) {

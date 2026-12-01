@@ -20,6 +20,11 @@ const (
 	postPublishedStatus         = "published"
 	postDraftStatus             = "draft"
 	postArchivedStatus          = "archived"
+
+	subscriptionStatusOpen      = "open"
+	subscriptionsStatusArchived = "archived"
+	subscriptionActionSubscribe = "subscribe"
+	subscriptionActionUpgrade   = "upgrade"
 )
 
 type UsernameRules struct {
@@ -70,6 +75,16 @@ type PostRules struct {
 	AllowedPostStatus    map[string]bool `mapstructure:"allowed_post_status"`
 }
 
+type MediaRules struct {
+	MaxImageSize       int64 `mapstructure:"max_image_size"`
+	MaxVideoSize       int64 `mapstructure:"max_video_size"`
+	MaxAudioSize       int64 `mapstructure:"max_audio_size"`
+	MaxFileSize        int64 `mapstructure:"max_file_size"`
+	MaxFilenameLen     int   `mapstructure:"max_filename_len"`
+	MaxPostAttachments int   `mapstructure:"max_post_attachments"`
+	MaxPendingMedia    int   `mapstructure:"max_pending_media"`
+}
+
 type PaymentRules struct {
 	RequestKeyLen   int                    `mapstructure:"request_key_len"`
 	MinAmountMinor  int                    `mapstructure:"min_amount_minor"`
@@ -82,18 +97,30 @@ type DonationRules struct {
 	MaxMessageLen int `mapstructure:"max_message_len"`
 }
 
+type SubscriptionTierRules struct {
+	MinNameLen        int             `mapstructure:"min_name_len"`
+	MaxNameLen        int             `mapstructure:"max_name_len"`
+	MaxDescriptionLen int             `mapstructure:"max_description_len"`
+	MinPriceMinor     int64           `mapstructure:"min_price_minor"`
+	MaxPriceMinor     int64           `mapstructure:"max_price_minor"`
+	PriceStepMinor    int64           `mapstructure:"price_step_minor"`
+	AllowedStatuses   map[string]bool `mapstructure:"allowed_statuses"`
+}
+
 type ValidationConfig struct {
-	Username UsernameRules `mapstructure:"username"`
-	Nickname NicknameRules `mapstructure:"nickname"`
-	Bio      BioRules      `mapstructure:"bio"`
-	Category CategoryRules `mapstructure:"category"`
-	Password PasswordRules `mapstructure:"password"`
-	Email    EmailRules    `mapstructure:"email"`
-	Post     PostRules     `mapstructure:"post"`
-	Payment  PaymentRules  `mapstructure:"payment"`
-	Donation DonationRules `mapstructure:"donation"`
-	Search   SearchRules   `mapstructure:"search"`
-	Feed     FeedRules     `mapstructure:"feed"`
+	Username         UsernameRules         `mapstructure:"username"`
+	Nickname         NicknameRules         `mapstructure:"nickname"`
+	Bio              BioRules              `mapstructure:"bio"`
+	Category         CategoryRules         `mapstructure:"category"`
+	Password         PasswordRules         `mapstructure:"password"`
+	Email            EmailRules            `mapstructure:"email"`
+	Post             PostRules             `mapstructure:"post"`
+	Media            MediaRules            `mapstructure:"media"`
+	Payment          PaymentRules          `mapstructure:"payment"`
+	Donation         DonationRules         `mapstructure:"donation"`
+	Search           SearchRules           `mapstructure:"search"`
+	Feed             FeedRules             `mapstructure:"feed"`
+	SubscriptionTier SubscriptionTierRules `mapstructure:"subscription_tier"`
 }
 
 func DefaultConfig() ValidationConfig {
@@ -106,8 +133,12 @@ func DefaultConfig() ValidationConfig {
 		Nickname: NicknameRules{MaxLen: 64},
 		Bio:      BioRules{MaxLen: 1000},
 		Category: CategoryRules{
-			MaxLen:  64,
-			Allowed: []string{"Творчество", "Образование", "Технологии", "Игры", "Другое"},
+			MaxLen: 64,
+			Allowed: []string{
+				"Бизнес", "Игры", "Искусство", "Кино", "Книги", "Музыка",
+				"Образ жизни", "Образование", "Рукоделие", "Спорт", "Технологии",
+				"Юмор", "Другое",
+			},
 		},
 		Password: PasswordRules{MinLen: 8, MaxLen: 72},
 		Email: EmailRules{
@@ -120,6 +151,15 @@ func DefaultConfig() ValidationConfig {
 			MaxSanitizedBodyLen:  200000,
 			MaxSanitizeExpansion: 10,
 			AllowedPostStatus:    map[string]bool{postPublishedStatus: true, postDraftStatus: true, postArchivedStatus: true},
+		},
+		Media: MediaRules{
+			MaxImageSize:       25 << 20,
+			MaxVideoSize:       1 << 30,
+			MaxAudioSize:       100 << 20,
+			MaxFileSize:        100 << 20,
+			MaxFilenameLen:     255,
+			MaxPostAttachments: 20,
+			MaxPendingMedia:    20,
 		},
 		Payment: PaymentRules{
 			RequestKeyLen:   36,
@@ -140,6 +180,15 @@ func DefaultConfig() ValidationConfig {
 			DefaultLimit: 20,
 			MaxLimit:     50,
 		},
+		SubscriptionTier: SubscriptionTierRules{
+			MinNameLen:        3,
+			MaxNameLen:        64,
+			MaxDescriptionLen: 1000,
+			MinPriceMinor:     100,
+			MaxPriceMinor:     99999900,
+			PriceStepMinor:    100,
+			AllowedStatuses:   map[string]bool{subscriptionStatusOpen: true, subscriptionsStatusArchived: true},
+		},
 	}
 }
 
@@ -148,28 +197,38 @@ func (c ValidationConfig) Validate() error {
 
 	positive := []struct {
 		name  string
-		value int
+		value int64
 	}{
-		{"username.min_len", c.Username.MinLen},
-		{"username.max_len", c.Username.MaxLen},
-		{"nickname.max_len", c.Nickname.MaxLen},
-		{"bio.max_len", c.Bio.MaxLen},
-		{"category.max_len", c.Category.MaxLen},
-		{"password.min_len", c.Password.MinLen},
-		{"password.max_len", c.Password.MaxLen},
-		{"email.max_len", c.Email.MaxLen},
-		{"post.max_title_len", c.Post.MaxTitleLen},
-		{"post.max_body_len", c.Post.MaxBodyLen},
-		{"post.max_sanitized_body_len", c.Post.MaxSanitizedBodyLen},
-		{"post.max_sanitize_expansion", c.Post.MaxSanitizeExpansion},
-		{"payment.request_key_len", c.Payment.RequestKeyLen},
-		{"payment.min_amount_minor", c.Payment.MinAmountMinor},
-		{"donation.max_message_len", c.Donation.MaxMessageLen},
-		{"search.min_len", c.Search.MinLen},
-		{"search.max_len", c.Search.MaxLen},
-		{"search.max_categories", c.Search.MaxCategories},
-		{"feed.default_limit", c.Feed.DefaultLimit},
-		{"feed.max_limit", c.Feed.MaxLimit},
+		{"username.min_len", int64(c.Username.MinLen)},
+		{"username.max_len", int64(c.Username.MaxLen)},
+		{"nickname.max_len", int64(c.Nickname.MaxLen)},
+		{"bio.max_len", int64(c.Bio.MaxLen)},
+		{"category.max_len", int64(c.Category.MaxLen)},
+		{"password.min_len", int64(c.Password.MinLen)},
+		{"password.max_len", int64(c.Password.MaxLen)},
+		{"email.max_len", int64(c.Email.MaxLen)},
+		{"post.max_title_len", int64(c.Post.MaxTitleLen)},
+		{"post.max_body_len", int64(c.Post.MaxBodyLen)},
+		{"post.max_sanitized_body_len", int64(c.Post.MaxSanitizedBodyLen)},
+		{"post.max_sanitize_expansion", int64(c.Post.MaxSanitizeExpansion)},
+		{"payment.request_key_len", int64(c.Payment.RequestKeyLen)},
+		{"payment.min_amount_minor", int64(c.Payment.MinAmountMinor)},
+		{"donation.max_message_len", int64(c.Donation.MaxMessageLen)},
+		{"media.max_image_size", c.Media.MaxImageSize},
+		{"media.max_video_size", c.Media.MaxVideoSize},
+		{"media.max_audio_size", c.Media.MaxAudioSize},
+		{"media.max_file_size", c.Media.MaxFileSize},
+		{"media.max_filename_len", int64(c.Media.MaxFilenameLen)},
+		{"media.max_post_attachments", int64(c.Media.MaxPostAttachments)},
+		{"media.max_pending_media", int64(c.Media.MaxPendingMedia)},
+		{"search.min_len", int64(c.Search.MinLen)},
+		{"search.max_len", int64(c.Search.MaxLen)},
+		{"search.max_categories", int64(c.Search.MaxCategories)},
+		{"feed.default_limit", int64(c.Feed.DefaultLimit)},
+		{"feed.max_limit", int64(c.Feed.MaxLimit)},
+		{"subscription_tier.min_name_len", int64(c.SubscriptionTier.MinNameLen)},
+		{"subscription_tier.max_name_len", int64(c.SubscriptionTier.MaxNameLen)},
+		{"subscription_tier.max_description_len", int64(c.SubscriptionTier.MaxDescriptionLen)},
 	}
 	for _, p := range positive {
 		if p.value <= 0 {
@@ -233,6 +292,21 @@ func (c ValidationConfig) Validate() error {
 	}
 	if len(c.Payment.AllowedOrigins) == 0 {
 		errs = append(errs, errors.New("validator: payment.allowed_origins must not be empty"))
+	}
+	if c.SubscriptionTier.PriceStepMinor <= 0 {
+		errs = append(errs, fmt.Errorf("validator: subscription_tier.price_step_minor must be positive, got %d", c.SubscriptionTier.PriceStepMinor))
+	}
+	if c.SubscriptionTier.MinPriceMinor <= 0 {
+		errs = append(errs, fmt.Errorf("validator: subscription_tier.min_price_minor must be positive, got %d", c.SubscriptionTier.MinPriceMinor))
+	}
+	if c.SubscriptionTier.MaxPriceMinor < c.SubscriptionTier.MinPriceMinor {
+		errs = append(errs, fmt.Errorf("validator: subscription_tier.max_price_minor (%d) < subscription_tier.min_price_minor (%d)", c.SubscriptionTier.MaxPriceMinor, c.SubscriptionTier.MinPriceMinor))
+	}
+	if c.SubscriptionTier.MinNameLen > c.SubscriptionTier.MaxNameLen {
+		errs = append(errs, fmt.Errorf("validator: subscription_tier.min_name_len (%d) > subscription_tier.max_name_len (%d)", c.SubscriptionTier.MinNameLen, c.SubscriptionTier.MaxNameLen))
+	}
+	if len(c.SubscriptionTier.AllowedStatuses) == 0 {
+		errs = append(errs, errors.New("validator: subscription_tier.allowed_statuses must not be empty"))
 	}
 
 	return errors.Join(errs...)
@@ -388,4 +462,58 @@ func (v Validator) IsValidPaymentOrigin(origin string) bool {
 
 func (v Validator) IsValidDonationMessage(mes string) bool {
 	return len([]rune(strings.TrimSpace(mes))) < v.cfg.Donation.MaxMessageLen
+}
+
+type MediaLimits struct {
+	MaxImageSize       int64
+	MaxVideoSize       int64
+	MaxAudioSize       int64
+	MaxFileSize        int64
+	MaxFilenameLen     int
+	MaxPostAttachments int
+	MaxPendingMedia    int
+}
+
+func (v Validator) MediaLimits() MediaLimits {
+	return MediaLimits{
+		MaxImageSize:       v.cfg.Media.MaxImageSize,
+		MaxVideoSize:       v.cfg.Media.MaxVideoSize,
+		MaxAudioSize:       v.cfg.Media.MaxAudioSize,
+		MaxFileSize:        v.cfg.Media.MaxFileSize,
+		MaxFilenameLen:     v.cfg.Media.MaxFilenameLen,
+		MaxPostAttachments: v.cfg.Media.MaxPostAttachments,
+		MaxPendingMedia:    v.cfg.Media.MaxPendingMedia,
+	}
+}
+
+func (v Validator) MaxMediaSize() int64 {
+	return max(
+		v.cfg.Media.MaxImageSize,
+		v.cfg.Media.MaxVideoSize,
+		v.cfg.Media.MaxAudioSize,
+		v.cfg.Media.MaxFileSize,
+	)
+}
+
+func (v Validator) IsValidSubscriptionTierName(name string) bool {
+	name = strings.TrimSpace(name)
+	return utf8.RuneCountInString(name) >= v.cfg.SubscriptionTier.MinNameLen && utf8.RuneCountInString(name) <= v.cfg.SubscriptionTier.MaxNameLen
+}
+
+func (v Validator) IsValidSubscriptionTierDescription(description string) bool {
+	description = strings.TrimSpace(description)
+	return utf8.RuneCountInString(description) <= v.cfg.SubscriptionTier.MaxDescriptionLen
+}
+
+func (v Validator) IsValidSubscriptionTierPriceMinor(priceMinor int64) bool {
+	rules := v.cfg.SubscriptionTier
+	return priceMinor >= rules.MinPriceMinor && priceMinor <= rules.MaxPriceMinor && priceMinor%rules.PriceStepMinor == 0
+}
+
+func (v Validator) IsValidSubscriptionTierStatus(status string) bool {
+	return v.cfg.SubscriptionTier.AllowedStatuses[strings.TrimSpace(status)]
+}
+
+func (v Validator) IsValidSubscriptionAction(action string) bool {
+	return action == subscriptionActionSubscribe || action == subscriptionActionUpgrade
 }

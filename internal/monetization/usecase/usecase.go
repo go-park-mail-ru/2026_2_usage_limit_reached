@@ -17,7 +17,7 @@ var (
 	ErrValidation = errors.New("validation error")
 	ErrNotFound   = errors.New("not found")
 	ErrForbidden  = errors.New("forbidden")
-	ErrConflict   = errors.New("payment conflict")
+	ErrConflict   = errors.New("conflict")
 )
 
 type IdentityClient interface {
@@ -28,6 +28,18 @@ type MonetizationRepository interface {
 	CreateDonationWithPayment(ctx context.Context, req dto.CreateDonationWithPayment) (*models.Donation, *models.PaymentOrder, error)
 	GetReceivedDonations(ctx context.Context, authorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error)
 	GetSentDonations(ctx context.Context, donorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error)
+	GetSubscriptionTiers(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) ([]*models.SubscriptionTier, error)
+	CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*models.SubscriptionTier, error)
+	UpdateSubscriptionTier(ctx context.Context, authorID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*models.SubscriptionTier, error)
+	GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) ([]*models.SubscriptionTier, *models.CurrentSubscription, error)
+	CreateSubscriptionWithPayment(ctx context.Context, req dto.CreateSubscriptionWithPayment) (*models.CurrentSubscription, *models.PaymentOrder, error)
+	ActivateSubscription(ctx context.Context, paymentOrderID uuid.UUID) (*models.CurrentSubscription, error)
+	FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error
+	CancelSubscription(ctx context.Context, subscriptionID uuid.UUID) error
+	GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error)
+	GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)
+	ListAccessibleTiers(ctx context.Context, readerID uuid.UUID) ([]uuid.UUID, error)
+	GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error)
 }
 
 var repoErrors = []struct{ from, to error }{
@@ -41,6 +53,21 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrForbiddenUpdate, ErrForbidden},
 	{models.ErrPaymentOrderValidation, ErrValidation},
 	{models.ErrPaymentAttemptValidation, ErrValidation},
+	{models.ErrSubscriptionTierNameTaken, ErrConflict},
+	{models.ErrSubscriptionTierPriceTaken, ErrConflict},
+	{models.ErrSubscriptionTierPriceOutOfOrder, ErrConflict},
+	{models.ErrSubscriptionTierArchived, ErrConflict},
+	{models.ErrSubscriptionTierConflict, ErrConflict},
+	{models.ErrSubscriptionTierUnavailable, ErrConflict},
+	{models.ErrSubscriptionPriceChanged, ErrConflict},
+	{models.ErrSubscriptionChanged, ErrConflict},
+	{models.ErrSubscriptionPostAccessChanged, ErrConflict},
+	{models.ErrSelfSubscription, ErrForbidden},
+	{models.ErrSubscriptionPaymentFailed, ErrConflict},
+	{models.ErrIdempotencyKeyReused, ErrConflict},
+	{models.ErrSubscriptionTierNotFound, ErrNotFound},
+	{models.ErrSubscriptionTargetNotFound, ErrNotFound},
+	{models.ErrSubscriptionTierValidation, ErrValidation},
 }
 
 func mapRepoError(op string, err error) error {

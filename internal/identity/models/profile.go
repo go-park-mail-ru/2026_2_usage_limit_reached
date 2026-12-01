@@ -4,6 +4,11 @@ import "github.com/google/uuid"
 
 type ProfileAuthor struct {
 	Bio      string
+	Category string
+}
+
+type ProfileAuthorUpdate struct {
+	Bio      string
 	Category *string
 }
 
@@ -15,7 +20,7 @@ type Profile struct {
 type ProfileUpdate struct {
 	UserID   uuid.UUID
 	Nickname string
-	Author   *ProfileAuthor
+	Author   *ProfileAuthorUpdate
 }
 
 type ProfileUpdateResult struct {

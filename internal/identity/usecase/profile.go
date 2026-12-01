@@ -72,7 +72,7 @@ func (uc *Usecase) UpdateMyProfile(ctx context.Context, userID uuid.UUID, req dt
 		Nickname: req.Nickname,
 	}
 	if req.Author != nil {
-		upd.Author = &models.ProfileAuthor{
+		upd.Author = &models.ProfileAuthorUpdate{
 			Bio:      strings.TrimSpace(req.Author.Bio),
 			Category: normalizeCategory(req.Author.Category),
 		}

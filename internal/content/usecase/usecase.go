@@ -12,6 +12,8 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
+	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 )
 
@@ -29,6 +31,7 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrUnauthorized, ErrUnauthorized},
 	{models.ErrPostValidation, ErrValidation},
 	{models.ErrPostConflict, ErrConflict},
+	{models.ErrMediaNotFound, ErrNotFound},
 }
 
 func mapRepoError(op string, err error) error {
@@ -42,7 +45,7 @@ func mapRepoError(op string, err error) error {
 
 type Repository interface {
 	CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error)
-	GetPost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error)
+	GetPost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error)
 	GetMyNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error)
 	GetMyOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error)
 	GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error)
@@ -51,14 +54,21 @@ type Repository interface {
 	GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error)
 	GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error)
 	GetPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error)
-	GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error)
-	GetUserOldPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error)
-	GetUserPopularPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error)
-	UpdatePost(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) error
-	DeletePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error
+	GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error)
+	GetUserOldPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error)
+	GetUserPopularPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error)
+	UpdatePost(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) ([]string, error)
+	DeletePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) ([]string, error)
 
-	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
+	CreateMedia(ctx context.Context, m models.Media) (models.Media, error)
+	CountPendingMedia(ctx context.Context, authorID uuid.UUID) (int64, error)
+	GetMediaForAccess(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, mediaID uuid.UUID) (models.Media, error)
+
+	LikePost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
+
+	GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)
+	GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error)
 }
 
 type IdentityClient interface {
@@ -66,19 +76,52 @@ type IdentityClient interface {
 	GetUserByUsername(ctx context.Context, username string) (*identitycontracts.UserInfo, error)
 }
 
+type MonetizationClient interface {
+	CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []monetizationcontracts.AccessQuery, includeRestriction bool) (map[uuid.UUID]monetizationcontracts.AccessDecision, error)
+	ValidateTiers(ctx context.Context, authorID uuid.UUID, tierIDs []uuid.UUID) ([]monetizationcontracts.TierValidation, error)
+	ListAccessibleTiers(ctx context.Context, viewerID *uuid.UUID) ([]uuid.UUID, error)
+}
+
+func (uc *ContentUsecase) accessibleTiers(ctx context.Context, userID *uuid.UUID) ([]uuid.UUID, error) {
+	if uc.monetization == nil {
+		return nil, nil
+	}
+
+	tiers, err := uc.monetization.ListAccessibleTiers(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list accessible tiers: %w", err)
+	}
+
+	return tiers, nil
+}
+
 // Проверка тела поста после санитайзинга. Интерфейс определен здесь, чтобы usecase не зависел от пакета validator целиком
 type SanitizedBodyValidator interface {
 	IsValidSanitizedPostBody(raw, sanitized string) bool
 }
 
+type MediaLimits = validator.MediaLimits
+
 type ContentUsecase struct {
-	repo      Repository
-	identity  IdentityClient
-	sanitizer *sanitizer.Sanitizer
-	bodyCheck SanitizedBodyValidator
-	logger    *slog.Logger
+	repo         Repository
+	identity     IdentityClient
+	monetization MonetizationClient
+	sanitizer    *sanitizer.Sanitizer
+	bodyCheck    SanitizedBodyValidator
+	attLimits    MediaLimits
+	media        MediaStorage
+	logger       *slog.Logger
 }
 
-func New(r Repository, ic IdentityClient, s *sanitizer.Sanitizer, v SanitizedBodyValidator, logger *slog.Logger) *ContentUsecase {
-	return &ContentUsecase{repo: r, identity: ic, sanitizer: s, bodyCheck: v, logger: logger}
+func New(r Repository, ic IdentityClient, mc MonetizationClient, s *sanitizer.Sanitizer, v SanitizedBodyValidator, limits MediaLimits, media MediaStorage, logger *slog.Logger) *ContentUsecase {
+	return &ContentUsecase{
+		repo:         r,
+		identity:     ic,
+		monetization: mc,
+		sanitizer:    s,
+		bodyCheck:    v,
+		attLimits:    limits,
+		media:        media,
+		logger:       logger,
+	}
 }

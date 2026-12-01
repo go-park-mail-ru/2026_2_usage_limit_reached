@@ -9,6 +9,7 @@ import (
 	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
@@ -30,6 +31,7 @@ type Config struct {
 
 type ServiceConfig struct {
 	HTTP             httpserver.HTTPConfig   `mapstructure:"http"`
+	GRPC             grpcserver.GRPCConfig   `mapstructure:"grpc"`
 	ExpirationWorker expirationworker.Config `mapstructure:"expiration_worker"`
 }
 
@@ -40,6 +42,7 @@ func DefaultConfig() Config {
 	return Config{
 		Monetization: ServiceConfig{
 			HTTP:             httpCfg,
+			GRPC:             grpcserver.DefaultConfig(),
 			ExpirationWorker: expirationworker.DefaultConfig(),
 		},
 		Identity:   identityclient.DefaultConfig(),
@@ -54,6 +57,7 @@ func DefaultConfig() Config {
 func (c Config) Validate() error {
 	return errors.Join(
 		c.Monetization.HTTP.Validate(),
+		c.Monetization.GRPC.Validate(),
 		c.Monetization.ExpirationWorker.Validate(),
 		c.Identity.Validate(),
 		c.Postgres.Validate(),

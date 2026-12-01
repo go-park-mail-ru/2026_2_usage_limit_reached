@@ -57,7 +57,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 
 	t.Run("by categories, next page", func(t *testing.T) {
 		repo, pool := newTestRepository(t)
-		categories := []string{"Творчество", "Образование"}
+		categories := []string{"Книги", "Образование"}
 		cursor := &dto.AuthorSearchCursor{Nickname: "иван", ID: firstID}
 		author := &models.AuthorCard{ID: firstID, Username: "ivan", Nickname: "Иван 2", Bio: "Био"}
 
@@ -129,7 +129,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 
 func TestRepository_CreateAuthor(t *testing.T) {
 	authorID := uuid.New()
-	category := "Творчество"
+	category := "Книги"
 
 	insertQuery := testutils.SQLInOrder(
 		"INSERT INTO author (id, bio, category)",
@@ -148,28 +148,28 @@ func TestRepository_CreateAuthor(t *testing.T) {
 			WillReturnResult(pgxmock.NewResult("INSERT", 1))
 		pool.ExpectQuery(selectQuery).
 			WithArgs(authorID).
-			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Пишу о книгах", &category))
+			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Пишу о книгах", category))
 
 		got, err := repo.CreateAuthor(context.Background(), authorID, "Пишу о книгах", &category)
 
 		require.NoError(t, err)
-		require.Equal(t, &models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, got)
+		require.Equal(t, &models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: category}, got)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 
-	t.Run("creates author without category", func(t *testing.T) {
+	t.Run("creates author with default category", func(t *testing.T) {
 		repo, pool := newTestRepository(t)
 		pool.ExpectExec(insertQuery).
 			WithArgs(authorID, "Пишу о книгах", noCategory).
 			WillReturnResult(pgxmock.NewResult("INSERT", 1))
 		pool.ExpectQuery(selectQuery).
 			WithArgs(authorID).
-			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Пишу о книгах", nil))
+			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Пишу о книгах", "Другое"))
 
 		got, err := repo.CreateAuthor(context.Background(), authorID, "Пишу о книгах", nil)
 
 		require.NoError(t, err)
-		require.Nil(t, got.Category)
+		require.Equal(t, "Другое", got.Category)
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 
@@ -180,7 +180,7 @@ func TestRepository_CreateAuthor(t *testing.T) {
 			WillReturnResult(pgxmock.NewResult("INSERT", 0))
 		pool.ExpectQuery(selectQuery).
 			WithArgs(authorID).
-			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Старое био", &category))
+			WillReturnRows(pgxmock.NewRows(authorMeCols).AddRow(authorID, "ivan001", "Иван", "Старое био", category))
 
 		got, err := repo.CreateAuthor(context.Background(), authorID, "Пишу о книгах", &category)
 

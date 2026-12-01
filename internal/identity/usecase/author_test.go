@@ -44,7 +44,7 @@ func TestUsecase_SearchAuthors(t *testing.T) {
 	t.Run("passes request fields to repository", func(t *testing.T) {
 		request := dto.AuthorSearchRequest{
 			Query:      "ivan",
-			Categories: []string{"Творчество"},
+			Categories: []string{"Книги"},
 			Cursor:     &dto.AuthorSearchCursor{Nickname: "иван", ID: uuid.New()},
 		}
 
@@ -125,25 +125,27 @@ func TestUsecase_SearchAuthors(t *testing.T) {
 
 func TestUsecase_CreateAuthor(t *testing.T) {
 	authorID := testUserID
-	category := "Творчество"
+	category := "Книги"
 
 	t.Run("creates author for active user", func(t *testing.T) {
 		repo := mock_identity_usecase.NewMockRepository(t)
 		repo.EXPECT().GetUserByID(mock.Anything, authorID).Return(testUser(), nil)
 		repo.EXPECT().CreateAuthor(mock.Anything, authorID, "Пишу о книгах", &category).
-			Return(&models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, nil)
+			Return(&models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: category}, nil)
 
 		got, err := newAuthorUsecase(repo).CreateAuthor(context.Background(), authorID, dto.AuthorCreateRequest{Bio: "Пишу о книгах", Category: &category})
 
 		require.NoError(t, err)
-		require.Equal(t, dto.AuthorMeResponse{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, *got)
+		require.Equal(t, dto.AuthorMeResponse{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: category}, *got)
 	})
 
 	t.Run("trims bio and category before saving", func(t *testing.T) {
+		trimmedCategory := "Творчество"
+
 		repo := mock_identity_usecase.NewMockRepository(t)
 		repo.EXPECT().GetUserByID(mock.Anything, authorID).Return(testUser(), nil)
-		repo.EXPECT().CreateAuthor(mock.Anything, authorID, "Пишу о книгах", &category).
-			Return(&models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: &category}, nil)
+		repo.EXPECT().CreateAuthor(mock.Anything, authorID, "Пишу о книгах", &trimmedCategory).
+			Return(&models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: trimmedCategory}, nil)
 
 		spacedCategory := " Творчество "
 		_, err := newAuthorUsecase(repo).CreateAuthor(context.Background(), authorID, dto.AuthorCreateRequest{

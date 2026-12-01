@@ -8,6 +8,7 @@ import (
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	monetizationconfig "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/config"
+	monetizationgrpc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/grpc"
 	monetizationhttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http"
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http/router"
 	monetizationrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/repository"
@@ -16,10 +17,13 @@ import (
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/interceptors"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	monetizationpb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1"
 	"github.com/gorilla/mux"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
@@ -71,16 +75,34 @@ func Run(configPath string) error {
 		middleware.CORSMiddleware(cfg.CORS),
 	)
 
+	public := router.NewRoute().Subrouter()
+	public.Use(middleware.OptionalAuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
+
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
-	httprouter.RegisterRoutes(private, httprouter.Router{
-		Donation: monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
+	httprouter.RegisterRoutes(public, private, httprouter.Router{
+		Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
+		Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
 	})
 
 	httpSrv, err := httpserver.New(cfg.Monetization.HTTP, appLogger)
 	if err != nil {
 		return fmt.Errorf("http server initialization error: %w", err)
+	}
+
+	monetizationHandler := monetizationgrpc.NewHandler(monetizationUc, appLogger)
+	grpcApp := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			interceptors.UnaryRecovery(appLogger),
+			interceptors.UnaryLogging(appLogger),
+		),
+	)
+	monetizationpb.RegisterMonetizationServiceServer(grpcApp, monetizationHandler)
+
+	grpcSrv, err := grpcserver.New(cfg.Monetization.GRPC, appLogger, grpcApp)
+	if err != nil {
+		return fmt.Errorf("grpc server initialization error: %w", err)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -89,6 +111,10 @@ func Run(configPath string) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
 		return httpSrv.Run(gctx, router)
+	})
+
+	g.Go(func() error {
+		return grpcSrv.Run(gctx)
 	})
 
 	g.Go(func() error {

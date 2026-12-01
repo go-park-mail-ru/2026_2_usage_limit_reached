@@ -101,7 +101,7 @@ func normalizeCategories(categories []string) []string {
 // @Produce json
 // @Security CookieAuth
 // @Param X-CSRF-Token header string true "CSRF-токен из GET /csrf"
-// @Param request body dto.AuthorCreateRequest true "Данные автора: bio обязателен, category опциональна (Творчество, Образование, Технологии, Игры, Другое)"
+// @Param request body dto.AuthorCreateRequest true "Данные автора: bio обязателен, category опциональна (Бизнес, Игры, Искусство, Кино, Книги, Музыка, Образ жизни, Образование, Рукоделие, Спорт, Технологии, Юмор, Другое)"
 // @Success 200 {object} dto.AuthorMeResponse "Профиль автора"
 // @Failure 400 {object} response.ErrorResponse "Ошибка валидации"
 // @Failure 401 {object} response.ErrorResponse "Пользователь неавторизован"

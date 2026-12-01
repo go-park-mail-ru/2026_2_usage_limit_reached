@@ -48,6 +48,154 @@ func (_m *MockMonetizationUsecase) EXPECT() *MockMonetizationUsecase_Expecter {
 	return &MockMonetizationUsecase_Expecter{mock: &_m.Mock}
 }
 
+// CreateSubscription provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) CreateSubscription(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.CurrentSubscription, error) {
+	ret := _mock.Called(ctx, readerID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateSubscription")
+	}
+
+	var r0 *dto.CurrentSubscription
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateSubscriptionRequest) (*dto.CurrentSubscription, error)); ok {
+		return returnFunc(ctx, readerID, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateSubscriptionRequest) *dto.CurrentSubscription); ok {
+		r0 = returnFunc(ctx, readerID, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CurrentSubscription)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.CreateSubscriptionRequest) error); ok {
+		r1 = returnFunc(ctx, readerID, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_CreateSubscription_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateSubscription'
+type MockMonetizationUsecase_CreateSubscription_Call struct {
+	*mock.Call
+}
+
+// CreateSubscription is a helper method to define mock.On call
+//   - ctx context.Context
+//   - readerID uuid.UUID
+//   - req dto.CreateSubscriptionRequest
+func (_e *MockMonetizationUsecase_Expecter) CreateSubscription(ctx any, readerID any, req any) *MockMonetizationUsecase_CreateSubscription_Call {
+	return &MockMonetizationUsecase_CreateSubscription_Call{Call: _e.mock.On("CreateSubscription", ctx, readerID, req)}
+}
+
+func (_c *MockMonetizationUsecase_CreateSubscription_Call) Run(run func(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest)) *MockMonetizationUsecase_CreateSubscription_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.CreateSubscriptionRequest
+		if args[2] != nil {
+			arg2 = args[2].(dto.CreateSubscriptionRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_CreateSubscription_Call) Return(currentSubscription *dto.CurrentSubscription, err error) *MockMonetizationUsecase_CreateSubscription_Call {
+	_c.Call.Return(currentSubscription, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_CreateSubscription_Call) RunAndReturn(run func(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.CurrentSubscription, error)) *MockMonetizationUsecase_CreateSubscription_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateSubscriptionTier provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {
+	ret := _mock.Called(ctx, authorID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateSubscriptionTier")
+	}
+
+	var r0 *dto.SubscriptionTier
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error)); ok {
+		return returnFunc(ctx, authorID, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreateSubscriptionTierRequest) *dto.SubscriptionTier); ok {
+		r0 = returnFunc(ctx, authorID, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.SubscriptionTier)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.CreateSubscriptionTierRequest) error); ok {
+		r1 = returnFunc(ctx, authorID, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_CreateSubscriptionTier_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateSubscriptionTier'
+type MockMonetizationUsecase_CreateSubscriptionTier_Call struct {
+	*mock.Call
+}
+
+// CreateSubscriptionTier is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - req dto.CreateSubscriptionTierRequest
+func (_e *MockMonetizationUsecase_Expecter) CreateSubscriptionTier(ctx any, authorID any, req any) *MockMonetizationUsecase_CreateSubscriptionTier_Call {
+	return &MockMonetizationUsecase_CreateSubscriptionTier_Call{Call: _e.mock.On("CreateSubscriptionTier", ctx, authorID, req)}
+}
+
+func (_c *MockMonetizationUsecase_CreateSubscriptionTier_Call) Run(run func(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest)) *MockMonetizationUsecase_CreateSubscriptionTier_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.CreateSubscriptionTierRequest
+		if args[2] != nil {
+			arg2 = args[2].(dto.CreateSubscriptionTierRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_CreateSubscriptionTier_Call) Return(subscriptionTier *dto.SubscriptionTier, err error) *MockMonetizationUsecase_CreateSubscriptionTier_Call {
+	_c.Call.Return(subscriptionTier, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_CreateSubscriptionTier_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error)) *MockMonetizationUsecase_CreateSubscriptionTier_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Donate provides a mock function for the type MockMonetizationUsecase
 func (_mock *MockMonetizationUsecase) Donate(ctx context.Context, payerID uuid.UUID, donationReq dto.CreateDonationRequest) (*dto.SentDonation, error) {
 	ret := _mock.Called(ctx, payerID, donationReq)
@@ -118,6 +266,86 @@ func (_c *MockMonetizationUsecase_Donate_Call) Return(sentDonation *dto.SentDona
 }
 
 func (_c *MockMonetizationUsecase_Donate_Call) RunAndReturn(run func(ctx context.Context, payerID uuid.UUID, donationReq dto.CreateDonationRequest) (*dto.SentDonation, error)) *MockMonetizationUsecase_Donate_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetMySubscriptionTiers provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) GetMySubscriptionTiers(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error) {
+	ret := _mock.Called(ctx, authorID, cursor, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetMySubscriptionTiers")
+	}
+
+	var r0 *dto.SubscriptionTierPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *dto.SubscriptionTierCursor, int) (*dto.SubscriptionTierPage, error)); ok {
+		return returnFunc(ctx, authorID, cursor, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *dto.SubscriptionTierCursor, int) *dto.SubscriptionTierPage); ok {
+		r0 = returnFunc(ctx, authorID, cursor, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.SubscriptionTierPage)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *dto.SubscriptionTierCursor, int) error); ok {
+		r1 = returnFunc(ctx, authorID, cursor, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_GetMySubscriptionTiers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetMySubscriptionTiers'
+type MockMonetizationUsecase_GetMySubscriptionTiers_Call struct {
+	*mock.Call
+}
+
+// GetMySubscriptionTiers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - cursor *dto.SubscriptionTierCursor
+//   - limit int
+func (_e *MockMonetizationUsecase_Expecter) GetMySubscriptionTiers(ctx any, authorID any, cursor any, limit any) *MockMonetizationUsecase_GetMySubscriptionTiers_Call {
+	return &MockMonetizationUsecase_GetMySubscriptionTiers_Call{Call: _e.mock.On("GetMySubscriptionTiers", ctx, authorID, cursor, limit)}
+}
+
+func (_c *MockMonetizationUsecase_GetMySubscriptionTiers_Call) Run(run func(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int)) *MockMonetizationUsecase_GetMySubscriptionTiers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 *dto.SubscriptionTierCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.SubscriptionTierCursor)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetMySubscriptionTiers_Call) Return(subscriptionTierPage *dto.SubscriptionTierPage, err error) *MockMonetizationUsecase_GetMySubscriptionTiers_Call {
+	_c.Call.Return(subscriptionTierPage, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetMySubscriptionTiers_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error)) *MockMonetizationUsecase_GetMySubscriptionTiers_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -278,6 +506,178 @@ func (_c *MockMonetizationUsecase_GetSentDonations_Call) Return(donationPage *dt
 }
 
 func (_c *MockMonetizationUsecase_GetSentDonations_Call) RunAndReturn(run func(ctx context.Context, payerID uuid.UUID, cursor *dto.DonationCursor, limit int) (*dto.DonationPage, error)) *MockMonetizationUsecase_GetSentDonations_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetSubscriptionOptions provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) GetSubscriptionOptions(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionOptionsPage, error) {
+	ret := _mock.Called(ctx, readerID, authorID, postID, cursor, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetSubscriptionOptions")
+	}
+
+	var r0 *dto.SubscriptionOptionsPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) (*dto.SubscriptionOptionsPage, error)); ok {
+		return returnFunc(ctx, readerID, authorID, postID, cursor, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) *dto.SubscriptionOptionsPage); ok {
+		r0 = returnFunc(ctx, readerID, authorID, postID, cursor, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.SubscriptionOptionsPage)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) error); ok {
+		r1 = returnFunc(ctx, readerID, authorID, postID, cursor, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_GetSubscriptionOptions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetSubscriptionOptions'
+type MockMonetizationUsecase_GetSubscriptionOptions_Call struct {
+	*mock.Call
+}
+
+// GetSubscriptionOptions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - readerID uuid.UUID
+//   - authorID uuid.UUID
+//   - postID *uuid.UUID
+//   - cursor *dto.SubscriptionTierCursor
+//   - limit int
+func (_e *MockMonetizationUsecase_Expecter) GetSubscriptionOptions(ctx any, readerID any, authorID any, postID any, cursor any, limit any) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
+	return &MockMonetizationUsecase_GetSubscriptionOptions_Call{Call: _e.mock.On("GetSubscriptionOptions", ctx, readerID, authorID, postID, cursor, limit)}
+}
+
+func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) Run(run func(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int)) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 *dto.SubscriptionTierCursor
+		if args[4] != nil {
+			arg4 = args[4].(*dto.SubscriptionTierCursor)
+		}
+		var arg5 int
+		if args[5] != nil {
+			arg5 = args[5].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) Return(subscriptionOptionsPage *dto.SubscriptionOptionsPage, err error) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
+	_c.Call.Return(subscriptionOptionsPage, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) RunAndReturn(run func(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionOptionsPage, error)) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateSubscriptionTier provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) UpdateSubscriptionTier(ctx context.Context, authorID uuid.UUID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {
+	ret := _mock.Called(ctx, authorID, tierID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateSubscriptionTier")
+	}
+
+	var r0 *dto.SubscriptionTier
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.UpdateSubscriptionTierRequest) (*dto.SubscriptionTier, error)); ok {
+		return returnFunc(ctx, authorID, tierID, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, dto.UpdateSubscriptionTierRequest) *dto.SubscriptionTier); ok {
+		r0 = returnFunc(ctx, authorID, tierID, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.SubscriptionTier)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, dto.UpdateSubscriptionTierRequest) error); ok {
+		r1 = returnFunc(ctx, authorID, tierID, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_UpdateSubscriptionTier_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateSubscriptionTier'
+type MockMonetizationUsecase_UpdateSubscriptionTier_Call struct {
+	*mock.Call
+}
+
+// UpdateSubscriptionTier is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - tierID uuid.UUID
+//   - req dto.UpdateSubscriptionTierRequest
+func (_e *MockMonetizationUsecase_Expecter) UpdateSubscriptionTier(ctx any, authorID any, tierID any, req any) *MockMonetizationUsecase_UpdateSubscriptionTier_Call {
+	return &MockMonetizationUsecase_UpdateSubscriptionTier_Call{Call: _e.mock.On("UpdateSubscriptionTier", ctx, authorID, tierID, req)}
+}
+
+func (_c *MockMonetizationUsecase_UpdateSubscriptionTier_Call) Run(run func(ctx context.Context, authorID uuid.UUID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest)) *MockMonetizationUsecase_UpdateSubscriptionTier_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 dto.UpdateSubscriptionTierRequest
+		if args[3] != nil {
+			arg3 = args[3].(dto.UpdateSubscriptionTierRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_UpdateSubscriptionTier_Call) Return(subscriptionTier *dto.SubscriptionTier, err error) *MockMonetizationUsecase_UpdateSubscriptionTier_Call {
+	_c.Call.Return(subscriptionTier, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_UpdateSubscriptionTier_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*dto.SubscriptionTier, error)) *MockMonetizationUsecase_UpdateSubscriptionTier_Call {
 	_c.Call.Return(run)
 	return _c
 }

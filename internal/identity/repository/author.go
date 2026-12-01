@@ -84,7 +84,7 @@ func (r *Repository) SearchAuthors(ctx context.Context, query string, categories
 func (r *Repository) CreateAuthor(ctx context.Context, id uuid.UUID, bio string, category *string) (*models.AuthorCard, error) {
 	const insert = `
 		INSERT INTO author (id, bio, category)
-		VALUES ($1, $2, $3)
+		VALUES ($1, $2, COALESCE($3, 'Другое'))
 		ON CONFLICT (id) DO NOTHING
 	`
 	const selectAuthor = `

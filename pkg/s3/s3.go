@@ -21,6 +21,7 @@ type S3Config struct {
 	Region         string        `mapstructure:"region"`
 	PublicPath     string        `mapstructure:"public_path"`
 	RequestTimeout time.Duration `mapstructure:"request_timeout"`
+	UploadTimeout  time.Duration `mapstructure:"upload_timeout"`
 }
 
 func DefaultConfig() S3Config {
@@ -30,6 +31,7 @@ func DefaultConfig() S3Config {
 		Bucket:         "media",
 		PublicPath:     "/media",
 		RequestTimeout: 10 * time.Second,
+		UploadTimeout:  30 * time.Minute,
 	}
 }
 
@@ -60,6 +62,10 @@ func (c S3Config) Validate() error {
 		errs = append(errs, fmt.Errorf("s3: request_timeout must be positive, got %s", c.RequestTimeout))
 	}
 
+	if c.UploadTimeout <= 0 {
+		errs = append(errs, fmt.Errorf("s3: upload_timeout must be positive, got %s", c.UploadTimeout))
+	}
+
 	return errors.Join(errs...)
 }
 
@@ -78,6 +84,7 @@ type Client struct {
 	client         *minio.Client
 	bucket         string
 	requestTimeout time.Duration
+	uploadTimeout  time.Duration
 }
 
 func NewClient(sCfg S3Config) (*Client, error) {
@@ -107,11 +114,16 @@ func NewClient(sCfg S3Config) (*Client, error) {
 		return nil, fmt.Errorf("s3 bucket %q does not exist", sCfg.Bucket)
 	}
 
-	return &Client{client: minioClient, bucket: sCfg.Bucket, requestTimeout: sCfg.RequestTimeout}, nil
+	return &Client{
+		client:         minioClient,
+		bucket:         sCfg.Bucket,
+		requestTimeout: sCfg.RequestTimeout,
+		uploadTimeout:  sCfg.UploadTimeout,
+	}, nil
 }
 
 func (c *Client) Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error {
-	ctx, cancel := context.WithTimeout(ctx, c.requestTimeout)
+	ctx, cancel := context.WithTimeout(ctx, c.uploadTimeout)
 	defer cancel()
 
 	_, err := c.client.PutObject(ctx, c.bucket, key, r, size, minio.PutObjectOptions{ContentType: contentType})
@@ -131,4 +143,38 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 	}
 
 	return nil
+}
+
+// Открывает объект для чтения
+func (c *Client) Open(ctx context.Context, key string, offset, length int64) (io.ReadCloser, error) {
+	object, err := c.client.GetObject(ctx, c.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("s3 get object %q error: %w", key, err)
+	}
+
+	if offset > 0 {
+		if _, err := object.Seek(offset, io.SeekStart); err != nil {
+			_ = object.Close()
+			return nil, fmt.Errorf("s3 seek object %q error: %w", key, err)
+		}
+	}
+
+	if length < 0 {
+		return object, nil
+	}
+
+	return &limitedReadCloser{reader: io.LimitReader(object, length), closer: object}, nil
+}
+
+type limitedReadCloser struct {
+	reader io.Reader
+	closer io.Closer
+}
+
+func (l *limitedReadCloser) Read(p []byte) (int, error) {
+	return l.reader.Read(p)
+}
+
+func (l *limitedReadCloser) Close() error {
+	return l.closer.Close()
 }

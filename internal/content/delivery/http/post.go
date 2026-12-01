@@ -26,6 +26,7 @@ const (
 	queryField      = "q"
 	tagField        = "tag"
 	attachmentField = "attachment_type"
+	accessibleField = "accessible_only"
 )
 
 type (
@@ -36,13 +37,14 @@ type (
 )
 
 type PostHandler struct {
-	uc        ContentUsecase
-	validator *validator.Validator
-	logger    *slog.Logger
+	uc             ContentUsecase
+	validator      *validator.Validator
+	logger         *slog.Logger
+	attachmentBase string
 }
 
-func NewPostHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logger) *PostHandler {
-	return &PostHandler{uc: uc, validator: v, logger: logger}
+func NewPostHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logger, attachmentBase string) *PostHandler {
+	return &PostHandler{uc: uc, validator: v, logger: logger, attachmentBase: attachmentBase}
 }
 
 // Feed возвращает ленту опубликованных постов
@@ -54,10 +56,11 @@ func NewPostHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logg
 // @Param limit query int false "Размер страницы (значения вне диапазона 1-50 заменяются на 20)" default(20) minimum(1) maximum(50)
 // @Param cursor query string false "Курсор из next_cursor предыдущего ответа (для первой страницы не передаётся)"
 // @Param q query string false "Поиск по заголовку и видимому тексту поста"
-// @Param tag query string false "Тема автора" Enums(Творчество, Образование, Технологии, Игры, Другое)
+// @Param tag query string false "Тема автора" Enums(Бизнес, Игры, Искусство, Кино, Книги, Музыка, Образ жизни, Образование, Рукоделие, Спорт, Технологии, Юмор, Другое)
 // @Param attachment_type query string false "Тип вложения" Enums(any, video, image, audio, file)
+// @Param accessible_only query bool false "Только посты, доступные текущему читателю"
 // @Success 200 {object} dto.PostsPageResponse "Страница постов"
-// @Failure 400 {object} response.ErrorResponse "Неверный sort, cursor, tag или attachment_type"
+// @Failure 400 {object} response.ErrorResponse "Неверный sort, cursor, q, tag, attachment_type или accessible_only"
 // @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
 // @Router /feed [get]
 func (h *PostHandler) Feed(w http.ResponseWriter, r *http.Request) {
@@ -167,6 +170,7 @@ func (h *PostHandler) userPostsTimed(
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 
 	next, err := TimedPostsCursor.Encode(page.Next)
 	if err != nil {
@@ -193,6 +197,7 @@ func (h *PostHandler) userPostsPopular(
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 
 	next, err := PopularPostsCursor.Encode(page.Next)
 	if err != nil {
@@ -304,11 +309,27 @@ func (h *PostHandler) parseFeedFilters(r *http.Request) (*dto.FeedFilters, error
 		return nil, fmt.Errorf("invalid attachment type: %w", validator.ErrValidation)
 	}
 
-	attachment := dto.AttachmentType("")
+	attachment := dto.AttachmentFilter("")
 	if len(attachments) == 1 {
-		attachment = dto.AttachmentType(attachments[0])
+		attachment = dto.AttachmentFilter(attachments[0])
 		if !attachment.IsValid() {
 			return nil, fmt.Errorf("invalid attachment type: %w", validator.ErrValidation)
+		}
+	}
+
+	accessible := params[accessibleField]
+	if len(accessible) > 1 {
+		return nil, fmt.Errorf("invalid accessible_only: %w", validator.ErrValidation)
+	}
+
+	accessibleOnly := false
+	if len(accessible) == 1 {
+		switch accessible[0] {
+		case "true":
+			accessibleOnly = true
+		case "false":
+		default:
+			return nil, fmt.Errorf("invalid accessible_only: %w", validator.ErrValidation)
 		}
 	}
 
@@ -316,6 +337,7 @@ func (h *PostHandler) parseFeedFilters(r *http.Request) (*dto.FeedFilters, error
 		Query:          strings.TrimSpace(params.Get(queryField)),
 		Tag:            tag,
 		AttachmentType: attachment,
+		AccessibleOnly: accessibleOnly,
 	}, nil
 }
 
@@ -344,6 +366,7 @@ func (h *PostHandler) feedTimed(
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 	next, err := TimedPostsCursor.Encode(page.Next)
 	if err != nil {
 		return nil, err
@@ -364,6 +387,7 @@ func (h *PostHandler) feedPopular(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 	next, err := PopularPostsCursor.Encode(page.Next)
 	if err != nil {
 		return nil, err
@@ -396,6 +420,9 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 		handleError(ctx, h.logger, w, "get post", err)
 		return
 	}
+	applyAttachmentURLs(h.attachmentBase, post.Attachments)
+	applyCoverURL(h.attachmentBase, post)
+
 	response.WriteJSON(w, http.StatusOK, post)
 }
 

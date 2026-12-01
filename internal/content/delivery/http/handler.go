@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
@@ -31,8 +32,41 @@ type ContentUsecase interface {
 	UpdatePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, p dto.PostRequest, lastUpdatedAt time.Time) error
 	DeletePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error
 
+	UploadAttachment(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error)
+	OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error)
+
 	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
+}
+
+func attachmentURL(base string, id uuid.UUID) string {
+	return strings.TrimRight(base, "/") + "/" + id.String()
+}
+
+func applyAttachmentURLs(base string, attachments []*dto.Attachment) {
+	for _, attachment := range attachments {
+		attachment.URL = attachmentURL(base, attachment.ID)
+	}
+}
+
+func applyCoverURL(base string, post *dto.PostInfo) {
+	if post.CoverMediaID == nil {
+		return
+	}
+
+	url := attachmentURL(base, *post.CoverMediaID)
+	post.CoverURL = &url
+}
+
+func applyPreviewCoverURLs(base string, posts []*dto.PostPreview) {
+	for _, post := range posts {
+		if post == nil || post.CoverMediaID == nil {
+			continue
+		}
+
+		url := attachmentURL(base, *post.CoverMediaID)
+		post.CoverURL = &url
+	}
 }
 
 func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter, action string, err error) {
@@ -46,6 +80,14 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 		response.ErrorUnauthorized(w)
 	case errors.Is(err, contentusecase.ErrNotFound):
 		response.ErrorNotFound(w)
+	case errors.Is(err, contentusecase.ErrMediaTooLarge):
+		response.ErrorPayloadTooLarge(w)
+	case errors.Is(err, contentusecase.ErrUnsupportedMediaType):
+		response.ErrorUnsupportedMediaType(w)
+	case errors.Is(err, contentusecase.ErrRangeNotSatisfiable):
+		response.ErrorRequestedRangeNotSatisfiable(w)
+	case errors.Is(err, contentusecase.ErrTooManyPendingMedia):
+		response.ErrorTooManyRequests(w)
 	case errors.Is(err, validator.ErrValidation), errors.Is(err, contentusecase.ErrValidation):
 		response.ErrorBadRequest(w)
 	default:

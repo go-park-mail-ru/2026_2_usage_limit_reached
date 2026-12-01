@@ -30,6 +30,7 @@ func previewRows(posts []*dto.PostPreview) *pgxmock.Rows {
 			p.LikesCount,
 			p.Locked,
 			p.LikedByUser,
+			p.CoverMediaID,
 		)
 	}
 	return rows
@@ -46,23 +47,40 @@ var (
 type (
 	timedFunc       func(*Repository) func(context.Context, *uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error)
 	popularFunc     func(*Repository) func(context.Context, *uuid.UUID, *dto.PopularPostsCursor, int) ([]*dto.PostPreview, error)
-	userTimedFunc   func(*Repository) func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error)
-	userPopularFunc func(*Repository) func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, int) ([]*dto.PostPreview, error)
+	userTimedFunc   func(*Repository) func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error)
+	userPopularFunc func(*Repository) func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error)
 )
 
 func timed(name, query string, method timedFunc) []listMethod {
+	return timedWithArgs(name, query, method, false)
+}
+
+func timedWithTiers(name, query string, method timedFunc) []listMethod {
+	return timedWithArgs(name, query, method, true)
+}
+
+func timedWithArgs(name, query string, method timedFunc, withTiers bool) []listMethod {
 	ctx := context.Background()
+
+	firstArgs := []any{&postUserID, noTime, noID}
+	nextArgs := []any{&postUserID, &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID}
+
+	if withTiers {
+		firstArgs = append(firstArgs, ([]uuid.UUID)(nil))
+		nextArgs = append(nextArgs, ([]uuid.UUID)(nil))
+	}
+
 	return []listMethod{
 		{
 			name: name + "/first page", query: query,
-			args: []any{&postUserID, noTime, noID, pageLimit},
+			args: append(firstArgs, pageLimit),
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, nil, pageLimit)
 			},
 		},
 		{
 			name: name + "/next page", query: query,
-			args: []any{&postUserID, &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID, pageLimit},
+			args: append(nextArgs, pageLimit),
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, timedCursor, pageLimit)
 			},
@@ -71,18 +89,35 @@ func timed(name, query string, method timedFunc) []listMethod {
 }
 
 func popular(name, query string, method popularFunc) []listMethod {
+	return popularWithArgs(name, query, method, false)
+}
+
+func popularWithTiers(name, query string, method popularFunc) []listMethod {
+	return popularWithArgs(name, query, method, true)
+}
+
+func popularWithArgs(name, query string, method popularFunc, withTiers bool) []listMethod {
 	ctx := context.Background()
+
+	firstArgs := []any{&postUserID, noLikes, noTime, noID}
+	nextArgs := []any{&postUserID, &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID}
+
+	if withTiers {
+		firstArgs = append(firstArgs, ([]uuid.UUID)(nil))
+		nextArgs = append(nextArgs, ([]uuid.UUID)(nil))
+	}
+
 	return []listMethod{
 		{
 			name: name + "/first page", query: query,
-			args: []any{&postUserID, noLikes, noTime, noID, pageLimit},
+			args: append(firstArgs, pageLimit),
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, nil, pageLimit)
 			},
 		},
 		{
 			name: name + "/next page", query: query,
-			args: []any{&postUserID, &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID, pageLimit},
+			args: append(nextArgs, pageLimit),
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, popularCursor, pageLimit)
 			},
@@ -95,16 +130,16 @@ func userTimed(name, query string, method userTimedFunc) []listMethod {
 	return []listMethod{
 		{
 			name: name + "/first page", query: query,
-			args: []any{&postUserID, postAuthorID, noTime, noID, pageLimit},
+			args: []any{&postUserID, postAuthorID, noTime, noID, ([]uuid.UUID)(nil), pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
-				return method(r)(ctx, &postUserID, postAuthorID, nil, pageLimit)
+				return method(r)(ctx, &postUserID, postAuthorID, nil, nil, pageLimit)
 			},
 		},
 		{
 			name: name + "/next page", query: query,
-			args: []any{&postUserID, postAuthorID, &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID, pageLimit},
+			args: []any{&postUserID, postAuthorID, &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID, ([]uuid.UUID)(nil), pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
-				return method(r)(ctx, &postUserID, postAuthorID, timedCursor, pageLimit)
+				return method(r)(ctx, &postUserID, postAuthorID, timedCursor, nil, pageLimit)
 			},
 		},
 	}
@@ -115,16 +150,16 @@ func userPopular(name, query string, method userPopularFunc) []listMethod {
 	return []listMethod{
 		{
 			name: name + "/first page", query: query,
-			args: []any{&postUserID, postAuthorID, noLikes, noTime, noID, pageLimit},
+			args: []any{&postUserID, postAuthorID, noLikes, noTime, noID, ([]uuid.UUID)(nil), pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
-				return method(r)(ctx, &postUserID, postAuthorID, nil, pageLimit)
+				return method(r)(ctx, &postUserID, postAuthorID, nil, nil, pageLimit)
 			},
 		},
 		{
 			name: name + "/next page", query: query,
-			args: []any{&postUserID, postAuthorID, &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID, pageLimit},
+			args: []any{&postUserID, postAuthorID, &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID, ([]uuid.UUID)(nil), pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
-				return method(r)(ctx, &postUserID, postAuthorID, popularCursor, pageLimit)
+				return method(r)(ctx, &postUserID, postAuthorID, popularCursor, nil, pageLimit)
 			},
 		},
 	}
@@ -132,7 +167,7 @@ func userPopular(name, query string, method userPopularFunc) []listMethod {
 
 func expectAvailablePost(pool pgxmock.PgxPoolIface, authorID uuid.UUID) {
 	pool.ExpectBeginTx(likeTxOptions)
-	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID).
+	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).
 		WillReturnRows(pgxmock.NewRows(authorIDColumn).AddRow(authorID))
 }
 

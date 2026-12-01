@@ -7,17 +7,20 @@ import (
 	"syscall"
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
+	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
 	contentconfig "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/config"
 	contenthttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http"
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
 	contentrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/repository"
 	contentuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	postexpirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/s3"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/gorilla/mux"
 	"golang.org/x/sync/errgroup"
@@ -50,6 +53,11 @@ func Run(configPath string) error {
 		return fmt.Errorf("sanitizer initialization error: %w", err)
 	}
 
+	s3Client, err := s3.NewClient(cfg.S3)
+	if err != nil {
+		return fmt.Errorf("s3 client initialization error: %w", err)
+	}
+
 	identityConn, err := grpc.NewClient(cfg.Identity.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
@@ -57,7 +65,17 @@ func Run(configPath string) error {
 	defer identityConn.Close()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
-	contentUc := contentuc.New(postRepo, identityClient, postSanitizer, valid, appLogger)
+
+	monetizationConn, err := grpc.NewClient(cfg.Monetization.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("monetization client initialization error: %w", err)
+	}
+	defer monetizationConn.Close()
+
+	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
+
+	mediaLimits := valid.MediaLimits()
+	contentUc := contentuc.New(postRepo, identityClient, monetizationClient, postSanitizer, valid, mediaLimits, s3Client, appLogger)
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
@@ -75,7 +93,8 @@ func Run(configPath string) error {
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
 	httprouter.RegisterRoutes(public, private, httprouter.Router{
-		Post: contenthttp.NewPostHandler(contentUc, valid, appLogger),
+		Post:        contenthttp.NewPostHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
+		Attachments: contenthttp.NewAttachmentsHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 	})
 
 	httpSrv, err := httpserver.New(cfg.Content.HTTP, appLogger)
@@ -89,6 +108,11 @@ func Run(configPath string) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
 		return httpSrv.Run(gctx, router)
+	})
+
+	g.Go(func() error {
+		postexpirationworker.RunExpirationWorker(gctx, postRepo, appLogger)
+		return nil
 	})
 
 	return g.Wait()

@@ -29,14 +29,14 @@ type AuthorHandler interface {
 	BecomeAuthor(w http.ResponseWriter, r *http.Request)
 }
 
-type Handlers struct {
+type Router struct {
 	Auth    AuthHandler
 	Profile ProfileHandler
 	CSRF    CSRFHandler
 	Author  AuthorHandler
 }
 
-func RegisterRoutes(public *mux.Router, private *mux.Router, deps Handlers) {
+func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
 	public.HandleFunc("/signup", deps.Auth.Register).Methods(http.MethodPost, http.MethodOptions)
 	public.HandleFunc("/login", deps.Auth.Login).Methods(http.MethodPost, http.MethodOptions)
 	public.HandleFunc("/csrf", deps.CSRF.GetToken).Methods(http.MethodGet, http.MethodOptions)

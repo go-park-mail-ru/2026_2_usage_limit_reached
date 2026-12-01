@@ -147,11 +147,11 @@ func (c *Client) GetUsers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*
 		if timestamp := user.GetCreatedAt(); timestamp != nil {
 			if err := timestamp.CheckValid(); err != nil {
 				c.logger.WarnContext(ctx, "identity client: invalid user created_at", "user_id", user.GetId())
-				continue
+				createdAt = nil
+			} else {
+				t := timestamp.AsTime()
+				createdAt = &t
 			}
-
-			t := timestamp.AsTime()
-			createdAt = &t
 		}
 
 		result[id] = &identitycontracts.UserInfo{

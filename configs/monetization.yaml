@@ -11,6 +11,10 @@ monetization:
     batch_size: 100
     processing_attempt_timeout: 10m
 
+metrics:
+  port: "9103"
+  path: /metrics
+
 identity:
   address: identity:50051
   timeout: 1s

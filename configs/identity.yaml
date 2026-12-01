@@ -7,6 +7,10 @@ identity:
     port: "50051"
     shutdown_timeout: 5s
 
+metrics:
+  port: "9101"
+  path: /metrics
+
 postgres:
   host: db
   port: 5432

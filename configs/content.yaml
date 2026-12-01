@@ -4,6 +4,10 @@ content:
     read_header_timeout: 5s
     shutdown_timeout: 5s
 
+metrics:
+  port: "9102"
+  path: /metrics
+
 identity:
   address: identity:50051
   timeout: 1s

@@ -21,6 +21,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/interceptors"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	monetizationpb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1"
@@ -37,6 +38,7 @@ func Run(configPath string) error {
 	}
 
 	appLogger := logger.New(cfg.Log)
+	metricsCollector := metrics.New()
 
 	postgresClient, err := postgres.NewClient(cfg.Postgres)
 	if err != nil {
@@ -51,7 +53,11 @@ func Run(configPath string) error {
 
 	monetizationRepo := monetizationrepo.NewMonetizationRepository(postgresClient, appLogger)
 
-	identityConn, err := grpc.NewClient(cfg.Identity.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	identityConn, err := grpc.NewClient(
+		cfg.Identity.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(metricsCollector.UnaryClientInterceptor()),
+	)
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
 	}
@@ -72,8 +78,9 @@ func Run(configPath string) error {
 	router.Use(
 		middleware.RecoverMiddleware(appLogger),
 		middleware.AccessLogMiddleware(appLogger),
-		middleware.CORSMiddleware(cfg.CORS),
 	)
+	metricsCollector.UseHTTP(router)
+	router.Use(middleware.CORSMiddleware(cfg.CORS))
 
 	public := router.NewRoute().Subrouter()
 	public.Use(middleware.OptionalAuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
@@ -91,11 +98,22 @@ func Run(configPath string) error {
 		return fmt.Errorf("http server initialization error: %w", err)
 	}
 
+	metricsRouter := mux.NewRouter()
+	metricsRouter.Handle(cfg.Metrics.Path, metricsCollector.Handler())
+	metricsHTTPCfg := cfg.Monetization.HTTP
+	metricsHTTPCfg.Port = cfg.Metrics.Port
+
+	metricsSrv, err := httpserver.New(metricsHTTPCfg, appLogger)
+	if err != nil {
+		return fmt.Errorf("metrics server initialization error: %w", err)
+	}
+
 	monetizationHandler := monetizationgrpc.NewHandler(monetizationUc, appLogger)
 	grpcApp := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
 			interceptors.UnaryRecovery(appLogger),
 			interceptors.UnaryLogging(appLogger),
+			metricsCollector.UnaryServerInterceptor(),
 		),
 	)
 	monetizationpb.RegisterMonetizationServiceServer(grpcApp, monetizationHandler)
@@ -115,6 +133,10 @@ func Run(configPath string) error {
 
 	g.Go(func() error {
 		return grpcSrv.Run(gctx)
+	})
+
+	g.Go(func() error {
+		return metricsSrv.Run(gctx, metricsRouter)
 	})
 
 	g.Go(func() error {

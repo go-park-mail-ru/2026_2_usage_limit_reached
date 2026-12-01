@@ -9,7 +9,7 @@ import (
 )
 
 type PaymentWorker interface {
-	ReconcileProcessingAttempts(ctx context.Context) (int, error)
+	ReconcileProcessingAttempts(ctx context.Context, limit int) (int, error)
 	CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error)
 }
 
@@ -51,7 +51,7 @@ func RunExpirationWorker(ctx context.Context, worker PaymentWorker, cfg Config, 
 	defer ticker.Stop()
 
 	process := func() {
-		reconciled, err := worker.ReconcileProcessingAttempts(ctx)
+		reconciled, err := worker.ReconcileProcessingAttempts(ctx, cfg.BatchSize)
 		if err != nil {
 			logger.ErrorContext(ctx, "failed to reconcile processing payment attempts", "error", err)
 		} else if reconciled > 0 {

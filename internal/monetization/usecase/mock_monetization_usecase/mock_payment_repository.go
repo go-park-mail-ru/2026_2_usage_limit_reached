@@ -394,8 +394,8 @@ func (_c *MockPaymentRepository_GetOrdersByIDs_Call) RunAndReturn(run func(ctx c
 }
 
 // GetProcessingAttempts provides a mock function for the type MockPaymentRepository
-func (_mock *MockPaymentRepository) GetProcessingAttempts(ctx context.Context) ([]dto.AttemptToReconcile, error) {
-	ret := _mock.Called(ctx)
+func (_mock *MockPaymentRepository) GetProcessingAttempts(ctx context.Context, limit int) ([]dto.AttemptToReconcile, error) {
+	ret := _mock.Called(ctx, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetProcessingAttempts")
@@ -403,18 +403,18 @@ func (_mock *MockPaymentRepository) GetProcessingAttempts(ctx context.Context) (
 
 	var r0 []dto.AttemptToReconcile
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]dto.AttemptToReconcile, error)); ok {
-		return returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) ([]dto.AttemptToReconcile, error)); ok {
+		return returnFunc(ctx, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []dto.AttemptToReconcile); ok {
-		r0 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) []dto.AttemptToReconcile); ok {
+		r0 = returnFunc(ctx, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]dto.AttemptToReconcile)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -428,18 +428,24 @@ type MockPaymentRepository_GetProcessingAttempts_Call struct {
 
 // GetProcessingAttempts is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *MockPaymentRepository_Expecter) GetProcessingAttempts(ctx any) *MockPaymentRepository_GetProcessingAttempts_Call {
-	return &MockPaymentRepository_GetProcessingAttempts_Call{Call: _e.mock.On("GetProcessingAttempts", ctx)}
+//   - limit int
+func (_e *MockPaymentRepository_Expecter) GetProcessingAttempts(ctx any, limit any) *MockPaymentRepository_GetProcessingAttempts_Call {
+	return &MockPaymentRepository_GetProcessingAttempts_Call{Call: _e.mock.On("GetProcessingAttempts", ctx, limit)}
 }
 
-func (_c *MockPaymentRepository_GetProcessingAttempts_Call) Run(run func(ctx context.Context)) *MockPaymentRepository_GetProcessingAttempts_Call {
+func (_c *MockPaymentRepository_GetProcessingAttempts_Call) Run(run func(ctx context.Context, limit int)) *MockPaymentRepository_GetProcessingAttempts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
+		var arg1 int
+		if args[1] != nil {
+			arg1 = args[1].(int)
+		}
 		run(
 			arg0,
+			arg1,
 		)
 	})
 	return _c
@@ -450,7 +456,7 @@ func (_c *MockPaymentRepository_GetProcessingAttempts_Call) Return(attemptToReco
 	return _c
 }
 
-func (_c *MockPaymentRepository_GetProcessingAttempts_Call) RunAndReturn(run func(ctx context.Context) ([]dto.AttemptToReconcile, error)) *MockPaymentRepository_GetProcessingAttempts_Call {
+func (_c *MockPaymentRepository_GetProcessingAttempts_Call) RunAndReturn(run func(ctx context.Context, limit int) ([]dto.AttemptToReconcile, error)) *MockPaymentRepository_GetProcessingAttempts_Call {
 	_c.Call.Return(run)
 	return _c
 }

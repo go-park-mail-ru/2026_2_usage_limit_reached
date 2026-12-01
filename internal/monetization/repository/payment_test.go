@@ -1338,6 +1338,25 @@ func repoExpectExpiredOrderCancellation(pool pgxmock.PgxPoolIface, orderID, atte
 	}
 }
 
+func TestPaymentRepositoryFull_GetProcessingAttempts(t *testing.T) {
+	const queryPattern = `(?s)SELECT\s+id,\s*payment_order_id\s+FROM payment_attempt\s+WHERE status = 'processing'\s+AND updated_at < now\(\) - interval '1 minute'.*LIMIT \$1`
+
+	repo, pool := newPaymentRepositoryTest(t)
+	rows := pgxmock.NewRows([]string{"id", "payment_order_id"}).
+		AddRow(repoTestAttemptID, repoTestOrderID).
+		AddRow(repoTestCreditedAttempt, repoTestSecondOrderID)
+	pool.ExpectQuery(queryPattern).WithArgs(2).WillReturnRows(rows)
+
+	attempts, err := repo.GetProcessingAttempts(context.Background(), 2)
+
+	require.NoError(t, err)
+	require.Equal(t, []dto.AttemptToReconcile{
+		{ID: repoTestAttemptID, OrderID: repoTestOrderID},
+		{ID: repoTestCreditedAttempt, OrderID: repoTestSecondOrderID},
+	}, attempts)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
 func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 	tests := []struct {
 		name string
@@ -1359,30 +1378,6 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
 
-		{name: "uses default limit for zero or negative values", run: func(t *testing.T) {
-			for _, limit := range []int{0, -1} {
-				name := "negative"
-				if limit == 0 {
-					name = "zero"
-				}
-				t.Run(name, func(t *testing.T) {
-					repo, pool := newPaymentRepositoryTest(t)
-					repoExpectBegin(pool)
-					pool.ExpectQuery(repoExpiredOrdersQueryPattern).WithArgs(
-						repoTestProcessingAttemptTimeout.Seconds(), defaultExpiredOrdersLimit,
-					).
-						WillReturnRows(pgxmock.NewRows([]string{"id"}))
-					repoExpectCommit(pool)
-
-					count, err := repo.CancelExpiredOrders(context.Background(), limit, repoTestProcessingAttemptTimeout)
-
-					require.NoError(t, err)
-					require.Zero(t, count)
-					require.NoError(t, pool.ExpectationsWereMet())
-				})
-			}
-		}},
-
 		{name: "returns zero when there are no expired orders", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
@@ -1396,15 +1391,6 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 			require.Zero(t, count)
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
-		{name: "rejects a non-positive processing attempt timeout", run: func(t *testing.T) {
-			repo, _ := newPaymentRepositoryTest(t)
-
-			count, err := repo.CancelExpiredOrders(context.Background(), 10, 0)
-
-			require.ErrorContains(t, err, "processing attempt timeout must be positive")
-			require.Zero(t, count)
-		}},
-
 		{name: "wraps expired order selection error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)

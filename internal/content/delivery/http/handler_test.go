@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +12,7 @@ import (
 	handlers "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/mock_delivery_http"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
-	postusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	contentusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
@@ -51,19 +52,19 @@ func listEndpoints() []listEndpoint {
 		{
 			name: "feed new", target: "/feed?sort=new", kind: timedKind,
 			expect: func(uc *mock_delivery_http.MockContentUsecase, u *uuid.UUID, raw string, limit int) *mock.Call {
-				return uc.EXPECT().GetNewPosts(mock.Anything, u, timed(raw), limit).Call
+				return uc.EXPECT().GetNewPosts(mock.Anything, u, timed(raw), limit, dto.FeedFilters{}).Call
 			},
 		},
 		{
 			name: "feed old", target: "/feed?sort=old", kind: timedKind,
 			expect: func(uc *mock_delivery_http.MockContentUsecase, u *uuid.UUID, raw string, limit int) *mock.Call {
-				return uc.EXPECT().GetOldPosts(mock.Anything, u, timed(raw), limit).Call
+				return uc.EXPECT().GetOldPosts(mock.Anything, u, timed(raw), limit, dto.FeedFilters{}).Call
 			},
 		},
 		{
 			name: "feed popular", target: "/feed?sort=popular", kind: popularKind,
 			expect: func(uc *mock_delivery_http.MockContentUsecase, u *uuid.UUID, raw string, limit int) *mock.Call {
-				return uc.EXPECT().GetPopularPosts(mock.Anything, u, popular(raw), limit).Call
+				return uc.EXPECT().GetPopularPosts(mock.Anything, u, popular(raw), limit, dto.FeedFilters{}).Call
 			},
 		},
 		{
@@ -259,8 +260,8 @@ func TestPostHandler_List_Errors(t *testing.T) {
 		ucErr      error
 		wantStatus int
 	}{
-		{name: "anonymous on private list", ucErr: postusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
-		{name: "unknown author", ucErr: postusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "anonymous on private list", ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
+		{name: "unknown author", ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
 		{name: "storage failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
 	}
 	for _, e := range listEndpoints() {
@@ -360,11 +361,11 @@ func TestPostHandler_ErrorStatuses(t *testing.T) {
 		ucErr      error
 		wantStatus int
 	}{
-		{name: "conflict", ucErr: postusecase.ErrConflict, wantStatus: http.StatusConflict},
-		{name: "forbidden", ucErr: postusecase.ErrForbidden, wantStatus: http.StatusForbidden},
-		{name: "unauthorized", ucErr: postusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
-		{name: "not found", ucErr: postusecase.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "usecase validation", ucErr: postusecase.ErrValidation, wantStatus: http.StatusBadRequest},
+		{name: "conflict", ucErr: contentusecase.ErrConflict, wantStatus: http.StatusConflict},
+		{name: "forbidden", ucErr: contentusecase.ErrForbidden, wantStatus: http.StatusForbidden},
+		{name: "unauthorized", ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
+		{name: "not found", ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "usecase validation", ucErr: contentusecase.ErrValidation, wantStatus: http.StatusBadRequest},
 		{name: "request validation", ucErr: validator.ErrValidation, wantStatus: http.StatusBadRequest},
 		{name: "storage failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
 	}
@@ -461,8 +462,8 @@ func TestPostHandler_NewPost_Errors(t *testing.T) {
 		ucErr      error
 		wantStatus int
 	}{
-		{name: "anonymous user", userID: anonymous, ucErr: postusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
-		{name: "reader is not an author", userID: &postUserID, ucErr: postusecase.ErrForbidden, wantStatus: http.StatusForbidden},
+		{name: "anonymous user", userID: anonymous, ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
+		{name: "reader is not an author", userID: &postUserID, ucErr: contentusecase.ErrForbidden, wantStatus: http.StatusForbidden},
 		{name: "storage failure", userID: &postUserID, ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
@@ -488,8 +489,8 @@ func TestPostHandler_EditPost(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "actual version", wantStatus: http.StatusOK},
-		{name: "stale version", ucErr: postusecase.ErrConflict, wantStatus: http.StatusConflict},
-		{name: "foreign or unknown post", ucErr: postusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "stale version", ucErr: contentusecase.ErrConflict, wantStatus: http.StatusConflict},
+		{name: "foreign or unknown post", ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
 		{name: "storage failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
@@ -538,8 +539,8 @@ func TestPostHandler_DeletePost(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "own post", userID: &postUserID, wantStatus: http.StatusOK},
-		{name: "anonymous user", userID: anonymous, ucErr: postusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
-		{name: "foreign or unknown post", userID: &postUserID, ucErr: postusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "anonymous user", userID: anonymous, ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
+		{name: "foreign or unknown post", userID: &postUserID, ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
 		{name: "storage failure", userID: &postUserID, ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
@@ -614,8 +615,8 @@ func TestPostHandler_Likes_Errors(t *testing.T) {
 		ucErr      error
 		wantStatus int
 	}{
-		{name: "anonymous user", userID: anonymous, ucErr: postusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
-		{name: "unavailable post", userID: &postUserID, ucErr: postusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "anonymous user", userID: anonymous, ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
+		{name: "unavailable post", userID: &postUserID, ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
 		{name: "storage failure", userID: &postUserID, ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
 	}
 	for _, e := range likeEndpoints() {
@@ -632,4 +633,81 @@ func TestPostHandler_Likes_Errors(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestFeedFilters_Invalid(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		code   string
+	}{
+		{name: "unknown tag", target: "/feed?sort=new&tag=Неизвестно", code: "bad request"},
+		{name: "repeated tag", target: "/feed?sort=new&tag=Игры&tag=Другое", code: "bad request"},
+		{name: "unknown attachment", target: "/feed?sort=new&attachment_type=text", code: "bad request"},
+		{name: "repeated attachment", target: "/feed?sort=new&attachment_type=video&attachment_type=image", code: "bad request"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, _ := newRouter(t)
+
+			recorder := serve(router, httptest.NewRequest(http.MethodGet, tt.target, nil))
+
+			require.Equal(t, http.StatusBadRequest, recorder.Code)
+
+			var body map[string]string
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
+			require.Equal(t, tt.code, body["error"])
+		})
+	}
+}
+
+func TestFeedFilters_EmptyValuesAreIgnored(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		want   dto.FeedFilters
+	}{
+		{name: "empty values", target: "/feed?sort=new&tag=&attachment_type="},
+		{name: "whitespace values", target: "/feed?sort=new&tag=%20%20&attachment_type=%20"},
+		{name: "empty value next to a real tag", target: "/feed?sort=new&tag=&tag=Игры", want: dto.FeedFilters{Tag: "Игры"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router, uc := newRouter(t)
+
+			uc.EXPECT().GetNewPosts(
+				mock.Anything,
+				(*uuid.UUID)(nil),
+				(*dto.TimedPostsCursor)(nil),
+				20,
+				tt.want,
+			).Return(&dto.TimedPostsPage{}, nil)
+
+			recorder := serve(router, httptest.NewRequest(http.MethodGet, tt.target, nil))
+
+			require.Equal(t, http.StatusOK, recorder.Code)
+		})
+	}
+}
+
+func TestFeedFilters_PassedToUsecase(t *testing.T) {
+	router, uc := newRouter(t)
+
+	uc.EXPECT().GetNewPosts(
+		mock.Anything,
+		(*uuid.UUID)(nil),
+		(*dto.TimedPostsCursor)(nil),
+		20,
+		dto.FeedFilters{Query: "выпуск", Tag: "Игры", AttachmentType: "video"},
+	).Return(&dto.TimedPostsPage{}, nil)
+
+	recorder := serve(router, httptest.NewRequest(
+		http.MethodGet,
+		"/feed?sort=new&q=%20выпуск%20&tag=%20Игры%20&attachment_type=%20video%20",
+		nil,
+	))
+
+	require.Equal(t, http.StatusOK, recorder.Code)
 }

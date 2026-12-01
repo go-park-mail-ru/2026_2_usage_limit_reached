@@ -19,16 +19,16 @@ const (
 	UsernameField = "username"
 )
 
-type UserRepository struct {
+type Repository struct {
 	pool   postgres.DB
 	logger *slog.Logger
 }
 
-func NewUserRepository(db *postgres.DBClient, logger *slog.Logger) *UserRepository {
-	return &UserRepository{pool: db.Pool, logger: logger}
+func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
+	return &Repository{pool: db.Pool, logger: logger}
 }
 
-func (r *UserRepository) CreateUser(ctx context.Context, u models.User) (*models.User, error) {
+func (r *Repository) CreateUser(ctx context.Context, u models.User) (*models.User, error) {
 	const query = `
 		INSERT INTO "user" (username, nickname, email, password_hash, status)
 		VALUES ($1, $2, $3, $4, $5)
@@ -53,34 +53,82 @@ func (r *UserRepository) CreateUser(ctx context.Context, u models.User) (*models
 	return &u, nil
 }
 
-func (r *UserRepository) UpdateNickname(ctx context.Context, id uuid.UUID, nickname string) (string, error) {
-	const query = `
-		UPDATE "user"
-		SET nickname = $2
-		WHERE id = $1
-		RETURNING nickname
-	`
-
-	r.logger.DebugContext(ctx, "executing query",
-		slog.String("op", "update nickname"),
-		slog.String("userID", id.String()),
+func (r *Repository) UpdateProfile(ctx context.Context, upd models.ProfileUpdate) (*models.ProfileUpdateResult, error) {
+	const (
+		updateNicknameQuery = `
+			UPDATE "user"
+			SET nickname = $2
+			WHERE id = $1
+			RETURNING nickname
+		`
+		updateAuthorQuery = `
+			UPDATE author
+			SET bio = $2, category = COALESCE($3, category)
+			WHERE id = $1
+			RETURNING bio, category
+		`
+		selectAuthorQuery = `
+			SELECT bio, category
+			FROM author
+			WHERE id = $1
+		`
 	)
 
-	var updated string
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "update profile"),
+		slog.String("userID", upd.UserID.String()),
+		slog.Bool("updateAuthor", upd.Author != nil),
+	)
 
-	err := r.pool.QueryRow(ctx, query, id, nickname).Scan(&updated)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", models.ErrUserNotFound
+	result := &models.ProfileUpdateResult{}
+
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, updateNicknameQuery, upd.UserID, upd.Nickname).Scan(&result.Nickname); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return models.ErrUserNotFound
+			}
+
+			return fmt.Errorf("update profile error: %w", err)
 		}
 
-		return "", fmt.Errorf("update nickname error: %w", err)
+		if upd.Author != nil {
+			var author models.ProfileAuthor
+
+			err := tx.QueryRow(ctx, updateAuthorQuery, upd.UserID, upd.Author.Bio, upd.Author.Category).
+				Scan(&author.Bio, &author.Category)
+			switch {
+			case err == nil:
+				result.Author = &author
+			case errors.Is(err, pgx.ErrNoRows):
+				return models.ErrAuthorNotFound
+			default:
+				return fmt.Errorf("update profile author error: %w", err)
+			}
+
+			return nil
+		}
+
+		var author models.ProfileAuthor
+
+		err := tx.QueryRow(ctx, selectAuthorQuery, upd.UserID).Scan(&author.Bio, &author.Category)
+		switch {
+		case err == nil:
+			result.Author = &author
+		case errors.Is(err, pgx.ErrNoRows):
+		default:
+			return fmt.Errorf("select profile author error: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	return updated, nil
+	return result, nil
 }
 
-func (r *UserRepository) UpdateAvatarKey(ctx context.Context, id uuid.UUID, key *string) (*string, error) {
+func (r *Repository) UpdateAvatarKey(ctx context.Context, id uuid.UUID, key *string) (*string, error) {
 	const query = `
 		UPDATE "user" AS u
 		SET avatar_key = $2
@@ -109,11 +157,11 @@ func (r *UserRepository) UpdateAvatarKey(ctx context.Context, id uuid.UUID, key 
 	return oldKey, nil
 }
 
-func (r *UserRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error) {
+func (r *Repository) GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error) {
 	return r.getUser(ctx, IDField, id)
 }
 
-func (r *UserRepository) GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]models.User, error) {
+func (r *Repository) GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]models.User, error) {
 	const query = `
 		SELECT id, username, nickname, email, password_hash, avatar_key, status, created_at, updated_at
 		FROM "user"
@@ -159,15 +207,74 @@ func (r *UserRepository) GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]
 	return users, nil
 }
 
-func (r *UserRepository) GetUserByUsername(ctx context.Context, username string) (*models.User, error) {
+func (r *Repository) GetUserByUsername(ctx context.Context, username string) (*models.User, error) {
 	return r.getUser(ctx, UsernameField, username)
 }
 
-func (r *UserRepository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
+func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
 	return r.getUser(ctx, EmailField, email)
 }
 
-func (r *UserRepository) getUser(ctx context.Context, field string, v any) (*models.User, error) {
+const profileSelect = `
+	SELECT u.id, u.username, u.nickname, u.email, u.avatar_key, u.status, u.created_at, u.updated_at,
+	       a.bio, a.category
+	FROM "user" u
+	LEFT JOIN author a ON a.id = u.id
+`
+
+func (r *Repository) GetProfileByID(ctx context.Context, id uuid.UUID) (*models.Profile, error) {
+	r.logger.LogAttrs(ctx, slog.LevelDebug, "executing query",
+		slog.String("op", "get profile by id"),
+		slog.String("id", id.String()),
+	)
+
+	return scanProfile(r.pool.QueryRow(ctx, profileSelect+` WHERE u.id = $1`, id))
+}
+
+func (r *Repository) GetProfileByUsername(ctx context.Context, username string) (*models.Profile, error) {
+	r.logger.LogAttrs(ctx, slog.LevelDebug, "executing query",
+		slog.String("op", "get profile by username"),
+		slog.String("username", username),
+	)
+
+	return scanProfile(r.pool.QueryRow(ctx, profileSelect+` WHERE u.username = $1`, username))
+}
+
+func scanProfile(row pgx.Row) (*models.Profile, error) {
+	var (
+		profile  models.Profile
+		bio      *string
+		category *string
+	)
+
+	err := row.Scan(
+		&profile.User.ID,
+		&profile.User.Username,
+		&profile.User.Nickname,
+		&profile.User.Email,
+		&profile.User.AvatarKey,
+		&profile.User.Status,
+		&profile.User.CreatedAt,
+		&profile.User.UpdatedAt,
+		&bio,
+		&category,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, models.ErrUserNotFound
+		}
+
+		return nil, fmt.Errorf("get profile error: %w", err)
+	}
+
+	if bio != nil {
+		profile.Author = &models.ProfileAuthor{Bio: *bio, Category: category}
+	}
+
+	return &profile, nil
+}
+
+func (r *Repository) getUser(ctx context.Context, field string, v any) (*models.User, error) {
 	const getQuery = `
 		SELECT id, username, nickname, email, password_hash, avatar_key, status, created_at, updated_at
 		FROM "user"

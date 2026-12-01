@@ -194,12 +194,28 @@ func TestFindUserByUsername(t *testing.T) {
 func TestGetPublicProfile(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo := mock_identity_usecase.NewMockRepository(t)
-		repo.EXPECT().GetUserByUsername(mock.Anything, "ivan001").Return(testUser(), nil)
+		repo.EXPECT().GetProfileByUsername(mock.Anything, "ivan001").
+			Return(&models.Profile{User: *testUser()}, nil)
 
 		got, err := newUsecase(repo, nil, nil).GetPublicProfile(context.Background(), "ivan001")
 
 		require.NoError(t, err)
 		require.Equal(t, testUserID, got.User.ID)
+		require.Nil(t, got.Author)
+	})
+
+	t.Run("includes author block", func(t *testing.T) {
+		author := &models.ProfileAuthor{Bio: "Пишу о книгах"}
+
+		repo := mock_identity_usecase.NewMockRepository(t)
+		repo.EXPECT().GetProfileByUsername(mock.Anything, "ivan001").
+			Return(&models.Profile{User: *testUser(), Author: author}, nil)
+
+		got, err := newUsecase(repo, nil, nil).GetPublicProfile(context.Background(), "ivan001")
+
+		require.NoError(t, err)
+		require.NotNil(t, got.Author)
+		require.Equal(t, "Пишу о книгах", got.Author.Bio)
 	})
 
 	t.Run("inactive user hidden", func(t *testing.T) {
@@ -207,7 +223,8 @@ func TestGetPublicProfile(t *testing.T) {
 		user.Status = models.StatusBlocked
 
 		repo := mock_identity_usecase.NewMockRepository(t)
-		repo.EXPECT().GetUserByUsername(mock.Anything, "ivan001").Return(user, nil)
+		repo.EXPECT().GetProfileByUsername(mock.Anything, "ivan001").
+			Return(&models.Profile{User: *user}, nil)
 
 		got, err := newUsecase(repo, nil, nil).GetPublicProfile(context.Background(), "ivan001")
 
@@ -219,12 +236,54 @@ func TestGetPublicProfile(t *testing.T) {
 func TestUpdateMyProfile(t *testing.T) {
 	repo := mock_identity_usecase.NewMockRepository(t)
 	repo.EXPECT().GetUserByID(mock.Anything, testUserID).Return(testUser(), nil)
-	repo.EXPECT().UpdateNickname(mock.Anything, testUserID, "Новый").Return("Новый", nil)
+	repo.EXPECT().UpdateProfile(mock.Anything, models.ProfileUpdate{UserID: testUserID, Nickname: "Новый"}).
+		Return(&models.ProfileUpdateResult{Nickname: "Новый"}, nil)
 
 	got, err := newUsecase(repo, nil, nil).UpdateMyProfile(context.Background(), testUserID, dto.UpdateProfileRequest{Nickname: "Новый"})
 
 	require.NoError(t, err)
 	require.Equal(t, "Новый", got.User.Nickname)
+	require.Nil(t, got.Author)
+}
+
+func TestUpdateMyProfileTrimsAuthor(t *testing.T) {
+	bio := "Пишу о книгах"
+	category := "Творчество"
+
+	repo := mock_identity_usecase.NewMockRepository(t)
+	repo.EXPECT().GetUserByID(mock.Anything, testUserID).Return(testUser(), nil)
+	repo.EXPECT().UpdateProfile(mock.Anything, models.ProfileUpdate{
+		UserID:   testUserID,
+		Nickname: "Новый",
+		Author:   &models.ProfileAuthor{Bio: bio, Category: &category},
+	}).Return(&models.ProfileUpdateResult{
+		Nickname: "Новый",
+		Author:   &models.ProfileAuthor{Bio: bio, Category: &category},
+	}, nil)
+
+	spacedCategory := "  Творчество  "
+	got, err := newUsecase(repo, nil, nil).UpdateMyProfile(context.Background(), testUserID, dto.UpdateProfileRequest{
+		Nickname: "Новый",
+		Author:   &dto.AuthorCreateRequest{Bio: "  Пишу о книгах  ", Category: &spacedCategory},
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, bio, got.Author.Bio)
+	require.Equal(t, &category, got.Author.Category)
+}
+
+func TestUpdateMyProfileNotAuthor(t *testing.T) {
+	repo := mock_identity_usecase.NewMockRepository(t)
+	repo.EXPECT().GetUserByID(mock.Anything, testUserID).Return(testUser(), nil)
+	repo.EXPECT().UpdateProfile(mock.Anything, mock.Anything).Return(nil, models.ErrAuthorNotFound)
+
+	got, err := newUsecase(repo, nil, nil).UpdateMyProfile(context.Background(), testUserID, dto.UpdateProfileRequest{
+		Nickname: "Новый",
+		Author:   &dto.AuthorCreateRequest{Bio: "Пишу о книгах"},
+	})
+
+	require.ErrorIs(t, err, identityuc.ErrNotAuthor)
+	require.Nil(t, got)
 }
 
 func TestUploadAvatarTooLarge(t *testing.T) {

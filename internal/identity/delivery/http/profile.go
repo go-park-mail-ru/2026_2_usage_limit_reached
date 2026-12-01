@@ -100,6 +100,7 @@ func (h *ProfileHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request
 // @Failure 401 {object} response.ErrorResponse "Пользователь неавторизован"
 // @Failure 403 {object} response.ErrorResponse "Недостаточно прав или неверный CSRF-токен"
 // @Failure 404 {object} response.ErrorResponse "Пользователь не найден"
+// @Failure 409 {object} response.ErrorResponse "Пользователь не является автором"
 // @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
 // @Router /profile/me [put]
 func (h *ProfileHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {

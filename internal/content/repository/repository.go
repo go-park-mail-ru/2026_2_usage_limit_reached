@@ -951,7 +951,8 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, postID uui
 	getPostAuthor := `
 		SELECT p.author_id
 		FROM post p
-		WHERE p.id = $1
+		LEFT JOIN post_access pa ON pa.post_id = p.id
+		WHERE p.id = $2
 			AND p.status = 'published'
 			AND ` + accessGrantedExpr(1) + `
 		FOR KEY SHARE OF p`
@@ -974,7 +975,7 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, postID uui
 	var likesCount int64
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		var authorID uuid.UUID
-		err := tx.QueryRow(ctx, getPostAuthor, postID).Scan(&authorID)
+		err := tx.QueryRow(ctx, getPostAuthor, userID, postID).Scan(&authorID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return models.ErrPostNotFound
 		}

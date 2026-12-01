@@ -37,7 +37,8 @@ var (
 	coverMediaQuery    = testutils.SQLInOrder("SELECT media_type FROM media WHERE id = $1 AND author_id = $2")
 	postVersionQuery   = testutils.SQLInOrder("SELECT author_id, updated_at FROM post WHERE id = $1")
 	deletePostQuery    = testutils.SQLInOrder("DELETE FROM post WHERE id = $1 AND author_id = $2")
-	availablePostQuery = testutils.SQLInOrder("SELECT p.author_id", "WHERE p.id = $2", "AND p.status = 'published'", "FOR KEY SHARE OF p")
+	availablePostQuery = testutils.SQLInOrder("SELECT p.author_id", "FROM post p", "LEFT JOIN post_access pa ON pa.post_id = p.id",
+		"WHERE p.id = $2", "AND p.status = 'published'", "FOR KEY SHARE OF p")
 	insertLikeQuery    = testutils.SQLInOrder("INSERT INTO post_like (post_id, user_id)", "ON CONFLICT (post_id, user_id) DO NOTHING", "RETURNING id")
 	insertNotifyQuery  = testutils.SQLInOrder("INSERT INTO notification (user_id, event_kind, post_like_id)", "'post_liked'")
 	likesCountQuery    = testutils.SQLInOrder("SELECT likes_count FROM post WHERE id = $1")

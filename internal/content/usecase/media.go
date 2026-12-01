@@ -199,7 +199,12 @@ func (uc *ContentUsecase) storeAttachment(ctx context.Context, userID uuid.UUID,
 }
 
 func (uc *ContentUsecase) OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error) {
-	stored, err := uc.repo.GetMediaForAccess(ctx, userID, id)
+	tiers, err := uc.accessibleTiers(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("open attachment: %w", err)
+	}
+
+	stored, err := uc.repo.GetMediaForAccess(ctx, userID, tiers, id)
 	if err != nil {
 		return nil, mapRepoError("open attachment", err)
 	}

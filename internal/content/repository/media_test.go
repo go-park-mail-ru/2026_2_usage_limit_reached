@@ -57,13 +57,13 @@ func TestRepository_GetPost_Attachments(t *testing.T) {
 	}
 
 	repo, pool := newRepository(t)
-	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, postID).
+	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).
 		WillReturnRows(pgxmock.NewRows(postColumns).AddRow(postRow...))
 	pool.ExpectQuery(postAttachmentsMatch).WithArgs(postID).
 		WillReturnRows(pgxmock.NewRows(attachmentColumns).
 			AddRow(testMediaID, string(dto.AttachmentTypeImage), "image/png", "cat.png", int64(12345)))
 
-	got, err := repo.GetPost(context.Background(), &postUserID, postID)
+	got, err := repo.GetPost(context.Background(), &postUserID, nil, postID)
 
 	require.NoError(t, err)
 	require.Equal(t, post, got)
@@ -100,10 +100,10 @@ func TestRepository_GetPost_LockedSkipsAttachments(t *testing.T) {
 	}
 
 	repo, pool := newRepository(t)
-	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, postID).
+	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).
 		WillReturnRows(pgxmock.NewRows(postColumns).AddRow(postRow...))
 
-	got, err := repo.GetPost(context.Background(), &postUserID, postID)
+	got, err := repo.GetPost(context.Background(), &postUserID, nil, postID)
 
 	require.NoError(t, err)
 	require.Equal(t, post, got)
@@ -173,11 +173,11 @@ func TestRepository_GetMediaForAccess_CoverOfPublishedPost(t *testing.T) {
 	t.Parallel()
 
 	repo, pool := newRepository(t)
-	pool.ExpectQuery(coverAccessQuery).WithArgs(testMediaID, anonymous).
+	pool.ExpectQuery(coverAccessQuery).WithArgs(testMediaID, anonymous, ([]uuid.UUID)(nil)).
 		WillReturnRows(pgxmock.NewRows(mediaColumns).
 			AddRow(testMediaID, postAuthorID, "image", "image/png", testMediaKey, "cover.png", int64(2048)))
 
-	got, err := repo.GetMediaForAccess(context.Background(), anonymous, testMediaID)
+	got, err := repo.GetMediaForAccess(context.Background(), anonymous, nil, testMediaID)
 
 	require.NoError(t, err)
 	require.Equal(t, testMediaID, got.ID)
@@ -217,14 +217,14 @@ func TestRepository_GetMediaForAccess(t *testing.T) {
 			t.Parallel()
 
 			repo, pool := newRepository(t)
-			query := pool.ExpectQuery(getMediaQuery).WithArgs(testMediaID, tt.userID)
+			query := pool.ExpectQuery(getMediaQuery).WithArgs(testMediaID, tt.userID, ([]uuid.UUID)(nil))
 			if tt.row != nil {
 				query.WillReturnRows(pgxmock.NewRows(mediaColumns).AddRow(tt.row...))
 			} else {
 				query.WillReturnError(tt.dbErr)
 			}
 
-			got, err := repo.GetMediaForAccess(context.Background(), tt.userID, testMediaID)
+			got, err := repo.GetMediaForAccess(context.Background(), tt.userID, nil, testMediaID)
 
 			if tt.wantErr != nil {
 				require.Zero(t, got)
@@ -238,4 +238,21 @@ func TestRepository_GetMediaForAccess(t *testing.T) {
 			require.Equal(t, int64(12345), got.SizeBytes)
 		})
 	}
+}
+
+func TestRepository_GetMediaForAccess_PaidPostWithTier(t *testing.T) {
+	t.Parallel()
+
+	tierID := uuid.MustParse("00000000-0000-4000-8000-000000000401")
+	repo, pool := newRepository(t)
+	pool.ExpectQuery(getMediaQuery).
+		WithArgs(testMediaID, &postUserID, []uuid.UUID{tierID}).
+		WillReturnRows(pgxmock.NewRows(mediaColumns).
+			AddRow(testMediaID, postAuthorID, "image", "image/png", testMediaKey, "paid.png", int64(2048)))
+
+	got, err := repo.GetMediaForAccess(context.Background(), &postUserID, []uuid.UUID{tierID}, testMediaID)
+
+	require.NoError(t, err)
+	require.Equal(t, testMediaID, got.ID)
+	require.Equal(t, "paid.png", got.Filename)
 }

@@ -229,7 +229,7 @@ func (r *Repository) CountPendingMedia(ctx context.Context, authorID uuid.UUID) 
 	return count, nil
 }
 
-func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, mediaID uuid.UUID) (models.Media, error) {
+func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, mediaID uuid.UUID) (models.Media, error) {
 	query := `
 		SELECT m.id, m.author_id, m.media_type, m.mime_type, m.media_key, m.filename, m.size_bytes
 		FROM media m
@@ -241,15 +241,24 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, m
 					FROM post_block pb
 					JOIN post p ON p.id = pb.post_id
 					LEFT JOIN post_access pa ON pa.post_id = p.id
+					LEFT JOIN LATERAL (
+						SELECT pas.subscription_type_id
+						FROM post_access_stage pas
+						WHERE pas.post_id = p.id AND pas.starts_at <= now()
+						ORDER BY pas.starts_at DESC
+						LIMIT 1
+					) active_stage ON TRUE
 					WHERE pb.media_id = m.id
 						AND p.status = 'published'
-						AND ` + accessGrantedExpr(2) + `
+						AND ` + livePostExpr + `
+						AND ` + visibleExpr(2, 3) + `
 				)
 				OR EXISTS (
 					SELECT 1
 					FROM post p
 					WHERE p.cover_media_id = m.id
 						AND p.status = 'published'
+						AND ` + livePostExpr + `
 				)
 			)
 	`
@@ -264,7 +273,7 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, m
 		media     models.Media
 		mediaType string
 	)
-	err := r.pool.QueryRow(ctx, query, mediaID, userID).Scan(
+	err := r.pool.QueryRow(ctx, query, mediaID, userID, tiers).Scan(
 		&media.ID,
 		&media.AuthorID,
 		&mediaType,

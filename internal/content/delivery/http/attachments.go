@@ -27,13 +27,14 @@ const attachmentFormField = "file"
 var errUploadTooLarge = errors.New("attachment upload is too large")
 
 type AttachmentsHandler struct {
-	uc        ContentUsecase
-	validator *validator.Validator
-	logger    *slog.Logger
+	uc             ContentUsecase
+	validator      *validator.Validator
+	logger         *slog.Logger
+	attachmentBase string
 }
 
-func NewAttachmentsHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logger) *AttachmentsHandler {
-	return &AttachmentsHandler{uc: uc, validator: v, logger: logger}
+func NewAttachmentsHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logger, attachmentBase string) *AttachmentsHandler {
+	return &AttachmentsHandler{uc: uc, validator: v, logger: logger, attachmentBase: attachmentBase}
 }
 
 // UploadAttachment загружает вложение поста
@@ -97,7 +98,7 @@ func (h *AttachmentsHandler) UploadAttachment(w http.ResponseWriter, r *http.Req
 		handleError(ctx, h.logger, w, "upload attachment", err)
 		return
 	}
-	attachment.URL = attachmentURL(attachment.ID)
+	attachment.URL = attachmentURL(h.attachmentBase, attachment.ID)
 
 	response.WriteJSON(w, http.StatusCreated, attachment)
 }

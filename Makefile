@@ -33,7 +33,7 @@ tools:
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
 
 # Каждый сервис пишет свою спецификацию в свою папку.
-swagger: swagger-identity swagger-content
+swagger: swagger-identity swagger-content swagger-monetization
 
 swagger-identity:
 	@mkdir -p docs/identity
@@ -41,8 +41,12 @@ swagger-identity:
 
 swagger-content:
 	@mkdir -p docs/content
-	$(SWAG) init -g cmd/server/main.go -o docs/content $(SWAG_FLAGS) --tags posts,donations
+	$(SWAG) init -g cmd/content/main.go -o docs/content $(SWAG_FLAGS) --tags posts
 
 # Пересчитывает post.search_text у существующих постов санитайзером из pkg/sanitizer
 backfill-search-text:
 	go run ./cmd/backfill-search-text --config-file=configs/content.yaml
+
+swagger-monetization:
+	@mkdir -p docs/monetization
+	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions

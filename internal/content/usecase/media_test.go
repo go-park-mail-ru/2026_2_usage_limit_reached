@@ -45,7 +45,7 @@ func newMediaTestUsecase(
 	s, err := sanitizer.NewSanitizer(sanitizer.DefaultConfig())
 	require.NoError(t, err)
 
-	return postusecase.New(repo, nil, s, testutils.SetupValidator(), limits, media, testutils.SetupLogger())
+	return postusecase.New(repo, nil, nil, s, testutils.SetupValidator(), limits, media, testutils.SetupLogger())
 }
 
 func pngFile(t *testing.T) []byte {
@@ -302,7 +302,7 @@ func TestContentUsecase_OpenAttachment(t *testing.T) {
 
 		repo := mock_content_usecase.NewMockRepository(t)
 		repo.EXPECT().
-			GetMediaForAccess(mock.Anything, &postUserID, testAttachmentID).
+			GetMediaForAccess(mock.Anything, &postUserID, mock.Anything, testAttachmentID).
 			Return(models.Media{
 				ID:        testAttachmentID,
 				AuthorID:  postUserID,
@@ -373,7 +373,7 @@ func TestContentUsecase_OpenAttachment(t *testing.T) {
 
 		repo := mock_content_usecase.NewMockRepository(t)
 		repo.EXPECT().
-			GetMediaForAccess(mock.Anything, anonymous, testAttachmentID).
+			GetMediaForAccess(mock.Anything, anonymous, mock.Anything, testAttachmentID).
 			Return(models.Media{}, models.ErrMediaNotFound).
 			Once()
 

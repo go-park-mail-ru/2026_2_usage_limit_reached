@@ -377,7 +377,7 @@ func TestPostHandler_List_InvalidSort(t *testing.T) {
 func TestPostHandler_UserPosts_EmptyUsername(t *testing.T) {
 	t.Parallel()
 
-	h := handlers.NewPostHandler(mock_delivery_http.NewMockContentUsecase(t), testutils.SetupValidator(), testutils.SetupLogger())
+	h := handlers.NewPostHandler(mock_delivery_http.NewMockContentUsecase(t), testutils.SetupValidator(), testutils.SetupLogger(), attachmentBase)
 	rec := httptest.NewRecorder()
 
 	h.UserPosts(rec, httptest.NewRequest(http.MethodGet, "/users//posts?sort=new", nil))
@@ -686,7 +686,7 @@ const coverIDJSON = "0b1608ac-559b-46a4-9fa4-86dec936b509"
 
 var coverMediaID = uuid.MustParse(coverIDJSON)
 
-func coverMatches(got dto.OptionalUUID, wantSet bool, wantID *uuid.UUID) bool {
+func coverMatches(got dto.Optional[uuid.UUID], wantSet bool, wantID *uuid.UUID) bool {
 	if got.Set != wantSet {
 		return false
 	}

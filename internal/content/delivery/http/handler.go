@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
@@ -38,34 +39,32 @@ type ContentUsecase interface {
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 }
 
-const attachmentURLPrefix = "/api/attachments"
-
-func attachmentURL(id uuid.UUID) string {
-	return attachmentURLPrefix + "/" + id.String()
+func attachmentURL(base string, id uuid.UUID) string {
+	return strings.TrimRight(base, "/") + "/" + id.String()
 }
 
-func applyAttachmentURLs(attachments []*dto.Attachment) {
+func applyAttachmentURLs(base string, attachments []*dto.Attachment) {
 	for _, attachment := range attachments {
-		attachment.URL = attachmentURL(attachment.ID)
+		attachment.URL = attachmentURL(base, attachment.ID)
 	}
 }
 
-func applyCoverURL(post *dto.PostInfo) {
+func applyCoverURL(base string, post *dto.PostInfo) {
 	if post.CoverMediaID == nil {
 		return
 	}
 
-	url := attachmentURL(*post.CoverMediaID)
+	url := attachmentURL(base, *post.CoverMediaID)
 	post.CoverURL = &url
 }
 
-func applyPreviewCoverURLs(posts []*dto.PostPreview) {
+func applyPreviewCoverURLs(base string, posts []*dto.PostPreview) {
 	for _, post := range posts {
 		if post == nil || post.CoverMediaID == nil {
 			continue
 		}
 
-		url := attachmentURL(*post.CoverMediaID)
+		url := attachmentURL(base, *post.CoverMediaID)
 		post.CoverURL = &url
 	}
 }

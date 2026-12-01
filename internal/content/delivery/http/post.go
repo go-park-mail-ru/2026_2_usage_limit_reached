@@ -37,13 +37,14 @@ type (
 )
 
 type PostHandler struct {
-	uc        ContentUsecase
-	validator *validator.Validator
-	logger    *slog.Logger
+	uc             ContentUsecase
+	validator      *validator.Validator
+	logger         *slog.Logger
+	attachmentBase string
 }
 
-func NewPostHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logger) *PostHandler {
-	return &PostHandler{uc: uc, validator: v, logger: logger}
+func NewPostHandler(uc ContentUsecase, v *validator.Validator, logger *slog.Logger, attachmentBase string) *PostHandler {
+	return &PostHandler{uc: uc, validator: v, logger: logger, attachmentBase: attachmentBase}
 }
 
 // Feed возвращает ленту опубликованных постов
@@ -169,7 +170,7 @@ func (h *PostHandler) userPostsTimed(
 	if err != nil {
 		return nil, err
 	}
-	applyPreviewCoverURLs(page.Items)
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 
 	next, err := TimedPostsCursor.Encode(page.Next)
 	if err != nil {
@@ -196,7 +197,7 @@ func (h *PostHandler) userPostsPopular(
 	if err != nil {
 		return nil, err
 	}
-	applyPreviewCoverURLs(page.Items)
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 
 	next, err := PopularPostsCursor.Encode(page.Next)
 	if err != nil {
@@ -354,7 +355,7 @@ func (h *PostHandler) feedTimed(
 	if err != nil {
 		return nil, err
 	}
-	applyPreviewCoverURLs(page.Items)
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 	next, err := TimedPostsCursor.Encode(page.Next)
 	if err != nil {
 		return nil, err
@@ -375,7 +376,7 @@ func (h *PostHandler) feedPopular(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
-	applyPreviewCoverURLs(page.Items)
+	applyPreviewCoverURLs(h.attachmentBase, page.Items)
 	next, err := PopularPostsCursor.Encode(page.Next)
 	if err != nil {
 		return nil, err
@@ -408,8 +409,8 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 		handleError(ctx, h.logger, w, "get post", err)
 		return
 	}
-	applyAttachmentURLs(post.Attachments)
-	applyCoverURL(post)
+	applyAttachmentURLs(h.attachmentBase, post.Attachments)
+	applyCoverURL(h.attachmentBase, post)
 
 	response.WriteJSON(w, http.StatusOK, post)
 }

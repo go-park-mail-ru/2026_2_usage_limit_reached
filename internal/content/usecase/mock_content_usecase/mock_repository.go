@@ -403,8 +403,8 @@ func (_c *MockRepository_DeletePostLike_Call) RunAndReturn(run func(ctx context.
 }
 
 // GetMediaForAccess provides a mock function for the type MockRepository
-func (_mock *MockRepository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, mediaID uuid.UUID) (models.Media, error) {
-	ret := _mock.Called(ctx, userID, mediaID)
+func (_mock *MockRepository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, mediaID uuid.UUID) (models.Media, error) {
+	ret := _mock.Called(ctx, userID, tiers, mediaID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetMediaForAccess")
@@ -412,16 +412,16 @@ func (_mock *MockRepository) GetMediaForAccess(ctx context.Context, userID *uuid
 
 	var r0 models.Media
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) (models.Media, error)); ok {
-		return returnFunc(ctx, userID, mediaID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) (models.Media, error)); ok {
+		return returnFunc(ctx, userID, tiers, mediaID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) models.Media); ok {
-		r0 = returnFunc(ctx, userID, mediaID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) models.Media); ok {
+		r0 = returnFunc(ctx, userID, tiers, mediaID)
 	} else {
 		r0 = ret.Get(0).(models.Media)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID, mediaID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, tiers, mediaID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -436,12 +436,13 @@ type MockRepository_GetMediaForAccess_Call struct {
 // GetMediaForAccess is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID *uuid.UUID
+//   - tiers []uuid.UUID
 //   - mediaID uuid.UUID
-func (_e *MockRepository_Expecter) GetMediaForAccess(ctx any, userID any, mediaID any) *MockRepository_GetMediaForAccess_Call {
-	return &MockRepository_GetMediaForAccess_Call{Call: _e.mock.On("GetMediaForAccess", ctx, userID, mediaID)}
+func (_e *MockRepository_Expecter) GetMediaForAccess(ctx any, userID any, tiers any, mediaID any) *MockRepository_GetMediaForAccess_Call {
+	return &MockRepository_GetMediaForAccess_Call{Call: _e.mock.On("GetMediaForAccess", ctx, userID, tiers, mediaID)}
 }
 
-func (_c *MockRepository_GetMediaForAccess_Call) Run(run func(ctx context.Context, userID *uuid.UUID, mediaID uuid.UUID)) *MockRepository_GetMediaForAccess_Call {
+func (_c *MockRepository_GetMediaForAccess_Call) Run(run func(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, mediaID uuid.UUID)) *MockRepository_GetMediaForAccess_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -451,14 +452,19 @@ func (_c *MockRepository_GetMediaForAccess_Call) Run(run func(ctx context.Contex
 		if args[1] != nil {
 			arg1 = args[1].(*uuid.UUID)
 		}
-		var arg2 uuid.UUID
+		var arg2 []uuid.UUID
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -469,7 +475,7 @@ func (_c *MockRepository_GetMediaForAccess_Call) Return(media models.Media, err 
 	return _c
 }
 
-func (_c *MockRepository_GetMediaForAccess_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, mediaID uuid.UUID) (models.Media, error)) *MockRepository_GetMediaForAccess_Call {
+func (_c *MockRepository_GetMediaForAccess_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, mediaID uuid.UUID) (models.Media, error)) *MockRepository_GetMediaForAccess_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1133,8 +1139,8 @@ func (_c *MockRepository_GetPopularPosts_Call) RunAndReturn(run func(ctx context
 }
 
 // GetPost provides a mock function for the type MockRepository
-func (_mock *MockRepository) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error) {
-	ret := _mock.Called(ctx, userID, postID)
+func (_mock *MockRepository) GetPost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error) {
+	ret := _mock.Called(ctx, userID, tiers, postID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetPost")
@@ -1142,18 +1148,18 @@ func (_mock *MockRepository) GetPost(ctx context.Context, userID *uuid.UUID, pos
 
 	var r0 *dto.PostInfo
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) (*dto.PostInfo, error)); ok {
-		return returnFunc(ctx, userID, postID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) (*dto.PostInfo, error)); ok {
+		return returnFunc(ctx, userID, tiers, postID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) *dto.PostInfo); ok {
-		r0 = returnFunc(ctx, userID, postID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) *dto.PostInfo); ok {
+		r0 = returnFunc(ctx, userID, tiers, postID)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.PostInfo)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID, postID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, tiers, postID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1168,12 +1174,92 @@ type MockRepository_GetPost_Call struct {
 // GetPost is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID *uuid.UUID
+//   - tiers []uuid.UUID
 //   - postID uuid.UUID
-func (_e *MockRepository_Expecter) GetPost(ctx any, userID any, postID any) *MockRepository_GetPost_Call {
-	return &MockRepository_GetPost_Call{Call: _e.mock.On("GetPost", ctx, userID, postID)}
+func (_e *MockRepository_Expecter) GetPost(ctx any, userID any, tiers any, postID any) *MockRepository_GetPost_Call {
+	return &MockRepository_GetPost_Call{Call: _e.mock.On("GetPost", ctx, userID, tiers, postID)}
 }
 
-func (_c *MockRepository_GetPost_Call) Run(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID)) *MockRepository_GetPost_Call {
+func (_c *MockRepository_GetPost_Call) Run(run func(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID)) *MockRepository_GetPost_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPost_Call) Return(postInfo *dto.PostInfo, err error) *MockRepository_GetPost_Call {
+	_c.Call.Return(postInfo, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error)) *MockRepository_GetPost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPostAccess provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error) {
+	ret := _mock.Called(ctx, userID, postID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostAccess")
+	}
+
+	var r0 *models.PostAccess
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) (*models.PostAccess, error)); ok {
+		return returnFunc(ctx, userID, postID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) *models.PostAccess); ok {
+		r0 = returnFunc(ctx, userID, postID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.PostAccess)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, postID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPostAccess_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostAccess'
+type MockRepository_GetPostAccess_Call struct {
+	*mock.Call
+}
+
+// GetPostAccess is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID *uuid.UUID
+//   - postID uuid.UUID
+func (_e *MockRepository_Expecter) GetPostAccess(ctx any, userID any, postID any) *MockRepository_GetPostAccess_Call {
+	return &MockRepository_GetPostAccess_Call{Call: _e.mock.On("GetPostAccess", ctx, userID, postID)}
+}
+
+func (_c *MockRepository_GetPostAccess_Call) Run(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID)) *MockRepository_GetPostAccess_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1196,19 +1282,87 @@ func (_c *MockRepository_GetPost_Call) Run(run func(ctx context.Context, userID 
 	return _c
 }
 
-func (_c *MockRepository_GetPost_Call) Return(postInfo *dto.PostInfo, err error) *MockRepository_GetPost_Call {
-	_c.Call.Return(postInfo, err)
+func (_c *MockRepository_GetPostAccess_Call) Return(postAccess *models.PostAccess, err error) *MockRepository_GetPostAccess_Call {
+	_c.Call.Return(postAccess, err)
 	return _c
 }
 
-func (_c *MockRepository_GetPost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error)) *MockRepository_GetPost_Call {
+func (_c *MockRepository_GetPostAccess_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error)) *MockRepository_GetPostAccess_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPostAccessRequirements provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error) {
+	ret := _mock.Called(ctx, postIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostAccessRequirements")
+	}
+
+	var r0 map[uuid.UUID]*uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)); ok {
+		return returnFunc(ctx, postIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) map[uuid.UUID]*uuid.UUID); ok {
+		r0 = returnFunc(ctx, postIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID]*uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, postIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPostAccessRequirements_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostAccessRequirements'
+type MockRepository_GetPostAccessRequirements_Call struct {
+	*mock.Call
+}
+
+// GetPostAccessRequirements is a helper method to define mock.On call
+//   - ctx context.Context
+//   - postIDs []uuid.UUID
+func (_e *MockRepository_Expecter) GetPostAccessRequirements(ctx any, postIDs any) *MockRepository_GetPostAccessRequirements_Call {
+	return &MockRepository_GetPostAccessRequirements_Call{Call: _e.mock.On("GetPostAccessRequirements", ctx, postIDs)}
+}
+
+func (_c *MockRepository_GetPostAccessRequirements_Call) Run(run func(ctx context.Context, postIDs []uuid.UUID)) *MockRepository_GetPostAccessRequirements_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPostAccessRequirements_Call) Return(uUIDToUUID map[uuid.UUID]*uuid.UUID, err error) *MockRepository_GetPostAccessRequirements_Call {
+	_c.Call.Return(uUIDToUUID, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPostAccessRequirements_Call) RunAndReturn(run func(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)) *MockRepository_GetPostAccessRequirements_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUserNewPosts provides a mock function for the type MockRepository
-func (_mock *MockRepository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
-	ret := _mock.Called(ctx, userID, authorID, cursor, limit)
+func (_mock *MockRepository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
+	ret := _mock.Called(ctx, userID, authorID, cursor, tiers, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserNewPosts")
@@ -1216,18 +1370,18 @@ func (_mock *MockRepository) GetUserNewPosts(ctx context.Context, userID *uuid.U
 
 	var r0 []*dto.PostPreview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error)); ok {
-		return returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error)); ok {
+		return returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, int) []*dto.PostPreview); ok {
-		r0 = returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) []*dto.PostPreview); ok {
+		r0 = returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*dto.PostPreview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, int) error); ok {
-		r1 = returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1244,12 +1398,13 @@ type MockRepository_GetUserNewPosts_Call struct {
 //   - userID *uuid.UUID
 //   - authorID uuid.UUID
 //   - cursor *dto.TimedPostsCursor
+//   - tiers []uuid.UUID
 //   - limit int
-func (_e *MockRepository_Expecter) GetUserNewPosts(ctx any, userID any, authorID any, cursor any, limit any) *MockRepository_GetUserNewPosts_Call {
-	return &MockRepository_GetUserNewPosts_Call{Call: _e.mock.On("GetUserNewPosts", ctx, userID, authorID, cursor, limit)}
+func (_e *MockRepository_Expecter) GetUserNewPosts(ctx any, userID any, authorID any, cursor any, tiers any, limit any) *MockRepository_GetUserNewPosts_Call {
+	return &MockRepository_GetUserNewPosts_Call{Call: _e.mock.On("GetUserNewPosts", ctx, userID, authorID, cursor, tiers, limit)}
 }
 
-func (_c *MockRepository_GetUserNewPosts_Call) Run(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int)) *MockRepository_GetUserNewPosts_Call {
+func (_c *MockRepository_GetUserNewPosts_Call) Run(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int)) *MockRepository_GetUserNewPosts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1267,9 +1422,13 @@ func (_c *MockRepository_GetUserNewPosts_Call) Run(run func(ctx context.Context,
 		if args[3] != nil {
 			arg3 = args[3].(*dto.TimedPostsCursor)
 		}
-		var arg4 int
+		var arg4 []uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg4 = args[4].([]uuid.UUID)
+		}
+		var arg5 int
+		if args[5] != nil {
+			arg5 = args[5].(int)
 		}
 		run(
 			arg0,
@@ -1277,6 +1436,7 @@ func (_c *MockRepository_GetUserNewPosts_Call) Run(run func(ctx context.Context,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -1287,14 +1447,14 @@ func (_c *MockRepository_GetUserNewPosts_Call) Return(postPreviews []*dto.PostPr
 	return _c
 }
 
-func (_c *MockRepository_GetUserNewPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error)) *MockRepository_GetUserNewPosts_Call {
+func (_c *MockRepository_GetUserNewPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error)) *MockRepository_GetUserNewPosts_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUserOldPosts provides a mock function for the type MockRepository
-func (_mock *MockRepository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
-	ret := _mock.Called(ctx, userID, authorID, cursor, limit)
+func (_mock *MockRepository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
+	ret := _mock.Called(ctx, userID, authorID, cursor, tiers, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserOldPosts")
@@ -1302,18 +1462,18 @@ func (_mock *MockRepository) GetUserOldPosts(ctx context.Context, userID *uuid.U
 
 	var r0 []*dto.PostPreview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error)); ok {
-		return returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error)); ok {
+		return returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, int) []*dto.PostPreview); ok {
-		r0 = returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) []*dto.PostPreview); ok {
+		r0 = returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*dto.PostPreview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, int) error); ok {
-		r1 = returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1330,12 +1490,13 @@ type MockRepository_GetUserOldPosts_Call struct {
 //   - userID *uuid.UUID
 //   - authorID uuid.UUID
 //   - cursor *dto.TimedPostsCursor
+//   - tiers []uuid.UUID
 //   - limit int
-func (_e *MockRepository_Expecter) GetUserOldPosts(ctx any, userID any, authorID any, cursor any, limit any) *MockRepository_GetUserOldPosts_Call {
-	return &MockRepository_GetUserOldPosts_Call{Call: _e.mock.On("GetUserOldPosts", ctx, userID, authorID, cursor, limit)}
+func (_e *MockRepository_Expecter) GetUserOldPosts(ctx any, userID any, authorID any, cursor any, tiers any, limit any) *MockRepository_GetUserOldPosts_Call {
+	return &MockRepository_GetUserOldPosts_Call{Call: _e.mock.On("GetUserOldPosts", ctx, userID, authorID, cursor, tiers, limit)}
 }
 
-func (_c *MockRepository_GetUserOldPosts_Call) Run(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int)) *MockRepository_GetUserOldPosts_Call {
+func (_c *MockRepository_GetUserOldPosts_Call) Run(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int)) *MockRepository_GetUserOldPosts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1353,9 +1514,13 @@ func (_c *MockRepository_GetUserOldPosts_Call) Run(run func(ctx context.Context,
 		if args[3] != nil {
 			arg3 = args[3].(*dto.TimedPostsCursor)
 		}
-		var arg4 int
+		var arg4 []uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg4 = args[4].([]uuid.UUID)
+		}
+		var arg5 int
+		if args[5] != nil {
+			arg5 = args[5].(int)
 		}
 		run(
 			arg0,
@@ -1363,6 +1528,7 @@ func (_c *MockRepository_GetUserOldPosts_Call) Run(run func(ctx context.Context,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -1373,14 +1539,14 @@ func (_c *MockRepository_GetUserOldPosts_Call) Return(postPreviews []*dto.PostPr
 	return _c
 }
 
-func (_c *MockRepository_GetUserOldPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error)) *MockRepository_GetUserOldPosts_Call {
+func (_c *MockRepository_GetUserOldPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error)) *MockRepository_GetUserOldPosts_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetUserPopularPosts provides a mock function for the type MockRepository
-func (_mock *MockRepository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error) {
-	ret := _mock.Called(ctx, userID, authorID, cursor, limit)
+func (_mock *MockRepository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
+	ret := _mock.Called(ctx, userID, authorID, cursor, tiers, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetUserPopularPosts")
@@ -1388,18 +1554,18 @@ func (_mock *MockRepository) GetUserPopularPosts(ctx context.Context, userID *uu
 
 	var r0 []*dto.PostPreview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, int) ([]*dto.PostPreview, error)); ok {
-		return returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error)); ok {
+		return returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, int) []*dto.PostPreview); ok {
-		r0 = returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, []uuid.UUID, int) []*dto.PostPreview); ok {
+		r0 = returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*dto.PostPreview)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, int) error); ok {
-		r1 = returnFunc(ctx, userID, authorID, cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, []uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, userID, authorID, cursor, tiers, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1416,12 +1582,13 @@ type MockRepository_GetUserPopularPosts_Call struct {
 //   - userID *uuid.UUID
 //   - authorID uuid.UUID
 //   - cursor *dto.PopularPostsCursor
+//   - tiers []uuid.UUID
 //   - limit int
-func (_e *MockRepository_Expecter) GetUserPopularPosts(ctx any, userID any, authorID any, cursor any, limit any) *MockRepository_GetUserPopularPosts_Call {
-	return &MockRepository_GetUserPopularPosts_Call{Call: _e.mock.On("GetUserPopularPosts", ctx, userID, authorID, cursor, limit)}
+func (_e *MockRepository_Expecter) GetUserPopularPosts(ctx any, userID any, authorID any, cursor any, tiers any, limit any) *MockRepository_GetUserPopularPosts_Call {
+	return &MockRepository_GetUserPopularPosts_Call{Call: _e.mock.On("GetUserPopularPosts", ctx, userID, authorID, cursor, tiers, limit)}
 }
 
-func (_c *MockRepository_GetUserPopularPosts_Call) Run(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, limit int)) *MockRepository_GetUserPopularPosts_Call {
+func (_c *MockRepository_GetUserPopularPosts_Call) Run(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, tiers []uuid.UUID, limit int)) *MockRepository_GetUserPopularPosts_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1439,9 +1606,13 @@ func (_c *MockRepository_GetUserPopularPosts_Call) Run(run func(ctx context.Cont
 		if args[3] != nil {
 			arg3 = args[3].(*dto.PopularPostsCursor)
 		}
-		var arg4 int
+		var arg4 []uuid.UUID
 		if args[4] != nil {
-			arg4 = args[4].(int)
+			arg4 = args[4].([]uuid.UUID)
+		}
+		var arg5 int
+		if args[5] != nil {
+			arg5 = args[5].(int)
 		}
 		run(
 			arg0,
@@ -1449,6 +1620,7 @@ func (_c *MockRepository_GetUserPopularPosts_Call) Run(run func(ctx context.Cont
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
@@ -1459,14 +1631,14 @@ func (_c *MockRepository_GetUserPopularPosts_Call) Return(postPreviews []*dto.Po
 	return _c
 }
 
-func (_c *MockRepository_GetUserPopularPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error)) *MockRepository_GetUserPopularPosts_Call {
+func (_c *MockRepository_GetUserPopularPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error)) *MockRepository_GetUserPopularPosts_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // LikePost provides a mock function for the type MockRepository
-func (_mock *MockRepository) LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error) {
-	ret := _mock.Called(ctx, userID, postID)
+func (_mock *MockRepository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (int64, error) {
+	ret := _mock.Called(ctx, userID, tiers, postID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for LikePost")
@@ -1474,16 +1646,16 @@ func (_mock *MockRepository) LikePost(ctx context.Context, userID *uuid.UUID, po
 
 	var r0 int64
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) (int64, error)); ok {
-		return returnFunc(ctx, userID, postID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) (int64, error)); ok {
+		return returnFunc(ctx, userID, tiers, postID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) int64); ok {
-		r0 = returnFunc(ctx, userID, postID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) int64); ok {
+		r0 = returnFunc(ctx, userID, tiers, postID)
 	} else {
 		r0 = ret.Get(0).(int64)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID, postID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, []uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, tiers, postID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1498,12 +1670,13 @@ type MockRepository_LikePost_Call struct {
 // LikePost is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID *uuid.UUID
+//   - tiers []uuid.UUID
 //   - postID uuid.UUID
-func (_e *MockRepository_Expecter) LikePost(ctx any, userID any, postID any) *MockRepository_LikePost_Call {
-	return &MockRepository_LikePost_Call{Call: _e.mock.On("LikePost", ctx, userID, postID)}
+func (_e *MockRepository_Expecter) LikePost(ctx any, userID any, tiers any, postID any) *MockRepository_LikePost_Call {
+	return &MockRepository_LikePost_Call{Call: _e.mock.On("LikePost", ctx, userID, tiers, postID)}
 }
 
-func (_c *MockRepository_LikePost_Call) Run(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID)) *MockRepository_LikePost_Call {
+func (_c *MockRepository_LikePost_Call) Run(run func(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID)) *MockRepository_LikePost_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1513,14 +1686,19 @@ func (_c *MockRepository_LikePost_Call) Run(run func(ctx context.Context, userID
 		if args[1] != nil {
 			arg1 = args[1].(*uuid.UUID)
 		}
-		var arg2 uuid.UUID
+		var arg2 []uuid.UUID
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -1531,7 +1709,7 @@ func (_c *MockRepository_LikePost_Call) Return(n int64, err error) *MockReposito
 	return _c
 }
 
-func (_c *MockRepository_LikePost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)) *MockRepository_LikePost_Call {
+func (_c *MockRepository_LikePost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (int64, error)) *MockRepository_LikePost_Call {
 	_c.Call.Return(run)
 	return _c
 }

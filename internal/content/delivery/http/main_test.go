@@ -18,12 +18,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const attachmentBase = "/api/attachments"
+
 func newRouter(t *testing.T) (*mux.Router, *mock_delivery_http.MockContentUsecase) {
 	t.Helper()
 
 	uc := mock_delivery_http.NewMockContentUsecase(t)
-	attachmentsHandler := handlers.NewAttachmentsHandler(uc, testutils.SetupValidator(), testutils.SetupLogger())
-	postHandler := handlers.NewPostHandler(uc, testutils.SetupValidator(), testutils.SetupLogger())
+	attachmentsHandler := handlers.NewAttachmentsHandler(uc, testutils.SetupValidator(), testutils.SetupLogger(), attachmentBase)
+	postHandler := handlers.NewPostHandler(uc, testutils.SetupValidator(), testutils.SetupLogger(), attachmentBase)
 	router := mux.NewRouter()
 	httprouter.RegisterRoutes(router, router, httprouter.Handlers{
 		Post:        postHandler,

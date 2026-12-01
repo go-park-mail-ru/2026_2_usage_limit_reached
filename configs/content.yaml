@@ -8,6 +8,10 @@ identity:
   address: identity:50051
   timeout: 1s
 
+monetization:
+  address: monetization:50052
+  timeout: 1s
+
 postgres:
   host: db
   port: 5432
@@ -25,7 +29,7 @@ s3:
   access_key: s3_access_key
   secret_key: s3_secret_key
   bucket: media
-  public_path: /media
+  public_path: /api/attachments
 
 log:
   level: debug

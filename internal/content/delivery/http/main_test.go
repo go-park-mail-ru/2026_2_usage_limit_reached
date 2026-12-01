@@ -27,7 +27,7 @@ func newRouter(t *testing.T) (*mux.Router, *mock_delivery_http.MockContentUsecas
 	attachmentsHandler := handlers.NewAttachmentsHandler(uc, testutils.SetupValidator(), testutils.SetupLogger(), attachmentBase)
 	postHandler := handlers.NewPostHandler(uc, testutils.SetupValidator(), testutils.SetupLogger(), attachmentBase)
 	router := mux.NewRouter()
-	httprouter.RegisterRoutes(router, router, httprouter.Handlers{
+	httprouter.RegisterRoutes(router, router, httprouter.Router{
 		Post:        postHandler,
 		Attachments: attachmentsHandler,
 	})

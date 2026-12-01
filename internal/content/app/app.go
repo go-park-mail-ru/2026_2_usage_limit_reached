@@ -92,7 +92,7 @@ func Run(configPath string) error {
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
-	httprouter.RegisterRoutes(public, private, httprouter.Handlers{
+	httprouter.RegisterRoutes(public, private, httprouter.Router{
 		Post:        contenthttp.NewPostHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 		Attachments: contenthttp.NewAttachmentsHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 	})

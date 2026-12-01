@@ -17,10 +17,10 @@ import (
 var (
 	ErrUserNotFound          = errors.New("user not found")
 	ErrUserExists            = errors.New("user already exists")
-	ErrInvalidNickname       = errors.New("invalid nickname")
 	ErrProfileNotFound       = errors.New("profile not found")
 	ErrUserInactive          = errors.New("user is not active")
 	ErrAuthorNotFound        = errors.New("author not found")
+	ErrNotAuthor             = errors.New("user is not an author")
 	ErrUnsupportedAvatarType = errors.New("unsupported avatar type")
 	ErrAvatarTooLarge        = errors.New("avatar too large")
 	ErrRegistrationFailed    = errors.New("registration failed")
@@ -48,7 +48,6 @@ var avatarFormats = map[string]avatarFormat{
 
 type Repository interface {
 	CreateUser(ctx context.Context, user models.User) (*models.User, error)
-	UpdateNickname(ctx context.Context, id uuid.UUID, nickname string) (string, error)
 	UpdateProfile(ctx context.Context, upd models.ProfileUpdate) (*models.ProfileUpdateResult, error)
 	UpdateAvatarKey(ctx context.Context, id uuid.UUID, key *string) (*string, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (*models.User, error)

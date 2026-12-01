@@ -291,7 +291,7 @@ func (h *PostHandler) MyDrafts(w http.ResponseWriter, r *http.Request) {
 func (h *PostHandler) parseFeedFilters(r *http.Request) (*dto.FeedFilters, error) {
 	params := r.URL.Query()
 
-	tags := params[tagField]
+	tags := trimmedValues(params[tagField])
 	if len(tags) > 1 {
 		return nil, fmt.Errorf("invalid tag: %w", validator.ErrValidation)
 	}
@@ -304,17 +304,17 @@ func (h *PostHandler) parseFeedFilters(r *http.Request) (*dto.FeedFilters, error
 		tag = tags[0]
 	}
 
-	attachments := params[attachmentField]
+	attachments := trimmedValues(params[attachmentField])
 	if len(attachments) > 1 {
 		return nil, fmt.Errorf("invalid attachment type: %w", validator.ErrValidation)
 	}
 
 	attachment := dto.AttachmentFilter("")
 	if len(attachments) == 1 {
-		if !dto.AttachmentFilter(attachments[0]).IsValid() {
+		attachment = dto.AttachmentFilter(attachments[0])
+		if !attachment.IsValid() {
 			return nil, fmt.Errorf("invalid attachment type: %w", validator.ErrValidation)
 		}
-		attachment = dto.AttachmentFilter(attachments[0])
 	}
 
 	accessible := params[accessibleField]
@@ -339,6 +339,17 @@ func (h *PostHandler) parseFeedFilters(r *http.Request) (*dto.FeedFilters, error
 		AttachmentType: attachment,
 		AccessibleOnly: accessibleOnly,
 	}, nil
+}
+
+func trimmedValues(values []string) []string {
+	trimmed := make([]string, 0, len(values))
+	for _, value := range values {
+		if value = strings.TrimSpace(value); value != "" {
+			trimmed = append(trimmed, value)
+		}
+	}
+
+	return trimmed
 }
 
 func (h *PostHandler) feedTimed(

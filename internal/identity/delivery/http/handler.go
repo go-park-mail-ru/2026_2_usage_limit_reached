@@ -31,9 +31,11 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	logError(ctx, logger, action, err)
 
 	switch {
-	case errors.Is(err, validator.ErrValidation), errors.Is(err, identityuc.ErrInvalidNickname):
+	case errors.Is(err, validator.ErrValidation):
 		response.ErrorBadRequest(w)
 	case errors.Is(err, identityuc.ErrRegistrationFailed):
+		response.ErrorConflict(w)
+	case errors.Is(err, identityuc.ErrNotAuthor):
 		response.ErrorConflict(w)
 	case errors.Is(err, identityuc.ErrLoginFailed):
 		response.ErrorUnauthorized(w)

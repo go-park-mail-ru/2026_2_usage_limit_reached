@@ -41,7 +41,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			`JOIN "user" u ON u.id = a.id`,
 			"WHERE u.status = 'active'",
 			"u.username ILIKE $1 OR u.nickname ILIKE $1",
-			"($2::text IS NULL OR (lower(u.nickname), u.id) > ($2::text, $3::uuid))",
+			"($2::text IS NULL OR (lower(u.nickname), u.id) > (lower($2::text), $3::uuid))",
 			"ORDER BY lower(u.nickname), u.id",
 			"LIMIT $4",
 		)).
@@ -66,7 +66,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			`JOIN "user" u ON u.id = a.id`,
 			"WHERE u.status = 'active'",
 			"a.category = ANY($1)",
-			"($2::text IS NULL OR (lower(u.nickname), u.id) > ($2::text, $3::uuid))",
+			"($2::text IS NULL OR (lower(u.nickname), u.id) > (lower($2::text), $3::uuid))",
 			"ORDER BY lower(u.nickname), u.id",
 			"LIMIT $4",
 		)).
@@ -80,6 +80,28 @@ func TestRepository_SearchAuthors(t *testing.T) {
 		require.NoError(t, pool.ExpectationsWereMet())
 	})
 
+	t.Run("cursor nickname is passed to postgres unchanged", func(t *testing.T) {
+		repo, pool := newTestRepository(t)
+		cursor := &dto.AuthorSearchCursor{Nickname: "İstanbul", ID: firstID}
+
+		pool.ExpectQuery(testutils.SQLInOrder(
+			"SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key",
+			`JOIN "user" u ON u.id = a.id`,
+			"WHERE u.status = 'active'",
+			"($1::text IS NULL OR (lower(u.nickname), u.id) > (lower($1::text), $2::uuid))",
+			"ORDER BY lower(u.nickname), u.id",
+			"LIMIT $3",
+		)).
+			WithArgs(&cursor.Nickname, &cursor.ID, 21).
+			WillReturnRows(authorRows(nil))
+
+		got, err := repo.SearchAuthors(context.Background(), "", nil, cursor, 21)
+
+		require.NoError(t, err)
+		require.Empty(t, got)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
 	t.Run("by query and categories", func(t *testing.T) {
 		repo, pool := newTestRepository(t)
 		categories := []string{"Игры"}
@@ -90,7 +112,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			"WHERE u.status = 'active'",
 			"u.username ILIKE $1 OR u.nickname ILIKE $1",
 			"a.category = ANY($2)",
-			"($3::text IS NULL OR (lower(u.nickname), u.id) > ($3::text, $4::uuid))",
+			"($3::text IS NULL OR (lower(u.nickname), u.id) > (lower($3::text), $4::uuid))",
 			"ORDER BY lower(u.nickname), u.id",
 			"LIMIT $5",
 		)).

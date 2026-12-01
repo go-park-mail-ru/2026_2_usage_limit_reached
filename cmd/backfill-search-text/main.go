@@ -52,12 +52,15 @@ func run(configPath string, batchSize int) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	total, err := contentbackfill.NewRunner(db.Pool, postSanitizer, batchSize, appLogger).Run(ctx)
+	stats, err := contentbackfill.NewRunner(db.Pool, postSanitizer, batchSize, appLogger).Run(ctx)
 	if err != nil {
 		return err
 	}
 
-	appLogger.Info("backfill finished", slog.Int64("posts", total))
+	appLogger.Info("backfill finished",
+		slog.Int64("fetched", stats.Fetched),
+		slog.Int64("updated", stats.Updated),
+	)
 
 	return nil
 }

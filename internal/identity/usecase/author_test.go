@@ -109,6 +109,10 @@ func TestUsecase_SearchAuthors(t *testing.T) {
 		require.Len(t, first.Items, identityuc.AuthorSearchPageSize)
 		require.NotNil(t, first.Next)
 
+		last := authors[identityuc.AuthorSearchPageSize-1]
+		require.Equal(t, last.Nickname, first.Next.Nickname)
+		require.Equal(t, last.ID, first.Next.ID)
+
 		repo.EXPECT().SearchAuthors(mock.Anything, "ivan", []string(nil), first.Next, identityuc.AuthorSearchPageSize+1).
 			Return([]*models.AuthorCard{}, nil)
 
@@ -133,6 +137,23 @@ func TestUsecase_CreateAuthor(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Equal(t, dto.AuthorMeResponse{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: category}, *got)
+	})
+
+	t.Run("trims bio and category before saving", func(t *testing.T) {
+		trimmedCategory := "Творчество"
+
+		repo := mock_identity_usecase.NewMockRepository(t)
+		repo.EXPECT().GetUserByID(mock.Anything, authorID).Return(testUser(), nil)
+		repo.EXPECT().CreateAuthor(mock.Anything, authorID, "Пишу о книгах", &trimmedCategory).
+			Return(&models.AuthorCard{ID: authorID, Username: "ivan001", Nickname: "Иван", Bio: "Пишу о книгах", Category: trimmedCategory}, nil)
+
+		spacedCategory := " Творчество "
+		_, err := newAuthorUsecase(repo).CreateAuthor(context.Background(), authorID, dto.AuthorCreateRequest{
+			Bio:      "  Пишу о книгах  ",
+			Category: &spacedCategory,
+		})
+
+		require.NoError(t, err)
 	})
 
 	t.Run("user not found", func(t *testing.T) {

@@ -191,7 +191,7 @@ func (r *Repository) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, curso
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit, nil)
+	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get my new posts error: %w", err)
 	}
@@ -224,7 +224,7 @@ func (r *Repository) GetMyOldPosts(ctx context.Context, userID *uuid.UUID, curso
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit, nil)
+	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get my old posts error: %w", err)
 	}
@@ -257,7 +257,7 @@ func (r *Repository) GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, c
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getPopularPosts(ctx, query, userID, cursor, limit, nil)
+	posts, err := r.getPopularPosts(ctx, query, userID, cursor, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get my popular posts error: %w", err)
 	}
@@ -292,7 +292,7 @@ func (r *Repository) GetMyNewDrafts(ctx context.Context, userID *uuid.UUID, curs
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit, nil)
+	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get my new drafts error: %w", err)
 	}
@@ -327,7 +327,7 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 		slog.Bool("hasCursor", cursor != nil),
 	)
 
-	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit, nil)
+	posts, err := r.getTimedPosts(ctx, query, userID, cursor, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get my old drafts error: %w", err)
 	}
@@ -736,7 +736,7 @@ func (r *Repository) getFeedPosts(ctx context.Context, query string, args []any)
 	return scanPosts(rows)
 }
 
-func (r *Repository) getTimedPosts(ctx context.Context, query string, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filterArgs []any) ([]*dto.PostPreview, error) {
+func (r *Repository) getTimedPosts(ctx context.Context, query string, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	var (
 		ts *time.Time
 		id *uuid.UUID
@@ -745,15 +745,14 @@ func (r *Repository) getTimedPosts(ctx context.Context, query string, userID *uu
 		ts, id = &cursor.PublishedOrUpdatedAt, &cursor.PostID
 	}
 
-	args := make([]any, 0, 4+len(filterArgs))
+	args := make([]any, 0, 4)
 	args = append(args, userID, ts, id)
-	args = append(args, filterArgs...)
 	args = append(args, limit)
 
 	return r.getFeedPosts(ctx, query, args)
 }
 
-func (r *Repository) getPopularPosts(ctx context.Context, query string, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int, filterArgs []any) ([]*dto.PostPreview, error) {
+func (r *Repository) getPopularPosts(ctx context.Context, query string, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int) ([]*dto.PostPreview, error) {
 	var (
 		likes *int64
 		ts    *time.Time
@@ -763,9 +762,8 @@ func (r *Repository) getPopularPosts(ctx context.Context, query string, userID *
 		likes, ts, id = &cursor.Likes, &cursor.PublishedAt, &cursor.PostID
 	}
 
-	args := make([]any, 0, 5+len(filterArgs))
+	args := make([]any, 0, 5)
 	args = append(args, userID, likes, ts, id)
-	args = append(args, filterArgs...)
 	args = append(args, limit)
 
 	return r.getFeedPosts(ctx, query, args)

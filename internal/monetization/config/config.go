@@ -12,6 +12,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/spf13/viper"
@@ -27,6 +28,7 @@ type Config struct {
 	CSRF         csrf.CSRFConfig            `mapstructure:"csrf"`
 	CORS         middleware.CORSConfig      `mapstructure:"cors"`
 	Validation   validator.ValidationConfig `mapstructure:"validation"`
+	Metrics      metrics.Config             `mapstructure:"metrics"`
 }
 
 type ServiceConfig struct {
@@ -38,6 +40,9 @@ type ServiceConfig struct {
 func DefaultConfig() Config {
 	httpCfg := httpserver.DefaultConfig()
 	httpCfg.Port = "8083"
+
+	metricsCfg := metrics.DefaultConfig()
+	metricsCfg.Port = "9103"
 
 	return Config{
 		Monetization: ServiceConfig{
@@ -51,6 +56,7 @@ func DefaultConfig() Config {
 		CSRF:       csrf.DefaultConfig(),
 		CORS:       middleware.DefaultCORSConfig(),
 		Validation: validator.DefaultConfig(),
+		Metrics:    metricsCfg,
 	}
 }
 
@@ -65,6 +71,7 @@ func (c Config) Validate() error {
 		c.CSRF.Validate(),
 		c.CORS.Validate(),
 		c.Validation.Validate(),
+		c.Metrics.Validate(),
 	)
 }
 

@@ -7,8 +7,10 @@ import (
 	"testing"
 	"time"
 
+	donationhandlers "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http/mock_delivery_http"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	donationusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
@@ -330,4 +332,509 @@ func TestDonationHandler_ListDonations_Errors(t *testing.T) {
 			})
 		}
 	}
+}
+
+var (
+	subscriptionReaderID  = uuid.MustParse("00000000-0000-4000-8000-000000000101")
+	subscriptionAuthorID  = uuid.MustParse("00000000-0000-4000-8000-000000000102")
+	subscriptionTierID    = uuid.MustParse("00000000-0000-4000-8000-000000000103")
+	subscriptionID        = uuid.MustParse("00000000-0000-4000-8000-000000000104")
+	currentTierID         = uuid.MustParse("00000000-0000-4000-8000-000000000105")
+	subscriptionKey       = "00000000-0000-4000-8000-000000000106"
+	subscriptionPeriodEnd = time.Date(2026, time.October, 1, 12, 0, 0, 0, time.UTC)
+
+	createTierReq = dto.CreateSubscriptionTierRequest{
+		Name:        "Bronze",
+		Description: "Bronze tier",
+		PriceMinor:  50000,
+	}
+	updateTierReq = dto.UpdateSubscriptionTierRequest{
+		Name:        "Silver",
+		Description: "Silver tier",
+		PriceMinor:  100000,
+		Status:      dto.TierStatusOpen,
+	}
+	subscribeReq = dto.CreateSubscriptionRequest{
+		AuthorID:           subscriptionAuthorID,
+		Action:             "subscribe",
+		TierID:             subscriptionTierID,
+		ExpectedPriceMinor: 50000,
+		RequestKey:         subscriptionKey,
+	}
+)
+
+func subscriptionTier(status string) *dto.SubscriptionTier {
+	return &dto.SubscriptionTier{
+		ID:          subscriptionTierID,
+		Name:        "Bronze",
+		Description: "Bronze tier",
+		PriceMinor:  50000,
+		Currency:    "RUB",
+		Status:      status,
+	}
+}
+
+func subscriptionPage(tier *dto.SubscriptionTier) *dto.SubscriptionTierPage {
+	return &dto.SubscriptionTierPage{
+		Items: []*dto.SubscriptionTier{tier},
+	}
+}
+
+func encodeSubscriptionCursor(t *testing.T, c *dto.SubscriptionTierCursor) string {
+	t.Helper()
+
+	raw, err := donationhandlers.SubscriptionTiersCursor.Encode(c)
+	require.NoError(t, err)
+	return *raw
+}
+
+func TestSubscriptionHandler_GetMySubscriptionTiers(t *testing.T) {
+	t.Parallel()
+
+	tier := subscriptionTier(dto.TierStatusArchived)
+	page := subscriptionPage(tier)
+	page.Next = &dto.SubscriptionTierCursor{PriceMinor: 50000, TierID: subscriptionTierID}
+
+	router, uc := newRouter(t)
+	uc.EXPECT().GetMySubscriptionTiers(mock.Anything, subscriptionReaderID, (*dto.SubscriptionTierCursor)(nil), defaultLimit).
+		Return(page, nil)
+
+	rec := serve(router, newRequest(http.MethodGet, "/profile/me/tiers", "", &subscriptionReaderID))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	got := testutils.DecodeJSON[dto.SubscriptionTierListResponse](t, rec)
+	require.Equal(t, []*dto.SubscriptionTier{tier}, got.Items)
+	require.NotNil(t, got.NextCursor)
+	require.Equal(t, encodeSubscriptionCursor(t, page.Next), *got.NextCursor)
+}
+
+func TestSubscriptionHandler_GetMySubscriptionTiers_CursorAndLimit(t *testing.T) {
+	t.Parallel()
+
+	cur := &dto.SubscriptionTierCursor{PriceMinor: 50000, TierID: subscriptionTierID}
+	router, uc := newRouter(t)
+	uc.EXPECT().GetMySubscriptionTiers(mock.Anything, subscriptionReaderID, cur, 5).
+		Return(subscriptionPage(subscriptionTier(dto.TierStatusOpen)), nil)
+
+	target := "/profile/me/tiers?limit=5&cursor=" + encodeSubscriptionCursor(t, cur)
+	rec := serve(router, newRequest(http.MethodGet, target, "", &subscriptionReaderID))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestSubscriptionHandler_GetMySubscriptionTiers_InvalidCursor(t *testing.T) {
+	t.Parallel()
+
+	router, _ := newRouter(t)
+	rec := serve(router, newRequest(http.MethodGet, "/profile/me/tiers?cursor=not*base64!", "", &subscriptionReaderID))
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestSubscriptionHandler_GetMySubscriptionTiers_Anonymous(t *testing.T) {
+	t.Parallel()
+
+	router, _ := newRouter(t)
+	rec := serve(router, newRequest(http.MethodGet, "/profile/me/tiers", "", anonymous))
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestSubscriptionHandler_CreateSubscriptionTier(t *testing.T) {
+	t.Parallel()
+
+	tier := subscriptionTier(dto.TierStatusOpen)
+	router, uc := newRouter(t)
+	uc.EXPECT().CreateSubscriptionTier(mock.Anything, subscriptionReaderID, createTierReq).
+		Return(tier, nil)
+
+	body := `{"name":"  Bronze  ","description":"  Bronze tier  ","price_minor":50000}`
+	rec := serve(router, newRequest(http.MethodPost, "/profile/me/tiers", body, &subscriptionReaderID))
+
+	require.Equal(t, http.StatusCreated, rec.Code)
+	require.Equal(t, *tier, testutils.DecodeJSON[dto.SubscriptionTier](t, rec))
+}
+
+func TestSubscriptionHandler_CreateSubscriptionTier_InvalidRequest(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		body string
+	}{
+		{name: "malformed json", body: `{"name":`},
+		{name: "invalid tier", body: `{"name":"x","price_minor":1}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, _ := newRouter(t)
+			rec := serve(router, newRequest(http.MethodPost, "/profile/me/tiers", tt.body, &subscriptionReaderID))
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+		})
+	}
+}
+
+func TestSubscriptionHandler_CreateSubscriptionTier_Anonymous(t *testing.T) {
+	t.Parallel()
+
+	router, _ := newRouter(t)
+	rec := serve(router, newRequest(http.MethodPost, "/profile/me/tiers", `{}`, anonymous))
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestSubscriptionHandler_CreateSubscriptionTier_Errors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		ucErr      error
+		wantStatus int
+	}{
+		{name: "price conflict", ucErr: models.ErrSubscriptionTierPriceTaken, wantStatus: http.StatusConflict},
+		{name: "author forbidden", ucErr: donationusecase.ErrForbidden, wantStatus: http.StatusForbidden},
+		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			uc.EXPECT().CreateSubscriptionTier(mock.Anything, subscriptionReaderID, createTierReq).
+				Return(nil, wrapped(tt.ucErr))
+
+			rec := serve(router, newRequest(http.MethodPost, "/profile/me/tiers", `{"name":"Bronze","description":"Bronze tier","price_minor":50000}`, &subscriptionReaderID))
+
+			require.Equal(t, tt.wantStatus, rec.Code)
+		})
+	}
+}
+
+func TestSubscriptionHandler_CreateSubscriptionTier_NilResult(t *testing.T) {
+	t.Parallel()
+
+	router, uc := newRouter(t)
+	uc.EXPECT().CreateSubscriptionTier(mock.Anything, subscriptionReaderID, createTierReq).
+		Return(nil, nil)
+
+	rec := serve(router, newRequest(http.MethodPost, "/profile/me/tiers", `{"name":"Bronze","description":"Bronze tier","price_minor":50000}`, &subscriptionReaderID))
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+}
+
+func TestSubscriptionHandler_UpdateSubscriptionTier(t *testing.T) {
+	t.Parallel()
+
+	tier := subscriptionTier(dto.TierStatusOpen)
+	router, uc := newRouter(t)
+	uc.EXPECT().UpdateSubscriptionTier(mock.Anything, subscriptionReaderID, subscriptionTierID, updateTierReq).
+		Return(tier, nil)
+
+	target := "/profile/me/tiers/" + subscriptionTierID.String()
+	body := `{"name":"  Silver  ","description":"  Silver tier  ","price_minor":100000,"status":"open"}`
+	rec := serve(router, newRequest(http.MethodPatch, target, body, &subscriptionReaderID))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, *tier, testutils.DecodeJSON[dto.SubscriptionTier](t, rec))
+}
+
+func TestSubscriptionHandler_UpdateSubscriptionTier_InvalidRequest(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		target string
+		body   string
+	}{
+		{name: "invalid id", target: "/profile/me/tiers/not-a-uuid", body: `{"status":"archived"}`},
+		{name: "malformed json", target: "/profile/me/tiers/" + subscriptionTierID.String(), body: `{"status":`},
+		{name: "invalid status", target: "/profile/me/tiers/" + subscriptionTierID.String(), body: `{"status":"unknown"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, _ := newRouter(t)
+			rec := serve(router, newRequest(http.MethodPatch, tt.target, tt.body, &subscriptionReaderID))
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+		})
+	}
+}
+
+func TestSubscriptionHandler_UpdateSubscriptionTier_Anonymous(t *testing.T) {
+	t.Parallel()
+
+	router, _ := newRouter(t)
+	rec := serve(router, newRequest(http.MethodPatch, "/profile/me/tiers/"+subscriptionTierID.String(), `{}`, anonymous))
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestSubscriptionHandler_UpdateSubscriptionTier_Errors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		ucErr      error
+		wantStatus int
+	}{
+		{name: "not found", ucErr: models.ErrSubscriptionTierNotFound, wantStatus: http.StatusNotFound},
+		{name: "price order conflict", ucErr: models.ErrSubscriptionTierPriceOutOfOrder, wantStatus: http.StatusConflict},
+		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			uc.EXPECT().UpdateSubscriptionTier(mock.Anything, subscriptionReaderID, subscriptionTierID, updateTierReq).
+				Return(nil, wrapped(tt.ucErr))
+
+			target := "/profile/me/tiers/" + subscriptionTierID.String()
+			body := `{"name":"Silver","description":"Silver tier","price_minor":100000,"status":"open"}`
+			rec := serve(router, newRequest(http.MethodPatch, target, body, &subscriptionReaderID))
+
+			require.Equal(t, tt.wantStatus, rec.Code)
+		})
+	}
+}
+
+func TestSubscriptionHandler_UpdateSubscriptionTier_NilResult(t *testing.T) {
+	t.Parallel()
+
+	router, uc := newRouter(t)
+	uc.EXPECT().UpdateSubscriptionTier(mock.Anything, subscriptionReaderID, subscriptionTierID, updateTierReq).
+		Return(nil, nil)
+
+	target := "/profile/me/tiers/" + subscriptionTierID.String()
+	body := `{"name":"Silver","description":"Silver tier","price_minor":100000,"status":"open"}`
+	rec := serve(router, newRequest(http.MethodPatch, target, body, &subscriptionReaderID))
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+}
+
+func TestSubscriptionHandler_GetSubscriptionOptions(t *testing.T) {
+	t.Parallel()
+
+	postID := uuid.New()
+	tier := subscriptionTier(dto.TierStatusOpen)
+	page := subscriptionPage(tier)
+	page.CurrentSubscription = &dto.CurrentSubscription{
+		ID:           subscriptionID,
+		Tier:         dto.SubscriptionTierReference{ID: currentTierID, Name: "Silver", Status: dto.TierStatusOpen},
+		PriceMinor:   100000,
+		Currency:     "RUB",
+		PeriodEndsAt: subscriptionPeriodEnd,
+	}
+	page.Next = &dto.SubscriptionTierCursor{PriceMinor: 50000, TierID: subscriptionTierID}
+	router, uc := newRouter(t)
+	uc.EXPECT().GetSubscriptionOptions(mock.Anything, subscriptionReaderID, subscriptionAuthorID, &postID, (*dto.SubscriptionTierCursor)(nil), defaultLimit).
+		Return(page, nil)
+
+	target := "/authors/" + subscriptionAuthorID.String() + "/subscription-options?post_id=" + postID.String()
+	rec := serve(router, newRequest(http.MethodGet, target, "", &subscriptionReaderID))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+	got := testutils.DecodeJSON[dto.SubscriptionOptionsResponse](t, rec)
+	require.Equal(t, page.CurrentSubscription, got.CurrentSubscription)
+	require.Len(t, got.Items, 1)
+	require.Empty(t, got.Items[0].Status)
+	require.NotNil(t, got.NextCursor)
+	require.Equal(t, encodeSubscriptionCursor(t, page.Next), *got.NextCursor)
+}
+
+func TestSubscriptionHandler_GetSubscriptionOptions_Anonymous(t *testing.T) {
+	t.Parallel()
+
+	tier := subscriptionTier(dto.TierStatusArchived)
+	router, uc := newRouter(t)
+	uc.EXPECT().GetSubscriptionOptions(mock.Anything, uuid.Nil, subscriptionAuthorID, (*uuid.UUID)(nil), (*dto.SubscriptionTierCursor)(nil), defaultLimit).
+		Return(subscriptionPage(tier), nil)
+
+	target := "/authors/" + subscriptionAuthorID.String() + "/subscription-options"
+	rec := serve(router, newRequest(http.MethodGet, target, "", anonymous))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Empty(t, testutils.DecodeJSON[dto.SubscriptionOptionsResponse](t, rec).Items[0].Status)
+}
+
+func TestSubscriptionHandler_GetSubscriptionOptions_InvalidRequest(t *testing.T) {
+	t.Parallel()
+
+	tests := []string{
+		"/authors/not-a-uuid/subscription-options",
+		"/authors/" + subscriptionAuthorID.String() + "/subscription-options?post_id=not-a-uuid",
+		"/authors/" + subscriptionAuthorID.String() + "/subscription-options?cursor=not*base64!",
+	}
+	for _, target := range tests {
+		t.Run(target, func(t *testing.T) {
+			t.Parallel()
+
+			router, _ := newRouter(t)
+			rec := serve(router, newRequest(http.MethodGet, target, "", anonymous))
+
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+			require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+		})
+	}
+}
+
+func TestSubscriptionHandler_GetSubscriptionOptions_Errors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		ucErr      error
+		wantStatus int
+	}{
+		{name: "not found", ucErr: donationusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			uc.EXPECT().GetSubscriptionOptions(mock.Anything, uuid.Nil, subscriptionAuthorID, (*uuid.UUID)(nil), (*dto.SubscriptionTierCursor)(nil), defaultLimit).
+				Return(nil, wrapped(tt.ucErr))
+
+			target := "/authors/" + subscriptionAuthorID.String() + "/subscription-options"
+			rec := serve(router, newRequest(http.MethodGet, target, "", anonymous))
+
+			require.Equal(t, tt.wantStatus, rec.Code)
+			require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+		})
+	}
+}
+
+func TestSubscriptionHandler_CreateSubscription(t *testing.T) {
+	t.Parallel()
+
+	result := &dto.CurrentSubscription{
+		ID:           subscriptionID,
+		Tier:         dto.SubscriptionTierReference{ID: subscriptionTierID, Name: "Bronze", Status: dto.TierStatusOpen},
+		PriceMinor:   50000,
+		Currency:     "RUB",
+		PeriodEndsAt: subscriptionPeriodEnd,
+	}
+	tests := []struct {
+		name       string
+		action     string
+		wantStatus int
+	}{
+		{name: "new subscription", action: "subscribe", wantStatus: http.StatusCreated},
+		{name: "upgrade", action: "upgrade", wantStatus: http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := subscribeReq
+			req.Action = tt.action
+			if tt.action == "upgrade" {
+				expectedSubscriptionID := subscriptionID
+				expectedCurrentTierID := currentTierID
+				req.ExpectedSubscriptionID = &expectedSubscriptionID
+				req.ExpectedCurrentTierID = &expectedCurrentTierID
+			}
+			body := `{"action":"` + tt.action + `","tier_id":"` + subscriptionTierID.String() +
+				`","expected_price_minor":50000,"request_key":"` + subscriptionKey + `"`
+			if tt.action == "upgrade" {
+				body += `,"expected_subscription_id":"` + subscriptionID.String() +
+					`","expected_current_tier_id":"` + currentTierID.String() + `"`
+			}
+			body += `}`
+
+			router, uc := newRouter(t)
+			uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, req).Return(result, nil)
+			target := "/authors/" + subscriptionAuthorID.String() + "/subscriptions"
+			rec := serve(router, newRequest(http.MethodPost, target, body, &subscriptionReaderID))
+
+			require.Equal(t, tt.wantStatus, rec.Code)
+			require.Equal(t, dto.CreateSubscriptionResponse{CurrentSubscription: *result},
+				testutils.DecodeJSON[dto.CreateSubscriptionResponse](t, rec))
+		})
+	}
+}
+
+func TestSubscriptionHandler_CreateSubscription_InvalidRequest(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		target string
+		body   string
+	}{
+		{name: "invalid author id", target: "/authors/not-a-uuid/subscriptions", body: `{}`},
+		{name: "malformed json", target: "/authors/" + subscriptionAuthorID.String() + "/subscriptions", body: `{"action":`},
+		{name: "invalid request", target: "/authors/" + subscriptionAuthorID.String() + "/subscriptions", body: `{"action":"subscribe"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, _ := newRouter(t)
+			rec := serve(router, newRequest(http.MethodPost, tt.target, tt.body, &subscriptionReaderID))
+
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+		})
+	}
+}
+
+func TestSubscriptionHandler_CreateSubscription_Anonymous(t *testing.T) {
+	t.Parallel()
+
+	router, _ := newRouter(t)
+	target := "/authors/" + subscriptionAuthorID.String() + "/subscriptions"
+	rec := serve(router, newRequest(http.MethodPost, target, `{}`, anonymous))
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestSubscriptionHandler_CreateSubscription_Errors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		ucErr      error
+		wantStatus int
+	}{
+		{name: "not found", ucErr: donationusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "forbidden", ucErr: donationusecase.ErrForbidden, wantStatus: http.StatusForbidden},
+		{name: "conflict", ucErr: donationusecase.ErrConflict, wantStatus: http.StatusConflict},
+		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, subscribeReq).
+				Return(nil, wrapped(tt.ucErr))
+
+			target := "/authors/" + subscriptionAuthorID.String() + "/subscriptions"
+			body := `{"action":"subscribe","tier_id":"` + subscriptionTierID.String() +
+				`","expected_price_minor":50000,"request_key":"` + subscriptionKey + `"}`
+			rec := serve(router, newRequest(http.MethodPost, target, body, &subscriptionReaderID))
+
+			require.Equal(t, tt.wantStatus, rec.Code)
+		})
+	}
+}
+
+func TestSubscriptionHandler_CreateSubscription_NilResult(t *testing.T) {
+	t.Parallel()
+
+	router, uc := newRouter(t)
+	uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, subscribeReq).Return(nil, nil)
+
+	target := "/authors/" + subscriptionAuthorID.String() + "/subscriptions"
+	body := `{"action":"subscribe","tier_id":"` + subscriptionTierID.String() +
+		`","expected_price_minor":50000,"request_key":"` + subscriptionKey + `"}`
+	rec := serve(router, newRequest(http.MethodPost, target, body, &subscriptionReaderID))
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
 }

@@ -115,6 +115,274 @@ func TestMonetizationRepository_GetSubscriptionTiers_QueryError(t *testing.T) {
 	require.ErrorIs(t, err, queryErr)
 }
 
+func TestMonetizationRepository_GetSubscriptionTiersByIDs(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newRepository(t)
+	tierID := uuid.New()
+	authorID := uuid.New()
+	ids := []uuid.UUID{tierID}
+	pool.ExpectQuery("WHERE st.id = ANY\\(\\$1\\)").
+		WithArgs(ids).
+		WillReturnRows(pgxmock.NewRows([]string{
+			"id", "author_id", "name", "description", "amount_minor", "currency", "retired_at", "created_at", "updated_at",
+		}).AddRow(
+			tierID, authorID, "Bronze", "Bronze tier", int64(50000), "RUB", nil, repoTestTime, repoTestTime,
+		))
+
+	got, err := repo.GetSubscriptionTiersByIDs(context.Background(), ids)
+
+	require.NoError(t, err)
+	require.Equal(t, map[uuid.UUID]*models.SubscriptionTier{
+		tierID: {
+			ID:          tierID,
+			AuthorID:    authorID,
+			Name:        "Bronze",
+			Description: "Bronze tier",
+			PriceMinor:  50000,
+			Currency:    "RUB",
+			CreatedAt:   repoTestTime,
+			UpdatedAt:   repoTestTime,
+		},
+	}, got)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestMonetizationRepository_GetSubscriptionTiersByIDs_Errors(t *testing.T) {
+	t.Parallel()
+
+	t.Run("query error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		ids := []uuid.UUID{uuid.New()}
+		pool.ExpectQuery("WHERE st.id = ANY\\(\\$1\\)").
+			WithArgs(ids).
+			WillReturnError(technicalErr)
+
+		got, err := repo.GetSubscriptionTiersByIDs(context.Background(), ids)
+
+		require.Nil(t, got)
+		require.ErrorIs(t, err, technicalErr)
+	})
+
+	t.Run("scan error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		ids := []uuid.UUID{uuid.New()}
+		pool.ExpectQuery("WHERE st.id = ANY\\(\\$1\\)").
+			WithArgs(ids).
+			WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(ids[0]))
+
+		got, err := repo.GetSubscriptionTiersByIDs(context.Background(), ids)
+
+		require.Nil(t, got)
+		require.Error(t, err)
+	})
+}
+
+func TestMonetizationRepository_GetActiveSubscriptions(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newRepository(t)
+	readerID := uuid.New()
+	authorID := uuid.New()
+	subscriptionID := uuid.New()
+	tierID := uuid.New()
+	periodEndsAt := repoTestTime.Add(30 * 24 * time.Hour)
+	authorIDs := []uuid.UUID{authorID}
+
+	pool.ExpectQuery("SELECT DISTINCT ON \\(st.author_id\\)").
+		WithArgs(readerID, authorIDs).
+		WillReturnRows(pgxmock.NewRows([]string{
+			"author_id", "subscription_id", "tier_id", "tier_name", "tier_status", "amount_minor", "currency", "period_end",
+		}).AddRow(
+			authorID, subscriptionID, tierID, "Bronze", dto.TierStatusOpen, int64(50000), "RUB", periodEndsAt,
+		))
+
+	got, err := repo.GetActiveSubscriptions(context.Background(), readerID, authorIDs)
+
+	require.NoError(t, err)
+	require.Equal(t, map[uuid.UUID]*models.CurrentSubscription{
+		authorID: {
+			ID:           subscriptionID,
+			TierID:       tierID,
+			TierName:     "Bronze",
+			TierStatus:   dto.TierStatusOpen,
+			PriceMinor:   50000,
+			Currency:     "RUB",
+			PeriodEndsAt: periodEndsAt,
+		},
+	}, got)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestMonetizationRepository_GetActiveSubscriptions_Errors(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+	authorIDs := []uuid.UUID{uuid.New()}
+
+	t.Run("query error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("SELECT DISTINCT ON \\(st.author_id\\)").
+			WithArgs(readerID, authorIDs).
+			WillReturnError(technicalErr)
+
+		got, err := repo.GetActiveSubscriptions(context.Background(), readerID, authorIDs)
+
+		require.Nil(t, got)
+		require.ErrorIs(t, err, technicalErr)
+	})
+
+	t.Run("scan error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("SELECT DISTINCT ON \\(st.author_id\\)").
+			WithArgs(readerID, authorIDs).
+			WillReturnRows(pgxmock.NewRows([]string{"author_id"}).AddRow(authorIDs[0]))
+
+		got, err := repo.GetActiveSubscriptions(context.Background(), readerID, authorIDs)
+
+		require.Nil(t, got)
+		require.Error(t, err)
+	})
+
+	t.Run("row iteration error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("SELECT DISTINCT ON \\(st.author_id\\)").
+			WithArgs(readerID, authorIDs).
+			WillReturnRows(pgxmock.NewRows([]string{
+				"author_id", "subscription_id", "tier_id", "tier_name", "tier_status", "amount_minor", "currency", "period_end",
+			}).RowError(0, technicalErr))
+
+		got, err := repo.GetActiveSubscriptions(context.Background(), readerID, authorIDs)
+
+		require.Nil(t, got)
+		require.ErrorIs(t, err, technicalErr)
+	})
+}
+
+func TestMonetizationRepository_ListAccessibleTiers(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newRepository(t)
+	readerID := uuid.New()
+	tierIDs := []uuid.UUID{uuid.New(), uuid.New()}
+	pool.ExpectQuery("WITH current AS").
+		WithArgs(readerID).
+		WillReturnRows(pgxmock.NewRows([]string{"id"}).
+			AddRow(tierIDs[0]).
+			AddRow(tierIDs[1]))
+
+	got, err := repo.ListAccessibleTiers(context.Background(), readerID)
+
+	require.NoError(t, err)
+	require.Equal(t, tierIDs, got)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestMonetizationRepository_ListAccessibleTiers_Errors(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+
+	t.Run("query error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("WITH current AS").WithArgs(readerID).WillReturnError(technicalErr)
+
+		got, err := repo.ListAccessibleTiers(context.Background(), readerID)
+
+		require.Nil(t, got)
+		require.ErrorIs(t, err, technicalErr)
+	})
+
+	t.Run("scan error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("WITH current AS").
+			WithArgs(readerID).
+			WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow("not-a-uuid"))
+
+		got, err := repo.ListAccessibleTiers(context.Background(), readerID)
+
+		require.Nil(t, got)
+		require.Error(t, err)
+	})
+
+	t.Run("row iteration error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("WITH current AS").
+			WithArgs(readerID).
+			WillReturnRows(pgxmock.NewRows([]string{"id"}).RowError(0, technicalErr))
+
+		got, err := repo.ListAccessibleTiers(context.Background(), readerID)
+
+		require.Nil(t, got)
+		require.ErrorIs(t, err, technicalErr)
+	})
+}
+
+func TestMonetizationRepository_GetLowestOpenTierPrice(t *testing.T) {
+	t.Parallel()
+
+	authorID := uuid.New()
+	abovePrice := int64(50000)
+
+	t.Run("price found", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("SELECT min\\(bp.amount_minor\\)").
+			WithArgs(authorID, int64(40000), &abovePrice).
+			WillReturnRows(pgxmock.NewRows([]string{"min"}).AddRow(ptr(int64(70000))))
+
+		got, err := repo.GetLowestOpenTierPrice(context.Background(), authorID, 40000, &abovePrice)
+
+		require.NoError(t, err)
+		require.Equal(t, ptr(int64(70000)), got)
+	})
+
+	t.Run("no eligible price", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("SELECT min\\(bp.amount_minor\\)").
+			WithArgs(authorID, int64(40000), (*int64)(nil)).
+			WillReturnRows(pgxmock.NewRows([]string{"min"}).AddRow(nil))
+
+		got, err := repo.GetLowestOpenTierPrice(context.Background(), authorID, 40000, nil)
+
+		require.NoError(t, err)
+		require.Nil(t, got)
+	})
+
+	t.Run("query error", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newRepository(t)
+		pool.ExpectQuery("SELECT min\\(bp.amount_minor\\)").
+			WithArgs(authorID, int64(40000), (*int64)(nil)).
+			WillReturnError(technicalErr)
+
+		got, err := repo.GetLowestOpenTierPrice(context.Background(), authorID, 40000, nil)
+
+		require.Nil(t, got)
+		require.ErrorIs(t, err, technicalErr)
+	})
+}
+
 func ptr[T any](v T) *T {
 	return &v
 }
@@ -966,4 +1234,105 @@ func TestMonetizationRepository_ActivateSubscription_DoesNotReactivateSuperseded
 	require.NoError(t, err)
 	require.Equal(t, current, got)
 	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestMonetizationRepository_FailSubscriptionPurchase(t *testing.T) {
+	t.Parallel()
+
+	t.Run("cancels pending subscription and revokes period", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newPaymentRepositoryTest(t)
+		subscriptionID := uuid.New()
+		repoExpectBegin(pool)
+		pool.ExpectQuery("SELECT s.id, s.status").WithArgs(repoTestOrderID).
+			WillReturnRows(pgxmock.NewRows([]string{"id", "status"}).AddRow(subscriptionID, "pending"))
+		pool.ExpectExec("UPDATE subscription_period").
+			WithArgs(repoTestOrderID).
+			WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		pool.ExpectExec("UPDATE subscription").
+			WithArgs(subscriptionID).
+			WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		repoExpectCommit(pool)
+
+		err := repo.FailSubscriptionPurchase(context.Background(), repoTestOrderID)
+
+		require.NoError(t, err)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("keeps non-pending subscription status", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newPaymentRepositoryTest(t)
+		repoExpectBegin(pool)
+		pool.ExpectQuery("SELECT s.id, s.status").WithArgs(repoTestOrderID).
+			WillReturnRows(pgxmock.NewRows([]string{"id", "status"}).AddRow(uuid.New(), "active"))
+		pool.ExpectExec("UPDATE subscription_period").
+			WithArgs(repoTestOrderID).
+			WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		repoExpectCommit(pool)
+
+		err := repo.FailSubscriptionPurchase(context.Background(), repoTestOrderID)
+
+		require.NoError(t, err)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+}
+
+func TestMonetizationRepository_CancelSubscription(t *testing.T) {
+	t.Parallel()
+
+	t.Run("cancels subscription and revokes periods", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newPaymentRepositoryTest(t)
+		subscriptionID := uuid.New()
+		repoExpectBegin(pool)
+		pool.ExpectQuery("SELECT status FROM subscription").
+			WithArgs(subscriptionID).
+			WillReturnRows(pgxmock.NewRows([]string{"status"}).AddRow("active"))
+		pool.ExpectExec("UPDATE subscription").
+			WithArgs(subscriptionID).
+			WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		pool.ExpectExec("UPDATE subscription_period").
+			WithArgs(subscriptionID).
+			WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		repoExpectCommit(pool)
+
+		err := repo.CancelSubscription(context.Background(), subscriptionID)
+
+		require.NoError(t, err)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("does not update terminal subscription", func(t *testing.T) {
+		t.Parallel()
+
+		repo, pool := newPaymentRepositoryTest(t)
+		subscriptionID := uuid.New()
+		repoExpectBegin(pool)
+		pool.ExpectQuery("SELECT status FROM subscription").
+			WithArgs(subscriptionID).
+			WillReturnRows(pgxmock.NewRows([]string{"status"}).AddRow("canceled"))
+		pool.ExpectExec("UPDATE subscription_period").
+			WithArgs(subscriptionID).
+			WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+		repoExpectCommit(pool)
+
+		err := repo.CancelSubscription(context.Background(), subscriptionID)
+
+		require.NoError(t, err)
+		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("rejects empty subscription id", func(t *testing.T) {
+		t.Parallel()
+
+		repo, _ := newPaymentRepositoryTest(t)
+
+		err := repo.CancelSubscription(context.Background(), uuid.Nil)
+
+		require.ErrorIs(t, err, models.ErrSubscriptionTargetNotFound)
+	})
 }

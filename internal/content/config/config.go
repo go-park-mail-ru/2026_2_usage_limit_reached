@@ -13,6 +13,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/jwt"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/s3"
@@ -34,6 +35,7 @@ type Config struct {
 	CORS         middleware.CORSConfig      `mapstructure:"cors"`
 	Validation   validator.ValidationConfig `mapstructure:"validation"`
 	Sanitizer    sanitizer.SanitizerConfig  `mapstructure:"sanitizer"`
+	Metrics      metrics.Config             `mapstructure:"metrics"`
 }
 
 type ServiceConfig struct {
@@ -44,6 +46,9 @@ type ServiceConfig struct {
 func DefaultConfig() Config {
 	httpCfg := httpserver.DefaultConfig()
 	httpCfg.Port = "8082"
+
+	metricsCfg := metrics.DefaultConfig()
+	metricsCfg.Port = "9102"
 
 	return Config{
 		Content: ServiceConfig{
@@ -60,6 +65,7 @@ func DefaultConfig() Config {
 		CORS:         middleware.DefaultCORSConfig(),
 		Validation:   validator.DefaultConfig(),
 		Sanitizer:    sanitizer.DefaultConfig(),
+		Metrics:      metricsCfg,
 	}
 }
 
@@ -77,6 +83,7 @@ func (c Config) Validate() error {
 		c.CORS.Validate(),
 		c.Validation.Validate(),
 		c.Sanitizer.Validate(),
+		c.Metrics.Validate(),
 	)
 }
 

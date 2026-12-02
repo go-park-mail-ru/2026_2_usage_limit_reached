@@ -22,9 +22,15 @@ func newRouter(t *testing.T) (*mux.Router, *mock_delivery_http.MockMonetizationU
 	t.Helper()
 
 	uc := mock_delivery_http.NewMockMonetizationUsecase(t)
-	h := donationhandlers.NewDonationHandler(uc, testutils.SetupValidator(), testutils.SetupLogger())
+	validator := testutils.SetupValidator()
+	logger := testutils.SetupLogger()
+	donationHandler := donationhandlers.NewDonationHandler(uc, validator, logger)
+	subscriptionHandler := donationhandlers.NewSubscriptionHandler(uc, validator, logger)
 	router := mux.NewRouter()
-	httprouter.RegisterRoutes(router, router, httprouter.Router{Donation: h})
+	httprouter.RegisterRoutes(router, router, httprouter.Router{
+		Donation:     donationHandler,
+		Subscription: subscriptionHandler,
+	})
 	return router, uc
 }
 

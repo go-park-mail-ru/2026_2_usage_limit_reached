@@ -19,6 +19,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/interceptors"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/jwt"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	identitypb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/identity/v1"
@@ -35,6 +36,7 @@ func Run(configPath string) error {
 	}
 
 	appLogger := logger.New(cfg.Log)
+	metricsCollector := metrics.New()
 
 	tokens, err := jwt.NewJWTManager(cfg.JWT)
 	if err != nil {
@@ -65,6 +67,7 @@ func Run(configPath string) error {
 		grpc.ChainUnaryInterceptor(
 			interceptors.UnaryRecovery(appLogger),
 			interceptors.UnaryLogging(appLogger),
+			metricsCollector.UnaryServerInterceptor(),
 		),
 	)
 	identitypb.RegisterIdentityServiceServer(grpcApp, identitygrpc.NewHandler(identityUc, appLogger))
@@ -80,8 +83,9 @@ func Run(configPath string) error {
 	router.Use(
 		middleware.RecoverMiddleware(appLogger),
 		middleware.AccessLogMiddleware(appLogger),
-		middleware.CORSMiddleware(cfg.CORS),
 	)
+	metricsCollector.UseHTTP(router)
+	router.Use(middleware.CORSMiddleware(cfg.CORS))
 
 	public := router.NewRoute().Subrouter()
 	public.Use(middleware.OptionalAuthMiddleware(identityUc), middleware.CSRFMiddleware(csrfManager))
@@ -101,6 +105,16 @@ func Run(configPath string) error {
 		return fmt.Errorf("http server initialization error: %w", err)
 	}
 
+	metricsRouter := mux.NewRouter()
+	metricsRouter.Handle(cfg.Metrics.Path, metricsCollector.Handler())
+	metricsHTTPCfg := cfg.Identity.HTTP
+	metricsHTTPCfg.Port = cfg.Metrics.Port
+
+	metricsSrv, err := httpserver.New(metricsHTTPCfg, appLogger)
+	if err != nil {
+		return fmt.Errorf("metrics server initialization error: %w", err)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -110,6 +124,9 @@ func Run(configPath string) error {
 	})
 	g.Go(func() error {
 		return grpcSrv.Run(gctx)
+	})
+	g.Go(func() error {
+		return metricsSrv.Run(gctx, metricsRouter)
 	})
 
 	return g.Wait()

@@ -103,6 +103,18 @@ func TestErrorResponses(t *testing.T) {
 			expectedStatus: http.StatusNotFound,
 			expectedError:  "not found",
 		},
+		{
+			name:           "ErrorRequestedRangeNotSatisfiable",
+			invoke:         response.ErrorRequestedRangeNotSatisfiable,
+			expectedStatus: http.StatusRequestedRangeNotSatisfiable,
+			expectedError:  "range not satisfiable",
+		},
+		{
+			name:           "ErrorTooManyRequests",
+			invoke:         response.ErrorTooManyRequests,
+			expectedStatus: http.StatusTooManyRequests,
+			expectedError:  "too many requests",
+		},
 	}
 
 	for _, tt := range tests {

@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package monetization.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1;monetizationpb";
+
+service MonetizationService {
+  rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
+  rpc ValidateTiers(ValidateTiersRequest) returns (ValidateTiersResponse);
+
+  rpc ListAccessibleTiers(ListAccessibleTiersRequest) returns (ListAccessibleTiersResponse);
+}
+
+message ListAccessibleTiersRequest {
+  string viewer_id = 1;
+}
+
+message ListAccessibleTiersResponse {
+  repeated string tier_ids = 1;
+}
+
+message CheckAccessRequest {
+  optional string viewer_id = 1;
+  repeated AccessQuery queries = 2;
+
+  // Заполнять restriction. Для списков не нужно: достаточно allowed.
+  // Для GET /posts/{id} — true.
+  bool include_restriction = 4;
+}
+
+message AccessQuery {
+  string post_id = 1;
+  string author_id = 2;
+  string required_tier_id = 3;
+}
+
+message CheckAccessResponse {
+  repeated AccessDecision decisions = 1;
+}
+
+message AccessDecision {
+  string post_id = 1;
+  bool allowed = 2;
+
+  // Задан только при allowed = false и include_restriction = true.
+  AccessRestriction restriction = 3;
+}
+
+message TierRef {
+  string id = 1;
+  string name = 2;
+  // Заполняется только у required_tier.
+  string status = 3;
+}
+
+message AccessRestriction {
+  string reason = 1;
+  TierRef required_tier = 2;
+  TierRef current_tier = 3;
+  optional int64 lowest_available_price_minor = 4;
+  string currency = 5;
+}
+
+message ValidateTiersRequest {
+  string author_id = 1;
+  repeated string tier_ids = 2;
+}
+
+message ValidateTiersResponse {
+  repeated TierValidation tiers = 1;
+}
+
+message TierValidation {
+  string tier_id = 1;
+  // false — уровня нет или он принадлежит другому автору (status не заполнен).
+  bool belongs_to_author = 2;
+  string status = 3;
+}

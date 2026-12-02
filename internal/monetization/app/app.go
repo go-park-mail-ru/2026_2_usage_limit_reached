@@ -1,0 +1,148 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"os/signal"
+	"syscall"
+
+	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
+	monetizationconfig "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/config"
+	monetizationgrpc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/grpc"
+	monetizationhttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http"
+	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http/router"
+	monetizationrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/repository"
+	monetizationuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
+	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/interceptors"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	monetizationpb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1"
+	"github.com/gorilla/mux"
+	"golang.org/x/sync/errgroup"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+)
+
+func Run(configPath string) error {
+	cfg, err := monetizationconfig.Load(configPath)
+	if err != nil {
+		return fmt.Errorf("config load error: %w", err)
+	}
+
+	appLogger := logger.New(cfg.Log)
+	metricsCollector := metrics.New()
+
+	postgresClient, err := postgres.NewClient(cfg.Postgres)
+	if err != nil {
+		return fmt.Errorf("database pool initialization error: %w", err)
+	}
+	defer postgresClient.Close()
+
+	valid, err := validator.NewValidator(cfg.Validation)
+	if err != nil {
+		return fmt.Errorf("validator initialization error: %w", err)
+	}
+
+	monetizationRepo := monetizationrepo.NewMonetizationRepository(postgresClient, appLogger)
+
+	identityConn, err := grpc.NewClient(
+		cfg.Identity.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(metricsCollector.UnaryClientInterceptor()),
+	)
+	if err != nil {
+		return fmt.Errorf("identity client initialization error: %w", err)
+	}
+	defer identityConn.Close()
+	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
+
+	monetizationUc := monetizationuc.New(
+		monetizationRepo,
+		monetizationRepo,
+		paymentprovider.NewMockProvider(),
+		identityClient,
+		valid,
+	)
+
+	csrfManager := csrf.NewManager(cfg.CSRF)
+
+	router := mux.NewRouter()
+	router.Use(
+		middleware.RecoverMiddleware(appLogger),
+		middleware.AccessLogMiddleware(appLogger),
+	)
+	metricsCollector.UseHTTP(router)
+	router.Use(middleware.CORSMiddleware(cfg.CORS))
+
+	public := router.NewRoute().Subrouter()
+	public.Use(middleware.OptionalAuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
+
+	private := router.NewRoute().Subrouter()
+	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
+
+	httprouter.RegisterRoutes(public, private, httprouter.Router{
+		Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
+		Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
+	})
+
+	httpSrv, err := httpserver.New(cfg.Monetization.HTTP, appLogger)
+	if err != nil {
+		return fmt.Errorf("http server initialization error: %w", err)
+	}
+
+	metricsRouter := mux.NewRouter()
+	metricsRouter.Handle(cfg.Metrics.Path, metricsCollector.Handler())
+	metricsHTTPCfg := cfg.Monetization.HTTP
+	metricsHTTPCfg.Port = cfg.Metrics.Port
+
+	metricsSrv, err := httpserver.New(metricsHTTPCfg, appLogger)
+	if err != nil {
+		return fmt.Errorf("metrics server initialization error: %w", err)
+	}
+
+	monetizationHandler := monetizationgrpc.NewHandler(monetizationUc, appLogger)
+	grpcApp := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			interceptors.UnaryRecovery(appLogger),
+			interceptors.UnaryLogging(appLogger),
+			metricsCollector.UnaryServerInterceptor(),
+		),
+	)
+	monetizationpb.RegisterMonetizationServiceServer(grpcApp, monetizationHandler)
+
+	grpcSrv, err := grpcserver.New(cfg.Monetization.GRPC, appLogger, grpcApp)
+	if err != nil {
+		return fmt.Errorf("grpc server initialization error: %w", err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		return httpSrv.Run(gctx, router)
+	})
+
+	g.Go(func() error {
+		return grpcSrv.Run(gctx)
+	})
+
+	g.Go(func() error {
+		return metricsSrv.Run(gctx, metricsRouter)
+	})
+
+	g.Go(func() error {
+		expirationworker.RunExpirationWorker(gctx, monetizationUc, cfg.Monetization.ExpirationWorker, appLogger)
+		return nil
+	})
+
+	return g.Wait()
+}

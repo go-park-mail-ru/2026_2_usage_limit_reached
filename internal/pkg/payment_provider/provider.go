@@ -9,8 +9,10 @@ import (
 type ChargeStatus string
 
 const (
+	ChargePending   ChargeStatus = "pending"
 	ChargeSucceeded ChargeStatus = "succeeded"
 	ChargeFailed    ChargeStatus = "failed"
+	ChargeNotFound  ChargeStatus = "not_found"
 )
 
 type ChargeRequest struct {
@@ -30,4 +32,5 @@ type ChargeResult struct {
 type Provider interface {
 	Name() string
 	Charge(ctx context.Context, req ChargeRequest) (ChargeResult, error)
+	GetPaymentStatus(ctx context.Context, attemptID uuid.UUID) (ChargeResult, error)
 }

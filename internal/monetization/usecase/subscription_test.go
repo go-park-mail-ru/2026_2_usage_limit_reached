@@ -10,6 +10,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	usecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -311,4 +312,356 @@ func inactiveIdentityAuthor(authorID uuid.UUID) map[uuid.UUID]*identitycontracts
 	return map[uuid.UUID]*identitycontracts.UserInfo{
 		authorID: {ID: authorID, Status: "deleted"},
 	}
+}
+
+func TestMonetizationUsecase_GetSubscriptionOptions(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+	authorID := uuid.New()
+	postID := uuid.New()
+	tierIDs := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
+	cursor := &dto.SubscriptionTierCursor{PriceMinor: 50000, TierID: tierIDs[0]}
+	periodEndsAt := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
+
+	uc, repo, _, _, identity := newUsecase(t)
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
+		Return(activeIdentityAuthor(authorID), nil).Twice()
+	repo.EXPECT().GetSubscriptionOptions(
+		mock.Anything, readerID, authorID, &postID, cursor, pageLimit+1,
+	).Return([]*models.SubscriptionTier{
+		{ID: tierIDs[0], Name: "Bronze", PriceMinor: 50000, Currency: "RUB"},
+		{ID: tierIDs[1], Name: "Silver", PriceMinor: 100000, Currency: "RUB"},
+		{ID: tierIDs[2], Name: "Gold", PriceMinor: 150000, Currency: "RUB"},
+	}, &models.CurrentSubscription{
+		ID:           uuid.New(),
+		TierID:       tierIDs[0],
+		TierName:     "Bronze",
+		TierStatus:   dto.TierStatusOpen,
+		PriceMinor:   50000,
+		Currency:     "RUB",
+		PeriodEndsAt: periodEndsAt,
+	}, nil).Once()
+
+	got, err := uc.GetSubscriptionOptions(context.Background(), readerID, authorID, &postID, cursor, pageLimit)
+
+	require.NoError(t, err)
+	require.Len(t, got.Items, pageLimit)
+	require.Equal(t, &dto.SubscriptionTier{
+		ID: tierIDs[0], Name: "Bronze", PriceMinor: 50000, Currency: "RUB",
+	}, got.Items[0])
+	require.Equal(t, &dto.SubscriptionTier{
+		ID: tierIDs[1], Name: "Silver", PriceMinor: 100000, Currency: "RUB",
+	}, got.Items[1])
+	require.Equal(t, &dto.SubscriptionTierCursor{PriceMinor: 100000, TierID: tierIDs[1]}, got.Next)
+	require.Equal(t, &dto.CurrentSubscription{
+		ID: got.CurrentSubscription.ID,
+		Tier: dto.SubscriptionTierReference{
+			ID: tierIDs[0], Name: "Bronze", Status: dto.TierStatusOpen,
+		},
+		PriceMinor: 50000, Currency: "RUB", PeriodEndsAt: periodEndsAt,
+	}, got.CurrentSubscription)
+}
+
+func TestMonetizationUsecase_GetSubscriptionOptions_RepositoryError(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+	authorID := uuid.New()
+	uc, repo, _, _, identity := newUsecase(t)
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
+		Return(activeIdentityAuthor(authorID), nil).Once()
+	repo.EXPECT().GetSubscriptionOptions(
+		mock.Anything, readerID, authorID, (*uuid.UUID)(nil), (*dto.SubscriptionTierCursor)(nil), pageLimit+1,
+	).Return(nil, nil, technicalErr).Once()
+
+	got, err := uc.GetSubscriptionOptions(context.Background(), readerID, authorID, nil, nil, pageLimit)
+
+	require.Nil(t, got)
+	require.ErrorIs(t, err, technicalErr)
+}
+
+func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+	authorID := uuid.New()
+	tierID := uuid.New()
+	subscription := &models.CurrentSubscription{
+		ID: uuid.New(), TierID: tierID, TierName: "Bronze", TierStatus: dto.TierStatusOpen,
+		PriceMinor: amountMinor, Currency: currency, PeriodEndsAt: donationTime.Add(30 * 24 * time.Hour),
+	}
+	req := dto.CreateSubscriptionRequest{
+		AuthorID:           authorID,
+		Action:             "subscribe",
+		TierID:             tierID,
+		ExpectedPriceMinor: amountMinor,
+		RequestKey:         uuid.NewString(),
+	}
+
+	uc, repo, payments, provider, identity := newUsecase(t)
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
+		Return(activeIdentityAuthor(authorID), nil).Twice()
+	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.MatchedBy(func(got dto.CreateSubscriptionWithPayment) bool {
+		return got.ReaderID == readerID &&
+			got.AuthorID == authorID &&
+			got.Action == req.Action &&
+			got.TierID == tierID &&
+			got.ExpectedPriceMinor == amountMinor &&
+			got.RequestKey == req.RequestKey &&
+			got.ExpiresAt != nil &&
+			got.ExpiresAt.After(time.Now()) &&
+			got.ExpiresAt.Before(time.Now().Add(16*time.Minute))
+	})).Return(&models.CurrentSubscription{ID: subscription.ID}, order(models.StatusPending), nil).Once()
+	payments.EXPECT().StartAttempt(mock.Anything, orderID).
+		Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil).Once()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
+		Status: paymentprovider.ChargeSucceeded, ExternalID: "subscription-payment",
+		AmountMinor: amountMinor, Currency: currency,
+	}, nil).Once()
+	payments.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.MatchedBy(func(attempt dto.AttemptToComplete) bool {
+		return attempt.ID == attemptID && attempt.OrderID == orderID &&
+			attempt.ExternalTransactionID == "subscription-payment" &&
+			attempt.ChargedAmountMinor == amountMinor && attempt.ChargedCurrency == currency
+	})).Return(false, nil).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusPaid), nil).Once()
+	repo.EXPECT().ActivateSubscription(mock.Anything, orderID).Return(subscription, nil).Once()
+
+	got, err := uc.CreateSubscription(context.Background(), readerID, req)
+
+	require.NoError(t, err)
+	require.Equal(t, &dto.CurrentSubscription{
+		ID: subscription.ID,
+		Tier: dto.SubscriptionTierReference{
+			ID: tierID, Name: "Bronze", Status: dto.TierStatusOpen,
+		},
+		PriceMinor: amountMinor, Currency: currency, PeriodEndsAt: subscription.PeriodEndsAt,
+	}, got)
+}
+
+func TestMonetizationUsecase_CreateSubscriptionRejectsInvalidRequest(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		readerID uuid.UUID
+		req      dto.CreateSubscriptionRequest
+		self     bool
+		wantErr  error
+	}{
+		{name: "missing reader", req: dto.CreateSubscriptionRequest{}, wantErr: usecase.ErrValidation},
+		{
+			name:     "self subscription",
+			readerID: uuid.New(),
+			req: dto.CreateSubscriptionRequest{
+				Action: "subscribe", TierID: uuid.New(), ExpectedPriceMinor: 50000, RequestKey: uuid.NewString(),
+			},
+			self:    true,
+			wantErr: usecase.ErrForbidden,
+		},
+		{
+			name:     "invalid payload",
+			readerID: uuid.New(),
+			req: dto.CreateSubscriptionRequest{
+				AuthorID: uuid.New(), Action: "subscribe", TierID: uuid.New(),
+			},
+			wantErr: usecase.ErrValidation,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if tt.self {
+				tt.req.AuthorID = tt.readerID
+			}
+			uc, _, _, _, _ := newUsecase(t)
+
+			got, err := uc.CreateSubscription(context.Background(), tt.readerID, tt.req)
+
+			require.Nil(t, got)
+			require.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestMonetizationUsecase_CreateSubscriptionPaymentFailure(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+	authorID := uuid.New()
+	tierID := uuid.New()
+	req := dto.CreateSubscriptionRequest{
+		AuthorID: authorID, Action: "subscribe", TierID: tierID,
+		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(),
+	}
+	uc, repo, payments, _, identity := newUsecase(t)
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
+		Return(activeIdentityAuthor(authorID), nil).Once()
+	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
+		Return(&models.CurrentSubscription{ID: uuid.New()}, order(models.StatusFailed), nil).Once()
+	payments.EXPECT().StartAttempt(mock.Anything, orderID).
+		Return(order(models.StatusFailed), attemptWithStatus(orderID, models.AttemptStatusFailed), false, nil).Once()
+	repo.EXPECT().FailSubscriptionPurchase(mock.Anything, orderID).Return(nil).Once()
+
+	got, err := uc.CreateSubscription(context.Background(), readerID, req)
+
+	require.Nil(t, got)
+	require.ErrorIs(t, err, usecase.ErrConflict)
+	require.ErrorIs(t, err, models.ErrSubscriptionPaymentFailed)
+}
+
+func TestMonetizationUsecase_CreateSubscriptionCompensatesActivationFailure(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+	authorID := uuid.New()
+	tierID := uuid.New()
+	subscriptionID := uuid.New()
+	req := dto.CreateSubscriptionRequest{
+		AuthorID: authorID, Action: "subscribe", TierID: tierID,
+		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(),
+	}
+	uc, repo, payments, provider, identity := newUsecase(t)
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
+		Return(activeIdentityAuthor(authorID), nil).Once()
+	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
+		Return(&models.CurrentSubscription{ID: subscriptionID}, order(models.StatusPending), nil).Once()
+	payments.EXPECT().StartAttempt(mock.Anything, orderID).
+		Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil).Once()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
+		Status: paymentprovider.ChargeSucceeded, ExternalID: "subscription-payment",
+		AmountMinor: amountMinor, Currency: currency,
+	}, nil).Once()
+	payments.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.Anything).Return(false, nil).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusPaid), nil).Once()
+	activateErr := models.ErrSubscriptionTargetNotFound
+	repo.EXPECT().ActivateSubscription(mock.Anything, orderID).Return(nil, activateErr).Once()
+	repo.EXPECT().CancelSubscription(mock.Anything, subscriptionID).Return(nil).Once()
+	payments.EXPECT().RefundPaidOrder(mock.Anything, orderID, "subscription_activation_failed").Return(nil).Once()
+
+	got, err := uc.CreateSubscription(context.Background(), readerID, req)
+
+	require.Nil(t, got)
+	require.ErrorIs(t, err, usecase.ErrNotFound)
+	require.ErrorIs(t, err, activateErr)
+}
+
+func TestMonetizationUsecase_CheckAccess(t *testing.T) {
+	t.Parallel()
+
+	viewerID := uuid.New()
+	authorID := uuid.New()
+	otherAuthorID := uuid.New()
+	postIDs := []uuid.UUID{uuid.New(), uuid.New(), uuid.New(), uuid.New()}
+	tierIDs := []uuid.UUID{uuid.New(), uuid.New(), uuid.New(), uuid.New()}
+	currentTierID := uuid.New()
+	currentPrice := int64(25000)
+	lowestPrice := int64(70000)
+	queries := []dto.AccessQuery{
+		{PostID: postIDs[0], AuthorID: authorID, RequiredTierID: tierIDs[0]},
+		{PostID: postIDs[1], AuthorID: otherAuthorID, RequiredTierID: tierIDs[1]},
+		{PostID: postIDs[2], AuthorID: authorID, RequiredTierID: tierIDs[2]},
+		{PostID: postIDs[3], AuthorID: viewerID, RequiredTierID: tierIDs[3]},
+	}
+	uc, repo, _, _, _ := newUsecase(t)
+	repo.EXPECT().GetSubscriptionTiersByIDs(mock.Anything, []uuid.UUID{tierIDs[0], tierIDs[1], tierIDs[2], tierIDs[3]}).
+		Return(map[uuid.UUID]*models.SubscriptionTier{
+			tierIDs[0]: {ID: tierIDs[0], AuthorID: authorID, Name: "Gold", PriceMinor: 50000},
+			tierIDs[1]: {ID: tierIDs[1], AuthorID: otherAuthorID, Name: "Silver", PriceMinor: 20000},
+			tierIDs[2]: {ID: tierIDs[2], AuthorID: otherAuthorID, Name: "Wrong owner", PriceMinor: 30000},
+			tierIDs[3]: {ID: tierIDs[3], AuthorID: viewerID, Name: "Self", PriceMinor: 10000},
+		}, nil).Once()
+	repo.EXPECT().GetActiveSubscriptions(mock.Anything, viewerID, mock.Anything).
+		Return(map[uuid.UUID]*models.CurrentSubscription{
+			authorID: {
+				TierID: currentTierID, TierName: "Bronze", PriceMinor: currentPrice,
+			},
+			otherAuthorID: {PriceMinor: 30000},
+		}, nil).Once()
+	repo.EXPECT().GetLowestOpenTierPrice(mock.Anything, authorID, int64(50000), &currentPrice).
+		Return(&lowestPrice, nil).Once()
+
+	got, err := uc.CheckAccess(context.Background(), &viewerID, queries, true)
+
+	require.NoError(t, err)
+	require.Equal(t, []dto.AccessDecision{
+		{
+			PostID: postIDs[0],
+			Restriction: &dto.AccessRestriction{
+				Reason: dto.ReasonUpgradeRequired,
+				RequiredTier: dto.SubscriptionTierReference{
+					ID: tierIDs[0], Name: "Gold", Status: dto.TierStatusOpen,
+				},
+				CurrentTier:               &dto.SubscriptionTierReference{ID: currentTierID, Name: "Bronze"},
+				LowestAvailablePriceMinor: &lowestPrice,
+				Currency:                  "RUB",
+			},
+		},
+		{PostID: postIDs[1], Allowed: true},
+		{PostID: postIDs[2]},
+		{PostID: postIDs[3], Allowed: true},
+	}, got)
+}
+
+func TestMonetizationUsecase_CheckAccessWithoutViewerDoesNotBuildRestriction(t *testing.T) {
+	t.Parallel()
+
+	authorID := uuid.New()
+	postID := uuid.New()
+	tierID := uuid.New()
+	query := dto.AccessQuery{PostID: postID, AuthorID: authorID, RequiredTierID: tierID}
+	uc, repo, _, _, _ := newUsecase(t)
+	repo.EXPECT().GetSubscriptionTiersByIDs(mock.Anything, []uuid.UUID{tierID}).
+		Return(map[uuid.UUID]*models.SubscriptionTier{
+			tierID: {ID: tierID, AuthorID: authorID, Name: "Bronze", PriceMinor: 50000},
+		}, nil).Once()
+
+	got, err := uc.CheckAccess(context.Background(), nil, []dto.AccessQuery{query}, false)
+
+	require.NoError(t, err)
+	require.Equal(t, []dto.AccessDecision{{PostID: postID}}, got)
+}
+
+func TestMonetizationUsecase_ListAccessibleTiers(t *testing.T) {
+	t.Parallel()
+
+	readerID := uuid.New()
+	tierIDs := []uuid.UUID{uuid.New(), uuid.New()}
+	uc, repo, _, _, _ := newUsecase(t)
+
+	empty, err := uc.ListAccessibleTiers(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, empty)
+
+	repo.EXPECT().ListAccessibleTiers(mock.Anything, readerID).Return(tierIDs, nil).Once()
+	got, err := uc.ListAccessibleTiers(context.Background(), &readerID)
+
+	require.NoError(t, err)
+	require.Equal(t, tierIDs, got)
+}
+
+func TestMonetizationUsecase_ValidateTiers(t *testing.T) {
+	t.Parallel()
+
+	authorID := uuid.New()
+	otherAuthorID := uuid.New()
+	tierIDs := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
+	archivedAt := time.Now()
+	uc, repo, _, _, _ := newUsecase(t)
+	repo.EXPECT().GetSubscriptionTiersByIDs(mock.Anything, tierIDs).
+		Return(map[uuid.UUID]*models.SubscriptionTier{
+			tierIDs[0]: {ID: tierIDs[0], AuthorID: authorID},
+			tierIDs[1]: {ID: tierIDs[1], AuthorID: authorID, ArchivedAt: &archivedAt},
+			tierIDs[2]: {ID: tierIDs[2], AuthorID: otherAuthorID},
+		}, nil).Once()
+
+	got, err := uc.ValidateTiers(context.Background(), authorID, tierIDs)
+
+	require.NoError(t, err)
+	require.Equal(t, []dto.TierValidation{
+		{TierID: tierIDs[0], BelongsToAuthor: true, Status: dto.TierStatusOpen},
+		{TierID: tierIDs[1], BelongsToAuthor: true, Status: dto.TierStatusArchived},
+		{TierID: tierIDs[2]},
+	}, got)
 }

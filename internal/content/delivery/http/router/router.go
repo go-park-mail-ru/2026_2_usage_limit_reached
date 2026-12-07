@@ -17,6 +17,13 @@ type PostHandler interface {
 	DeletePost(w http.ResponseWriter, r *http.Request)
 	LikePost(w http.ResponseWriter, r *http.Request)
 	UnlikePost(w http.ResponseWriter, r *http.Request)
+	Comments(w http.ResponseWriter, r *http.Request)
+	CommentReplies(w http.ResponseWriter, r *http.Request)
+	LikeComment(w http.ResponseWriter, r *http.Request)
+	UnlikeComment(w http.ResponseWriter, r *http.Request)
+	EditComment(w http.ResponseWriter, r *http.Request)
+	DeleteComment(w http.ResponseWriter, r *http.Request)
+	NewComment(w http.ResponseWriter, r *http.Request)
 }
 
 type AttachmentsHandler interface {
@@ -30,6 +37,8 @@ type Router struct {
 }
 
 func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
+	public.HandleFunc("/posts/{id}/comments", deps.Post.Comments).Methods(http.MethodGet, http.MethodOptions)
+	public.HandleFunc("/posts/{id}/comments/{comment_id}/replies", deps.Post.CommentReplies).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/feed", deps.Post.Feed).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/posts/{id}", deps.Post.ViewPost).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/users/{username}/posts", deps.Post.UserPosts).Methods(http.MethodGet, http.MethodOptions)
@@ -42,5 +51,10 @@ func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
 	private.HandleFunc("/posts/{id}", deps.Post.DeletePost).Methods(http.MethodDelete, http.MethodOptions)
 	private.HandleFunc("/posts/{id}/like", deps.Post.LikePost).Methods(http.MethodPost, http.MethodOptions)
 	private.HandleFunc("/posts/{id}/like", deps.Post.UnlikePost).Methods(http.MethodDelete, http.MethodOptions)
+	private.HandleFunc("/posts/{id}/comments", deps.Post.NewComment).Methods(http.MethodPost, http.MethodOptions)
+	private.HandleFunc("/comments/{id}/like", deps.Post.LikeComment).Methods(http.MethodPost, http.MethodOptions)
+	private.HandleFunc("/comments/{id}/like", deps.Post.UnlikeComment).Methods(http.MethodDelete, http.MethodOptions)
+	private.HandleFunc("/comments/{id}", deps.Post.EditComment).Methods(http.MethodPut, http.MethodOptions)
+	private.HandleFunc("/comments/{id}", deps.Post.DeleteComment).Methods(http.MethodDelete, http.MethodOptions)
 	private.HandleFunc("/attachments", deps.Attachments.UploadAttachment).Methods(http.MethodPost, http.MethodOptions)
 }

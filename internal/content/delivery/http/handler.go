@@ -11,6 +11,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	contentusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
 	"github.com/google/uuid"
 )
@@ -37,6 +38,13 @@ type ContentUsecase interface {
 
 	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
+
+	GetComments(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, parentID *uuid.UUID, cursor *dto.CommentCursor, limit int) (*feed.Page[dto.CommentItem, dto.CommentCursor], error)
+	LikeComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
+	DeleteCommentLike(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
+	UpdateComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID, req dto.UpdateCommentRequest) (*dto.CommentResponse, error)
+	DeleteComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) error
+	CreateComment(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, req dto.CreateCommentRequest) (*dto.CommentResponse, error)
 }
 
 func attachmentURL(base string, id uuid.UUID) string {
@@ -88,6 +96,8 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 		response.ErrorRequestedRangeNotSatisfiable(w)
 	case errors.Is(err, contentusecase.ErrTooManyPendingMedia):
 		response.ErrorTooManyRequests(w)
+	case errors.Is(err, contentusecase.ErrCommentAccessUnavailable):
+		response.ErrorServiceUnavailable(w)
 	case errors.Is(err, validator.ErrValidation), errors.Is(err, contentusecase.ErrValidation):
 		response.ErrorBadRequest(w)
 	default:

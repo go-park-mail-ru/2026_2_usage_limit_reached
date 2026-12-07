@@ -32,6 +32,11 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrPostValidation, ErrValidation},
 	{models.ErrPostConflict, ErrConflict},
 	{models.ErrMediaNotFound, ErrNotFound},
+	{models.ErrCommentNotFound, ErrNotFound},
+	{models.ErrCommentConflict, ErrConflict},
+	{models.ErrCommentParentMissing, ErrNotFound},
+	{models.ErrCommentParentDeleted, ErrConflict},
+	{models.ErrCommentAccessChanged, ErrConflict},
 }
 
 func mapRepoError(op string, err error) error {
@@ -69,6 +74,16 @@ type Repository interface {
 
 	GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)
 	GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error)
+
+	GetComments(ctx context.Context, query dto.CommentListQuery, access models.CommentPostAccess) ([]*models.CommentListItem, error)
+	GetCommentPostAccess(ctx context.Context, postID uuid.UUID) (*models.CommentPostAccess, error)
+	CreateComment(ctx context.Context, comment models.Comment, access models.CommentPostAccess) (*models.Comment, error)
+	GetCommentPostID(ctx context.Context, commentID uuid.UUID) (uuid.UUID, error)
+	LikeComment(ctx context.Context, commentID, postID, userID uuid.UUID, access models.CommentPostAccess) (int64, error)
+	DeleteCommentLike(ctx context.Context, commentID, userID uuid.UUID) (int64, error)
+	GetEditableCommentPostID(ctx context.Context, commentID, userID uuid.UUID) (uuid.UUID, error)
+	UpdateComment(ctx context.Context, comment models.Comment, lastUpdatedAt time.Time, access models.CommentPostAccess) (*models.Comment, error)
+	DeleteComment(ctx context.Context, commentID, userID uuid.UUID) error
 }
 
 type IdentityClient interface {
@@ -95,9 +110,9 @@ func (uc *ContentUsecase) accessibleTiers(ctx context.Context, userID *uuid.UUID
 	return tiers, nil
 }
 
-// Проверка тела поста после санитайзинга. Интерфейс определен здесь, чтобы usecase не зависел от пакета validator целиком
-type SanitizedBodyValidator interface {
+type ContentValidator interface {
 	IsValidSanitizedPostBody(raw, sanitized string) bool
+	IsValidCommentText(text string) bool
 }
 
 type MediaLimits = validator.MediaLimits
@@ -107,19 +122,19 @@ type ContentUsecase struct {
 	identity     IdentityClient
 	monetization MonetizationClient
 	sanitizer    *sanitizer.Sanitizer
-	bodyCheck    SanitizedBodyValidator
+	validator    ContentValidator
 	attLimits    MediaLimits
 	media        MediaStorage
 	logger       *slog.Logger
 }
 
-func New(r Repository, ic IdentityClient, mc MonetizationClient, s *sanitizer.Sanitizer, v SanitizedBodyValidator, limits MediaLimits, media MediaStorage, logger *slog.Logger) *ContentUsecase {
+func New(r Repository, ic IdentityClient, mc MonetizationClient, s *sanitizer.Sanitizer, v ContentValidator, limits MediaLimits, media MediaStorage, logger *slog.Logger) *ContentUsecase {
 	return &ContentUsecase{
 		repo:         r,
 		identity:     ic,
 		monetization: mc,
 		sanitizer:    s,
-		bodyCheck:    v,
+		validator:    v,
 		attLimits:    limits,
 		media:        media,
 		logger:       logger,

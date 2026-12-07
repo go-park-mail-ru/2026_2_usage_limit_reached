@@ -362,24 +362,39 @@ func (r *Repository) LikeComment(ctx context.Context, commentID, postID, userID 
 }
 
 func (r *Repository) DeleteCommentLike(ctx context.Context, commentID, userID uuid.UUID) (int64, error) {
-	const deleteLike = `
-		DELETE FROM comment_likes l USING comments c
-		WHERE l.comment_id = c.id AND c.id = $1 AND l.user_id = $2 AND c.deleted_at IS NULL`
+	const lockComment = `
+		SELECT 1 FROM comments
+		WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`
 
-	const getCount = `SELECT likes_count FROM comments WHERE id = $1 AND deleted_at IS NULL`
+	const deleteLike = `DELETE FROM comment_likes WHERE comment_id = $1 AND user_id = $2`
 
-	if _, err := r.pool.Exec(ctx, deleteLike, commentID, userID); err != nil {
-		return 0, fmt.Errorf("delete comment like: %w", err)
-	}
+	const getCount = `SELECT likes_count FROM comments WHERE id = $1`
 
 	var count int64
-	err := r.pool.QueryRow(ctx, getCount, commentID).Scan(&count)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, models.ErrCommentNotFound
-	}
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		var found int
+		err := tx.QueryRow(ctx, lockComment, commentID).Scan(&found)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.ErrCommentNotFound
+		}
+
+		if err != nil {
+			return fmt.Errorf("lock comment for reaction: %w", err)
+		}
+
+		if _, err := tx.Exec(ctx, deleteLike, commentID, userID); err != nil {
+			return fmt.Errorf("delete comment like: %w", err)
+		}
+
+		if err := tx.QueryRow(ctx, getCount, commentID).Scan(&count); err != nil {
+			return fmt.Errorf("get comment likes count: %w", err)
+		}
+
+		return nil
+	})
 
 	if err != nil {
-		return 0, fmt.Errorf("get comment likes count: %w", err)
+		return 0, err
 	}
 
 	return count, nil

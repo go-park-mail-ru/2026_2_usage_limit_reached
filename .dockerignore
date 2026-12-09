@@ -5,6 +5,8 @@
 # Secrets and local configs
 .env
 configs/prod.yaml
+configs/s3.json
+reports/
 
 # Docker
 Dockerfile

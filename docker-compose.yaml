@@ -100,7 +100,7 @@ services:
       dockerfile: deployments/identity/Dockerfile
     command: ["--config-file", "/etc/app/config.yaml"]
     ports:
-      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:${IDENTITY_HTTP_PORT:-8081}:8081"
     expose:
       - "9101"
     environment:
@@ -221,14 +221,13 @@ services:
     image: prom/node-exporter:v1.13.1
     container_name: node-exporter
     command:
-      - "--path.procfs=/host/proc"
+      - "--path.procfs=/proc"
       - "--path.sysfs=/host/sys"
       - "--path.rootfs=/host"
     pid: host
     expose:
       - "9100"
     volumes:
-      - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /:/host:ro
     restart: unless-stopped

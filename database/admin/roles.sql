@@ -20,6 +20,15 @@ ALTER ROLE identity_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICA
 ALTER ROLE content_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'content_app_password';
 ALTER ROLE monetization_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'monetization_app_password';
 
+ALTER ROLE identity_app SET statement_timeout = '2s';
+ALTER ROLE content_app SET statement_timeout = '2s';
+ALTER ROLE monetization_app SET statement_timeout = '2s';
+ALTER ROLE identity_app SET lock_timeout = '500ms';
+ALTER ROLE content_app SET lock_timeout = '500ms';
+ALTER ROLE monetization_app SET lock_timeout = '500ms';
+
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+
 \o /dev/null
 SELECT format('REVOKE %I FROM %I', granted.rolname, member.rolname)
 FROM pg_auth_members memberships

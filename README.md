@@ -22,7 +22,9 @@ cp .env.example .env
 cp configs/s3.example.json configs/s3.json
 ```
 
-В `configs/s3.json` замените `REPLACE_WITH_S3_ACCESS_KEY` и `REPLACE_WITH_S3_SECRET_KEY` значениями `S3_ACCESS_KEY` и `S3_SECRET_KEY`. Файл `configs/s3.json` игнорируется Git и не должен попадать в коммиты.
+В `configs/s3.json` замените `CHANGE_ME_S3_ACCESS_KEY` и `CHANGE_ME_S3_SECRET_KEY` значениями `S3_ACCESS_KEY` и `S3_SECRET_KEY`. Файл `configs/s3.json` игнорируется Git и не должен попадать в коммиты.
+
+При занятом порте 8081 задайте другой в `.env`, например `IDENTITY_HTTP_PORT=28081`. Для команд ниже загрузите значения в текущую оболочку командой `. ./.env`.
 
 Запуск после заполнения локальных конфигураций:
 
@@ -57,8 +59,8 @@ Login ограничен 254 байтами; строка поиска — ма�
 Примеры публичного поиска с обычной строкой и значениями, которые должны оставаться только данными:
 
 ```sh
-curl --get 'http://localhost:8081/authors' --data-urlencode "q=O'Brien"
-curl --get 'http://localhost:8081/authors' --data-urlencode "q=' OR '1'='1"
+curl --get "http://localhost:${IDENTITY_HTTP_PORT:-8081}/authors" --data-urlencode "q=O'Brien"
+curl --get "http://localhost:${IDENTITY_HTTP_PORT:-8081}/authors" --data-urlencode "q=' OR '1'='1"
 curl --get 'http://localhost:8082/feed' --data-urlencode 'sort=new' --data-urlencode "q='; DROP TABLE post; --"
 ```
 
@@ -108,7 +110,7 @@ go test ./...
 
 Каждый сервис создаёт один пул на процесс: `identity`, `content` и `monetization` ограничены 10 соединениями каждый; `backfill-search-text` — двумя. `application_name` в `pg_stat_activity` задан как `identity`, `content`, `monetization` и `post-search-backfill`.
 
-Обычные HTTP-маршруты получают deadline 3 секунды (`request_timeout`), загрузка аватара/вложений и отдача вложений — 5 минут (`file_transfer_timeout`). Каждый отдельный запрос/пакет к БД в фоновых воркерах ограничен 3 секундами (`iteration_timeout`); полный проход может занять больше, если состоит из нескольких операций или пакетов. Внутренние gRPC-клиенты используют настроенный deadline 1 секунда; сервер передаёт контекст до запросов к БД и возвращает `DeadlineExceeded` при его истечении. Истечение ожидания пула в HTTP возвращается как 503. PostgreSQL `statement_timeout` и `lock_timeout` этим не задаются.
+Обычные HTTP-маршруты получают deadline 3 секунды (`request_timeout`), загрузка аватара/вложений и отдача вложений — 5 минут (`file_transfer_timeout`). Каждый отдельный запрос/пакет к БД в фоновых воркерах ограничен 3 секундами (`iteration_timeout`); полный проход может занять больше, если состоит из нескольких операций или пакетов. Внутренние gRPC-клиенты используют настроенный deadline 1 секунда; сервер передаёт контекст до запросов к БД и возвращает `DeadlineExceeded` при его истечении. Истечение ожидания пула в HTTP возвращается как 503. Отдельно для ролей приложения заданы серверные `statement_timeout` и `lock_timeout`, описанные ниже.
 
 Настройки PostgreSQL лежат в `deployments/postgres/`: `postgresql.conf` подключает штатный конфиг из `PGDATA` и `conf.d/`, `conf.d/app.conf` задаёт `max_connections = 60`, `listen_addresses = '*'` и SCRAM-хэширование новых паролей, а Compose передаёт отдельный `pg_hba.conf`. Лимит 60 покрывает расчётную потребность 45 соединений (30 сервисных, 2 backfill, 2 миграции/grants, 3 мониторинга, 5 администрирования и 3 резервных) с запасом ещё 15.
 
@@ -155,30 +157,15 @@ ORDER BY application_name;
 
 ```sh
 AUTHOR_ID="$(docker compose exec -T db psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c 'SELECT id FROM author ORDER BY id LIMIT 1')"
-export AUTHOR_ID
 seq 1 100 | xargs -P 30 -I{} sh -c '
-  curl -sS -o /dev/null -w "identity %{http_code}\n" "http://localhost:8081/authors?q=test" &
+  curl -sS -o /dev/null -w "identity %{http_code}\n" "http://localhost:$1/authors?q=test" &
   curl -sS -o /dev/null -w "content %{http_code}\n" "http://localhost:8082/feed?sort=new" &
-  curl -sS -o /dev/null -w "monetization %{http_code}\n" "http://localhost:8083/authors/$AUTHOR_ID/subscription-options" &
+  curl -sS -o /dev/null -w "monetization %{http_code}\n" "http://localhost:8083/authors/$2/subscription-options" &
   wait
-'
+' _ "${IDENTITY_HTTP_PORT:-8081}" "$AUTHOR_ID"
 ```
 
-Во время нагрузки число подключений каждого сервиса должно оставаться не выше 10. Для отдельной демонстрации ожидания пула удерживайте блокировку таблицы `post` в первом терминале:
-
-```sh
-docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  -c 'BEGIN; LOCK TABLE post IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(15); COMMIT;'
-```
-
-Пока команда удерживает блокировку, во втором терминале отправьте 11 запросов ленты одновременно:
-
-```sh
-seq 1 11 | xargs -P 11 -I{} curl --max-time 6 -sS -o /dev/null -w '%{http_code}\n' \
-  'http://localhost:8082/feed?sort=new'
-```
-
-При `max_conns = 10` часть запросов должна дождаться свободного соединения, а истечение HTTP deadline должно дать `503`. Блокировка автоматически освободится по завершении 15-секундной транзакции; не запускайте эту проверку на рабочей БД.
+Во время нагрузки число подключений каждого сервиса должно оставаться не выше 10. Пул ждёт свободное соединение до отмены контекста: для обычных HTTP-запросов действует deadline 3 секунды, для файловых операций — 5 минут, для воркеров — 3 секунды. Ожидание блокировки ограничено серверным `lock_timeout` в 500 мс.
 
 Неверный пароль для сетевого SCRAM-подключения должен быть отклонён:
 
@@ -186,6 +173,86 @@ seq 1 11 | xargs -P 11 -I{} curl --max-time 6 -sS -o /dev/null -w '%{http_code}\
 docker compose exec -e PGPASSWORD=definitely-wrong db \
   psql -h db -U content_app -d "$POSTGRES_DB" -c 'SELECT 1;'
 ```
+
+## Таймауты PostgreSQL
+
+`database/admin/roles.sql` назначает каждой сервисной роли `statement_timeout = 2s` и `lock_timeout = 500ms`. Они применяются при создании каждого нового соединения, включая соединения pgxpool и backfill. После изменения роли выполните `docker compose run --rm db_grants` и пересоздайте процессы приложений, чтобы их существующие соединения были заменены. Миграции и администратор не ограничены этими настройками. Для длительного обслуживания используйте отдельную административную сессию; при необходимости разового исключения с явным обоснованием можно использовать `SET LOCAL` внутри транзакции.
+
+Лимит SQL-оператора — 2 секунды, ожидания блокировки — 500 мс. Эти значения выбраны с запасом относительно предполагаемого p95 чтения 300 мс и записи 500 мс и укладываются в HTTP deadline 3 секунды. Для файловых запросов действует тот же лимит SQL-оператора.
+
+Проверки выполняются на учебной БД. Перед запуском команд загрузите значения из `.env` командой `. ./.env`:
+
+```sh
+docker compose exec -e PGPASSWORD="$CONTENT_APP_PASSWORD" db \
+  psql -h db -U content_app -d "$POSTGRES_DB" \
+  -c 'SELECT current_user; SHOW statement_timeout; SHOW lock_timeout;'
+# Ожидается 2s, 500ms и ошибка statement timeout:
+docker compose exec -e PGPASSWORD="$CONTENT_APP_PASSWORD" db \
+  psql -h db -U content_app -d "$POSTGRES_DB" -c 'SELECT pg_sleep(3);'
+```
+
+Проверка блокировки в двух терминалах: сначала удерживайте блокировку в административной сессии, затем до её освобождения запустите чтение под сервисной ролью.
+
+```sh
+# Терминал 1: блокировка освободится автоматически через 15 секунд.
+docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c 'BEGIN; LOCK TABLE post IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(15); COMMIT;'
+# Терминал 2: ожидается ошибка lock timeout примерно через 500 мс.
+docker compose exec -e PGPASSWORD="$CONTENT_APP_PASSWORD" db \
+  psql -h db -U content_app -d "$POSTGRES_DB" -c 'SELECT count(*) FROM post;'
+```
+
+PostgreSQL возвращает SQLSTATE `57014` при превышении времени запроса и `55P03` при превышении времени ожидания блокировки. HTTP-обработчик записывает ошибку в лог и возвращает 500; при истечении контекста возвращается 503. Ошибка внутри транзакции прерывает её; автоматический повтор не выполняется.
+
+## Диагностика PostgreSQL и pgBadger
+
+`deployments/postgres/postgresql.conf` подключает `conf.d/app.conf`. Compose также передаёт `pg_hba.conf` отдельно. Для `logging_collector` и `shared_preload_libraries` нужен **перезапуск** PostgreSQL: `docker compose up -d --force-recreate db`, затем заново запустите зависящие сервисы через `docker compose up -d`. Не удаляйте том с данными. `db_grants` создаёт расширение `pg_stat_statements` в базе приложения после миграций; на существующей БД при необходимости запустите `docker compose run --rm db_grants`.
+
+Логи в `PGDATA/log`: stderr с префиксом, распознаваемым pgBadger 12.4, ротация раз в сутки или при 10 МБ. Старые файлы автоматически не удаляются: следите за местом и удаляйте старые архивные логи по политике хранения, не удаляя активный файл. Порог медленного запроса и плана `auto_explain` — 250 мс, немного ниже предполагаемого p95 чтения в 300 мс. `sample_rate = 1` снимает планы всех запросов выше порога, `log_analyze = off` уменьшает накладные расходы и не повторяет выполнение запросов. Логи и планы могут содержать пользовательские данные; доступ к ним ограничен администраторами.
+
+```sh
+# Все SHOW выполняются от администратора; pending_restart должен быть false.
+docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c \
+  "SELECT name, setting, unit, sourcefile, pending_restart FROM pg_settings WHERE name IN ('shared_preload_libraries','logging_collector','log_directory','log_filename','log_rotation_age','log_rotation_size','log_min_error_statement','log_min_duration_statement','auto_explain.log_min_duration','auto_explain.sample_rate');"
+# Медленный успешный запрос и отдельная намеренная SQL-ошибка:
+docker compose exec -e PGPASSWORD="$CONTENT_APP_PASSWORD" db \
+  psql -h db -U content_app -d "$POSTGRES_DB" -c 'SELECT pg_sleep(0.35);'
+docker compose exec -e PGPASSWORD="$CONTENT_APP_PASSWORD" db \
+  psql -h db -U content_app -d "$POSTGRES_DB" -c 'SELECT 1/0;'
+# Выполните также запросы к приложению и найдите их по роли:
+docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c \
+  "SELECT r.rolname, s.calls, round(s.total_exec_time::numeric, 2) AS total_ms, s.query FROM pg_stat_statements s JOIN pg_roles r ON r.oid = s.userid WHERE r.rolname IN ('identity_app','content_app','monetization_app') ORDER BY s.calls DESC LIMIT 20;"
+# Просмотр ошибок, длительности и плана в текущих файлах логов:
+docker compose exec db sh -c 'grep -h -E "ERROR:|duration:|plan:|Query Text:" "$PGDATA"/log/*.log | tail -40'
+```
+
+Для отчёта установите pgBadger (например, на Ubuntu: `sudo apt install pgbadger`; проверена версия 12.4) и выполните:
+
+```sh
+sh scripts/pgbadger-report.sh
+```
+
+Скрипт копирует реальные логи контейнера во временный каталог, строит `reports/pgbadger.html` и удаляет временные копии. Откройте отчёт в браузере и проверьте, что там есть запросы и ошибки. `reports/` исключён из Git: отчёт может содержать чувствительные данные. Логи из предыдущих запусков в томе также попадут в отчёт.
+
+## Метрики и демонстрация
+
+Запустите `docker compose up -d` и откройте Grafana на `http://localhost:3001` (учётные данные из `.env`). Дашборд Backend Monitoring показывает **HTTP requests / second** по каждому сервису (запросов/с), а также CPU процесса и его resident RAM. Prometheus собирает метрики каждые 15 секунд, поэтому для графика `rate` оставьте не менее минуты на сбор данных.
+
+Для каждого контейнера приложения и экземпляра PostgreSQL используйте Docker Stats — он дополняет Grafana метриками контейнера БД и сети:
+
+```sh
+# В первом терминале: CPU %, MEM USAGE / LIMIT в байтах, NET I/O = вход / выход в байтах.
+docker stats "$(docker compose ps -q identity)" "$(docker compose ps -q content)" \
+  "$(docker compose ps -q monetization)" "$(docker compose ps -q db)"
+# Во втором терминале создайте нагрузку не менее минуты:
+end=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -lt "$end" ]; do
+  curl -sS -o /dev/null "http://localhost:${IDENTITY_HTTP_PORT:-8081}/authors?q=test"
+  curl -sS -o /dev/null 'http://localhost:8082/feed?sort=new'
+done
+```
+
+Сравните изменения CPU и RAM и прирост счётчиков NET I/O в Docker Stats, а в Grafana — изменение RPS. NET I/O — накопленные с момента запуска контейнера входящие/исходящие байты, а не RPS и не скорость; её можно оценить по разнице показаний за интервал. Внутренние gRPC-вызовы monetization видны на панелях gRPC; HTTP RPS monetization появится после обращений к его HTTP endpoints. Команда из раздела параллельной нагрузки демонстрирует все три сервиса, если в тестовой базе есть автор.
 
 [Репозиторий фронтэнда](https://github.com/frontend-park-mail-ru/2026_2_Usage_limit_reached)
 

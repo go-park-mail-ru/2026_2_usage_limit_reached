@@ -113,13 +113,7 @@ func (uc *MonetizationUsecase) GetMySubscriptionTiers(ctx context.Context, autho
 	return result, nil
 }
 
-func (uc *MonetizationUsecase) GetSubscriptionOptions(
-	ctx context.Context,
-	readerID, authorID uuid.UUID,
-	postID *uuid.UUID,
-	cursor *dto.SubscriptionTierCursor,
-	limit int,
-) (*dto.SubscriptionOptionsPage, error) {
+func (uc *MonetizationUsecase) GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionOptionsPage, error) {
 	if err := uc.checkActiveAuthor(ctx, authorID, "get subscription options"); err != nil {
 		return nil, err
 	}
@@ -170,19 +164,12 @@ func (uc *MonetizationUsecase) GetSubscriptionOptions(
 	return result, nil
 }
 
-func (uc *MonetizationUsecase) CreateSubscription(
-	ctx context.Context,
-	readerID uuid.UUID,
-	req dto.CreateSubscriptionRequest,
-) (*dto.CurrentSubscription, error) {
-	if readerID == uuid.Nil || req.AuthorID == uuid.Nil || req.TierID == uuid.Nil {
-		return nil, ErrValidation
-	}
+func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.CurrentSubscription, error) {
 	if readerID == req.AuthorID {
 		return nil, mapRepoError("create subscription", models.ErrSelfSubscription)
 	}
-	if err := req.Validate(uc.validator); err != nil {
-		return nil, fmt.Errorf("create subscription: %w: %w", ErrValidation, err)
+	if req.Provider != uc.paymentProvider.Name() {
+		return nil, ErrValidation
 	}
 	if err := uc.checkActiveAuthor(ctx, req.AuthorID, "create subscription"); err != nil {
 		return nil, err
@@ -199,6 +186,8 @@ func (uc *MonetizationUsecase) CreateSubscription(
 		ExpectedPriceMinor:     req.ExpectedPriceMinor,
 		PostID:                 req.PostID,
 		RequestKey:             req.RequestKey,
+		Provider:               req.Provider,
+		PaymentMethodID:        req.PaymentMethodID,
 		ExpiresAt:              &expiresAt,
 	})
 	if err != nil {
@@ -208,7 +197,7 @@ func (uc *MonetizationUsecase) CreateSubscription(
 		return nil, errors.New("create subscription: repository returned incomplete purchase")
 	}
 
-	paymentStatus, err := uc.Pay(ctx, order.ID)
+	paymentStatus, err := uc.Pay(ctx, order.ID, req.SavePaymentMethod)
 	if err != nil {
 		return nil, fmt.Errorf("pay subscription: %w", err)
 	}
@@ -267,10 +256,6 @@ func (uc *MonetizationUsecase) compensatePaidSubscription(ctx context.Context, s
 }
 
 func (uc *MonetizationUsecase) checkActiveAuthor(ctx context.Context, authorID uuid.UUID, operation string) error {
-	if authorID == uuid.Nil {
-		return ErrValidation
-	}
-
 	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{authorID})
 	if err != nil {
 		return fmt.Errorf("%s author lookup: %w", operation, err)

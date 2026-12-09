@@ -8,9 +8,10 @@ import (
 )
 
 var (
-	ErrPaymentOrderNotFound   = errors.New("payment order not found")
-	ErrPaymentOrderValidation = errors.New("payment order validation error")
-	ErrForbiddenUpdate        = errors.New("payment order update forbidden")
+	ErrPaymentOrderNotFound     = errors.New("payment order not found")
+	ErrPaymentOrderValidation   = errors.New("payment order validation error")
+	ErrPaymentOperationConflict = errors.New("provider payment operation conflicts with order")
+	ErrForbiddenUpdate          = errors.New("payment order update forbidden")
 )
 
 type PaymentOrderPurpose string
@@ -37,6 +38,15 @@ const (
 	StatusCanceled   PaymentOrderStatus = "canceled"
 )
 
+type PaymentProviderStatus string
+
+const (
+	PaymentProviderMock                           = "mock"
+	ProviderStatusCreated   PaymentProviderStatus = "created"
+	ProviderStatusSucceeded PaymentProviderStatus = "succeeded"
+	ProviderStatusCanceled  PaymentProviderStatus = "canceled"
+)
+
 type PaymentOrder struct {
 	ID                  uuid.UUID
 	PayerID             uuid.UUID
@@ -46,7 +56,15 @@ type PaymentOrder struct {
 	ExpectedAmountMinor int64
 	Currency            string
 	Status              PaymentOrderStatus
-	CreditedAttemptID   *uuid.UUID
+	Provider            string
+	ProviderPaymentID   *string
+	ProviderStatus      PaymentProviderStatus
+	ChargedAmountMinor  *int64
+	ChargedCurrency     *string
+	FailureReason       *string
+	CompletedAt         *time.Time
+	ConfirmationURL     *string
+	PaymentMethodID     *uuid.UUID
 	ExpiresAt           *time.Time
 	PaidAt              *time.Time
 	CanceledAt          *time.Time

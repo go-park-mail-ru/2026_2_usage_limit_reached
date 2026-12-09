@@ -8,7 +8,6 @@ import (
 	"context"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
-	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -115,8 +114,8 @@ func (_c *MockProvider_Charge_Call) RunAndReturn(run func(ctx context.Context, r
 }
 
 // GetPaymentStatus provides a mock function for the type MockProvider
-func (_mock *MockProvider) GetPaymentStatus(ctx context.Context, attemptID uuid.UUID) (paymentprovider.ChargeResult, error) {
-	ret := _mock.Called(ctx, attemptID)
+func (_mock *MockProvider) GetPaymentStatus(ctx context.Context, providerPaymentID string) (paymentprovider.ChargeResult, error) {
+	ret := _mock.Called(ctx, providerPaymentID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetPaymentStatus")
@@ -124,16 +123,16 @@ func (_mock *MockProvider) GetPaymentStatus(ctx context.Context, attemptID uuid.
 
 	var r0 paymentprovider.ChargeResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (paymentprovider.ChargeResult, error)); ok {
-		return returnFunc(ctx, attemptID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (paymentprovider.ChargeResult, error)); ok {
+		return returnFunc(ctx, providerPaymentID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) paymentprovider.ChargeResult); ok {
-		r0 = returnFunc(ctx, attemptID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) paymentprovider.ChargeResult); ok {
+		r0 = returnFunc(ctx, providerPaymentID)
 	} else {
 		r0 = ret.Get(0).(paymentprovider.ChargeResult)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, attemptID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, providerPaymentID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -147,20 +146,20 @@ type MockProvider_GetPaymentStatus_Call struct {
 
 // GetPaymentStatus is a helper method to define mock.On call
 //   - ctx context.Context
-//   - attemptID uuid.UUID
-func (_e *MockProvider_Expecter) GetPaymentStatus(ctx any, attemptID any) *MockProvider_GetPaymentStatus_Call {
-	return &MockProvider_GetPaymentStatus_Call{Call: _e.mock.On("GetPaymentStatus", ctx, attemptID)}
+//   - providerPaymentID string
+func (_e *MockProvider_Expecter) GetPaymentStatus(ctx any, providerPaymentID any) *MockProvider_GetPaymentStatus_Call {
+	return &MockProvider_GetPaymentStatus_Call{Call: _e.mock.On("GetPaymentStatus", ctx, providerPaymentID)}
 }
 
-func (_c *MockProvider_GetPaymentStatus_Call) Run(run func(ctx context.Context, attemptID uuid.UUID)) *MockProvider_GetPaymentStatus_Call {
+func (_c *MockProvider_GetPaymentStatus_Call) Run(run func(ctx context.Context, providerPaymentID string)) *MockProvider_GetPaymentStatus_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 string
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(string)
 		}
 		run(
 			arg0,
@@ -175,7 +174,7 @@ func (_c *MockProvider_GetPaymentStatus_Call) Return(chargeResult paymentprovide
 	return _c
 }
 
-func (_c *MockProvider_GetPaymentStatus_Call) RunAndReturn(run func(ctx context.Context, attemptID uuid.UUID) (paymentprovider.ChargeResult, error)) *MockProvider_GetPaymentStatus_Call {
+func (_c *MockProvider_GetPaymentStatus_Call) RunAndReturn(run func(ctx context.Context, providerPaymentID string) (paymentprovider.ChargeResult, error)) *MockProvider_GetPaymentStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }

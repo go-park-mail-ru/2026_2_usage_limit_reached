@@ -137,6 +137,9 @@ type CreateSubscriptionRequest struct {
 	ExpectedPriceMinor     int64      `json:"expected_price_minor"`
 	PostID                 *uuid.UUID `json:"post_id"`
 	RequestKey             string     `json:"request_key"`
+	Provider               string     `json:"provider"`
+	PaymentMethodID        *uuid.UUID `json:"payment_method_id"`
+	SavePaymentMethod      bool       `json:"save_payment_method"`
 }
 
 func (r CreateSubscriptionRequest) Validate(v *validator.Validator) error {
@@ -186,6 +189,8 @@ type CreateSubscriptionWithPayment struct {
 	ExpectedPriceMinor     int64
 	PostID                 *uuid.UUID
 	RequestKey             string
+	Provider               string
+	PaymentMethodID        *uuid.UUID
 	ExpiresAt              *time.Time
 }
 

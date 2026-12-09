@@ -18,10 +18,9 @@ func NewMonetizationRepository(db *postgres.DBClient, logger *slog.Logger) *Mone
 	}
 }
 
-func equalOptionalString(a, b *string) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
+func equalOptionalPtr[T comparable](stored, requested *T) bool {
+	if stored == nil || requested == nil {
+		return stored == nil && requested == nil
 	}
-
-	return *a == *b
+	return *stored == *requested
 }

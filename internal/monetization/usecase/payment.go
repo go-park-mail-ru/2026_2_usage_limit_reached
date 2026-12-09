@@ -16,11 +16,12 @@ import (
 type PaymentRepository interface {
 	GetOrdersByIDs(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]*models.PaymentOrder, error)
 	GetOrderByID(ctx context.Context, id uuid.UUID) (*models.PaymentOrder, error)
-	StartAttempt(ctx context.Context, orderID uuid.UUID) (*models.PaymentOrder, *models.PaymentAttempt, bool, error)
-	CompleteSuccessfulAttempt(ctx context.Context, attempt dto.AttemptToComplete) (bool, error)
-	FailAttempt(ctx context.Context, orderID, attemptID uuid.UUID, reason string) error
-	GetProcessingAttempts(ctx context.Context, limit int) ([]dto.AttemptToReconcile, error)
-	CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error)
+	StartPayment(ctx context.Context, orderID uuid.UUID) (*models.PaymentOrder, bool, error)
+	CompleteSuccessfulPayment(ctx context.Context, payment dto.PaymentToComplete) (bool, error)
+	RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID, providerStatus string) error
+	FailPayment(ctx context.Context, orderID uuid.UUID, providerStatus, reason string) error
+	GetProcessingOrders(ctx context.Context, limit int) ([]dto.PaymentOrderToReconcile, error)
+	CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)
 	RefundPaidOrder(ctx context.Context, orderID uuid.UUID, reason string) error
 }
 
@@ -43,38 +44,64 @@ func (uc *MonetizationUsecase) GetPayments(ctx context.Context, orderIDs []uuid.
 	return payments, nil
 }
 
-func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (string, error) {
+func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID, savePaymentMethod bool) (string, error) {
 	if orderID == uuid.Nil {
 		return "", ErrValidation
 	}
 
-	order, attempt, started, err := uc.paymentRepo.StartAttempt(ctx, orderID)
+	currentOrder, err := uc.paymentRepo.GetOrderByID(ctx, orderID)
 	if err != nil {
-		return "", mapRepoError("start payment attempt", err)
+		return "", mapRepoError("get payment order before starting payment", err)
 	}
-	if order == nil || attempt == nil {
-		return "", errors.New("start payment attempt: repository returned empty payment state")
+	if currentOrder == nil {
+		return "", errors.New("get payment order before starting payment: repository returned empty order")
 	}
-
-	if attempt.PaymentOrderID != orderID {
+	if currentOrder.Status != models.StatusPending {
+		return string(currentOrder.Status), nil
+	}
+	if currentOrder.Provider != uc.paymentProvider.Name() {
 		return "", ErrValidation
 	}
 
-	// Заказ уже обрабатывается или находится в конечном состоянии.
+	var providerMethodID *string
+	if currentOrder.PaymentMethodID != nil {
+		method, err := uc.repo.GetPaymentMethodByIDForUser(ctx, currentOrder.PayerID, *currentOrder.PaymentMethodID)
+		if err != nil {
+			return "", mapRepoError("get payment method before starting payment", err)
+		}
+		if method == nil {
+			return "", errors.New("get payment method before starting payment: repository returned empty method")
+		}
+		if method.Provider != currentOrder.Provider {
+			return "", ErrValidation
+		}
+		providerMethodID = &method.ProviderMethodID
+	}
+
+	order, started, err := uc.paymentRepo.StartPayment(ctx, orderID)
+	if err != nil {
+		return "", mapRepoError("start payment", err)
+	}
+	if order == nil {
+		return "", errors.New("start payment: repository returned empty order")
+	}
+
 	if !started {
 		return string(order.Status), nil
 	}
 
 	res, err := uc.paymentProvider.Charge(ctx, paymentProvider.ChargeRequest{
-		AttemptID:   attempt.ID,
-		AmountMinor: order.ExpectedAmountMinor,
-		Currency:    order.Currency,
+		PaymentOrderID:    order.ID,
+		AmountMinor:       order.ExpectedAmountMinor,
+		Currency:          order.Currency,
+		ProviderMethodID:  providerMethodID,
+		SavePaymentMethod: savePaymentMethod,
 	})
 	if err != nil {
 		return string(order.Status), fmt.Errorf("charge: %w", err)
 	}
 
-	if err := uc.applyChargeResult(ctx, orderID, attempt.ID, res); err != nil {
+	if err := uc.applyChargeResult(ctx, orderID, res); err != nil {
 		return "", err
 	}
 
@@ -82,25 +109,37 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (stri
 	if err != nil {
 		return "", mapRepoError("get final order", err)
 	}
+	if final == nil {
+		return "", errors.New("get final order: repository returned empty order")
+	}
 
 	return string(final.Status), nil
 }
 
-func (uc *MonetizationUsecase) ReconcileProcessingAttempts(ctx context.Context, limit int) (int, error) {
-	attempts, err := uc.paymentRepo.GetProcessingAttempts(ctx, limit)
+func (uc *MonetizationUsecase) ReconcileProcessingOrders(ctx context.Context, limit int) (int, error) {
+	orders, err := uc.paymentRepo.GetProcessingOrders(ctx, limit)
 	if err != nil {
-		return 0, mapRepoError("get processing attempts", err)
+		return 0, mapRepoError("get processing orders", err)
 	}
 
 	reconciled := 0
 	var reconcileErrors []error
 
-	for _, attempt := range attempts {
-		res, err := uc.paymentProvider.GetPaymentStatus(ctx, attempt.ID)
+	for _, order := range orders {
+		if order.Provider != uc.paymentProvider.Name() {
+			reconcileErrors = append(reconcileErrors, fmt.Errorf(
+				"reconcile order %s: unsupported provider %q",
+				order.OrderID,
+				order.Provider,
+			))
+			continue
+		}
+
+		res, err := uc.paymentProvider.GetPaymentStatus(ctx, order.ProviderPaymentID)
 		if err != nil {
 			reconcileErrors = append(
 				reconcileErrors,
-				fmt.Errorf("get payment status for attempt %s: %w", attempt.ID, err),
+				fmt.Errorf("get payment status for order %s: %w", order.OrderID, err),
 			)
 			continue
 		}
@@ -109,10 +148,10 @@ func (uc *MonetizationUsecase) ReconcileProcessingAttempts(ctx context.Context, 
 			continue
 		}
 
-		if err := uc.applyChargeResult(ctx, attempt.OrderID, attempt.ID, res); err != nil {
+		if err := uc.applyChargeResult(ctx, order.OrderID, res); err != nil {
 			reconcileErrors = append(
 				reconcileErrors,
-				fmt.Errorf("reconcile attempt %s: %w", attempt.ID, err),
+				fmt.Errorf("reconcile order %s: %w", order.OrderID, err),
 			)
 			continue
 		}
@@ -123,8 +162,8 @@ func (uc *MonetizationUsecase) ReconcileProcessingAttempts(ctx context.Context, 
 	return reconciled, errors.Join(reconcileErrors...)
 }
 
-func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error) {
-	count, err := uc.paymentRepo.CancelExpiredOrders(ctx, limit, processingAttemptTimeout)
+func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error) {
+	count, err := uc.paymentRepo.CancelExpiredOrders(ctx, limit, processingTimeout)
 	if err != nil {
 		return 0, mapRepoError("cancel expired orders", err)
 	}
@@ -132,37 +171,54 @@ func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit in
 	return count, nil
 }
 
-func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uuid.UUID, attemptID uuid.UUID, res paymentProvider.ChargeResult) error {
+func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uuid.UUID, res paymentProvider.ChargeResult) error {
 	switch res.Status {
 	case paymentProvider.ChargePending:
-		// Провайдер ещё не определил окончательный результат
+		if err := uc.paymentRepo.RecordPendingPayment(ctx, orderID, res.ExternalID, string(res.Status)); err != nil {
+			return mapRepoError("record pending payment", err)
+		}
 		return nil
 
 	case paymentProvider.ChargeSucceeded:
-		_, err := uc.paymentRepo.CompleteSuccessfulAttempt(ctx, dto.AttemptToComplete{
-			ID:                    attemptID,
-			OrderID:               orderID,
-			ExternalTransactionID: res.ExternalID,
-			ChargedAmountMinor:    res.AmountMinor,
-			ChargedCurrency:       res.Currency,
-			CompletedAt:           time.Now(),
+		var paymentMethod *dto.PaymentMethodInfo
+		if res.PaymentMethod != nil {
+			paymentMethod = &dto.PaymentMethodInfo{
+				Saved:            res.PaymentMethod.Saved,
+				ProviderMethodID: res.PaymentMethod.ID,
+				MethodType:       res.PaymentMethod.Type,
+				Title:            res.PaymentMethod.Title,
+				CardFirst6:       res.PaymentMethod.CardFirst6,
+				CardLast4:        res.PaymentMethod.CardLast4,
+				CardType:         res.PaymentMethod.CardType,
+				CardExpiryMonth:  res.PaymentMethod.CardExpiryMonth,
+				CardExpiryYear:   res.PaymentMethod.CardExpiryYear,
+			}
+		}
+		_, err := uc.paymentRepo.CompleteSuccessfulPayment(ctx, dto.PaymentToComplete{
+			OrderID:            orderID,
+			ProviderPaymentID:  res.ExternalID,
+			ChargedAmountMinor: res.AmountMinor,
+			ChargedCurrency:    res.Currency,
+			ProviderStatus:     string(res.Status),
+			CompletedAt:        res.CompletedAt,
+			PaymentMethod:      paymentMethod,
 		})
 		if err != nil {
-			return mapRepoError("complete attempt", err)
+			return mapRepoError("complete payment", err)
 		}
 
 	case paymentProvider.ChargeFailed, paymentProvider.ChargeNotFound:
 		reason := strings.TrimSpace(res.FailureReason)
 		if reason == "" {
 			if res.Status == paymentProvider.ChargeNotFound {
-				reason = "payment attempt not found by provider"
+				reason = "payment not found by provider"
 			} else {
 				reason = "payment rejected by provider"
 			}
 		}
 
-		if err := uc.paymentRepo.FailAttempt(ctx, orderID, attemptID, reason); err != nil {
-			return mapRepoError("fail attempt", err)
+		if err := uc.paymentRepo.FailPayment(ctx, orderID, string(res.Status), reason); err != nil {
+			return mapRepoError("fail payment", err)
 		}
 
 	default:

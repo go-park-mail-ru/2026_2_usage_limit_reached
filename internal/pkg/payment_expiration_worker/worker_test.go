@@ -7,12 +7,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestConfigValidateRequiresPositiveProcessingAttemptTimeout(t *testing.T) {
+func TestConfigValidateRequiresPositiveProcessingTimeout(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.ProcessingAttemptTimeout = 0
+	cfg.ProcessingTimeout = 0
 
-	require.ErrorContains(t, cfg.Validate(), "processing_attempt_timeout must be positive")
+	require.ErrorContains(t, cfg.Validate(), "processing_timeout must be positive")
 
-	cfg.ProcessingAttemptTimeout = time.Minute
+	cfg.ProcessingTimeout = time.Minute
 	require.NoError(t, cfg.Validate())
 }

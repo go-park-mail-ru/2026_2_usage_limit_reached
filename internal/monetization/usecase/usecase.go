@@ -36,6 +36,11 @@ type MonetizationRepository interface {
 	ActivateSubscription(ctx context.Context, paymentOrderID uuid.UUID) (*models.CurrentSubscription, error)
 	FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error
 	CancelSubscription(ctx context.Context, subscriptionID uuid.UUID) error
+	CreateOrUpdatePaymentMethod(ctx context.Context, userID uuid.UUID, provider string, info dto.PaymentMethodInfo) (*models.PaymentMethod, error)
+	GetPaymentMethodsByUser(ctx context.Context, userID uuid.UUID) ([]*models.PaymentMethod, error)
+	GetPaymentMethodByIDForUser(ctx context.Context, userID, paymentMethodID uuid.UUID) (*models.PaymentMethod, error)
+	SetDefaultPaymentMethod(ctx context.Context, userID, paymentMethodID uuid.UUID) error
+	DisablePaymentMethod(ctx context.Context, userID, paymentMethodID uuid.UUID) error
 	GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error)
 	GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)
 	ListAccessibleTiers(ctx context.Context, readerID uuid.UUID) ([]uuid.UUID, error)
@@ -49,10 +54,12 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrIdempotencyKeyReused, ErrConflict},
 	{models.ErrDonationValidation, ErrValidation},
 	{models.ErrPaymentOrderNotFound, ErrNotFound},
-	{models.ErrPaymentAttemptNotFound, ErrNotFound},
 	{models.ErrForbiddenUpdate, ErrForbidden},
 	{models.ErrPaymentOrderValidation, ErrValidation},
-	{models.ErrPaymentAttemptValidation, ErrValidation},
+	{models.ErrPaymentOperationConflict, ErrConflict},
+	{models.ErrPaymentMethodNotFound, ErrNotFound},
+	{models.ErrPaymentMethodValidation, ErrValidation},
+	{models.ErrPaymentMethodConflict, ErrConflict},
 	{models.ErrSubscriptionTierNameTaken, ErrConflict},
 	{models.ErrSubscriptionTierPriceTaken, ErrConflict},
 	{models.ErrSubscriptionTierPriceOutOfOrder, ErrConflict},

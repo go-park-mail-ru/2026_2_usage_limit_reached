@@ -9,21 +9,21 @@ import (
 )
 
 type PaymentWorker interface {
-	ReconcileProcessingAttempts(ctx context.Context, limit int) (int, error)
-	CancelExpiredOrders(ctx context.Context, limit int, processingAttemptTimeout time.Duration) (int, error)
+	ReconcileProcessingOrders(ctx context.Context, limit int) (int, error)
+	CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)
 }
 
 type Config struct {
-	Interval                 time.Duration `mapstructure:"interval"`
-	BatchSize                int           `mapstructure:"batch_size"`
-	ProcessingAttemptTimeout time.Duration `mapstructure:"processing_attempt_timeout"`
+	Interval          time.Duration `mapstructure:"interval"`
+	BatchSize         int           `mapstructure:"batch_size"`
+	ProcessingTimeout time.Duration `mapstructure:"processing_timeout"`
 }
 
 func DefaultConfig() Config {
 	return Config{
-		Interval:                 30 * time.Second,
-		BatchSize:                100,
-		ProcessingAttemptTimeout: 10 * time.Minute,
+		Interval:          30 * time.Second,
+		BatchSize:         100,
+		ProcessingTimeout: 10 * time.Minute,
 	}
 }
 
@@ -36,10 +36,10 @@ func (c Config) Validate() error {
 	if c.BatchSize <= 0 {
 		errs = append(errs, fmt.Errorf("payment expiration worker: batch_size must be positive, got %d", c.BatchSize))
 	}
-	if c.ProcessingAttemptTimeout <= 0 {
+	if c.ProcessingTimeout <= 0 {
 		errs = append(errs, fmt.Errorf(
-			"payment expiration worker: processing_attempt_timeout must be positive, got %s",
-			c.ProcessingAttemptTimeout,
+			"payment expiration worker: processing_timeout must be positive, got %s",
+			c.ProcessingTimeout,
 		))
 	}
 
@@ -51,14 +51,14 @@ func RunExpirationWorker(ctx context.Context, worker PaymentWorker, cfg Config, 
 	defer ticker.Stop()
 
 	process := func() {
-		reconciled, err := worker.ReconcileProcessingAttempts(ctx, cfg.BatchSize)
+		reconciled, err := worker.ReconcileProcessingOrders(ctx, cfg.BatchSize)
 		if err != nil {
-			logger.ErrorContext(ctx, "failed to reconcile processing payment attempts", "error", err)
+			logger.ErrorContext(ctx, "failed to reconcile processing payment orders", "error", err)
 		} else if reconciled > 0 {
-			logger.InfoContext(ctx, "processing payment attempts reconciled", "count", reconciled)
+			logger.InfoContext(ctx, "processing payment orders reconciled", "count", reconciled)
 		}
 
-		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize, cfg.ProcessingAttemptTimeout)
+		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize, cfg.ProcessingTimeout)
 		if err != nil {
 			logger.ErrorContext(ctx, "failed to cancel expired payment orders", "error", err)
 			return

@@ -42,6 +42,11 @@ CREATE TABLE payment_method (
         )
 );
 
+CREATE TRIGGER trg_payment_method_set_updated_at
+    BEFORE UPDATE ON payment_method
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
+
 CREATE INDEX payment_method_user_id_idx
     ON payment_method (user_id);
 

@@ -25,6 +25,9 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 	if err := donationReq.Validate(uc.validator); err != nil {
 		return nil, fmt.Errorf("donate: %w: %w", ErrValidation, err)
 	}
+	if donationReq.Provider != uc.paymentProvider.Name() {
+		return nil, ErrValidation
+	}
 
 	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{donationReq.AuthorID})
 	if err != nil {
@@ -38,14 +41,16 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 
 	expiresAt := time.Now().Add(15 * time.Minute)
 	donation, order, err := uc.repo.CreateDonationWithPayment(ctx, dto.CreateDonationWithPayment{
-		DonorID:     donorID,
-		AuthorID:    donationReq.AuthorID,
-		RequestKey:  donationReq.RequestKey,
-		Message:     donationReq.Message,
-		IsAnonymous: donationReq.IsAnonymous,
-		AmountMinor: donationReq.AmountMinor,
-		Currency:    donationReq.Currency,
-		ExpiresAt:   &expiresAt,
+		DonorID:         donorID,
+		AuthorID:        donationReq.AuthorID,
+		RequestKey:      donationReq.RequestKey,
+		Message:         donationReq.Message,
+		IsAnonymous:     donationReq.IsAnonymous,
+		Provider:        donationReq.Provider,
+		AmountMinor:     donationReq.AmountMinor,
+		Currency:        donationReq.Currency,
+		PaymentMethodID: donationReq.PaymentMethodID,
+		ExpiresAt:       &expiresAt,
 	})
 	if err != nil {
 		return nil, mapRepoError("create donation", err)
@@ -54,7 +59,7 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 		return nil, errors.New("create donation: repository returned incomplete transaction result")
 	}
 
-	paymentStatus, err := uc.Pay(ctx, donation.PaymentOrderID)
+	paymentStatus, err := uc.Pay(ctx, donation.PaymentOrderID, false)
 	if err != nil {
 		return nil, fmt.Errorf("pay donation: %w", err)
 	}

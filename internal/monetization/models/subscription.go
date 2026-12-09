@@ -40,6 +40,7 @@ type Subscription struct {
 	ID                 uuid.UUID
 	UserID             uuid.UUID
 	BillingPlanID      uuid.UUID
+	PaymentMethodID    *uuid.UUID
 	Status             string
 	StartedAt          time.Time
 	PeriodStartedAt    time.Time

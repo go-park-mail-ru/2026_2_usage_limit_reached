@@ -9,7 +9,7 @@ monetization:
   expiration_worker:
     interval: 30s
     batch_size: 100
-    processing_attempt_timeout: 10m
+    processing_timeout: 10m
 
 metrics:
   port: "9103"

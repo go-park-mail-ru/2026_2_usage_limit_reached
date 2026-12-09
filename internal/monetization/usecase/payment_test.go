@@ -294,7 +294,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			tt.mockBehavior(repo, provider)
 
 			uc := newPaymentUsecase(t, repo, provider)
-			status, err := uc.Pay(context.Background(), orderID)
+			status, err := uc.Pay(context.Background(), orderID, false)
 
 			require.Equal(t, string(tt.expectedStatus), status)
 			if tt.expectedErr != nil {
@@ -362,7 +362,7 @@ func TestPaymentUsecase_Pay_RepoErrorMapping(t *testing.T) {
 				Return(nil, nil, false, tt.repoErr)
 
 			uc := newPaymentUsecase(t, repo, provider)
-			status, err := uc.Pay(context.Background(), orderID)
+			status, err := uc.Pay(context.Background(), orderID, false)
 
 			require.ErrorIs(t, err, tt.expected)
 			require.Empty(t, status)

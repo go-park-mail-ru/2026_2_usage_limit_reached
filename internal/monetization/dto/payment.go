@@ -6,27 +6,50 @@ import (
 	"github.com/google/uuid"
 )
 
-type AttemptToComplete struct {
-	ID                    uuid.UUID
-	OrderID               uuid.UUID
-	ExternalTransactionID string
-	ChargedAmountMinor    int64
-	ChargedCurrency       string
-	CompletedAt           time.Time
+type PaymentToComplete struct {
+	OrderID            uuid.UUID
+	ProviderPaymentID  string
+	ChargedAmountMinor int64
+	ChargedCurrency    string
+	ProviderStatus     string
+	CompletedAt        time.Time
+	PaymentMethod      *PaymentMethodInfo
 }
 
-type AttemptToReconcile struct {
-	ID      uuid.UUID
-	OrderID uuid.UUID
+type PaymentOrderToReconcile struct {
+	OrderID           uuid.UUID
+	Provider          string
+	ProviderPaymentID string
+}
+
+type PaymentMethodInfo struct {
+	Saved            bool
+	ProviderMethodID string
+	MethodType       string
+	Title            *string
+	CardFirst6       *string
+	CardLast4        *string
+	CardType         *string
+	CardExpiryMonth  *int16
+	CardExpiryYear   *int16
+}
+
+type SubscriptionPaymentMethod struct {
+	OrderID       uuid.UUID
+	UserID        uuid.UUID
+	Provider      string
+	PaymentMethod *PaymentMethodInfo
 }
 
 type CreateDonationWithPayment struct {
-	DonorID     uuid.UUID
-	AuthorID    uuid.UUID
-	RequestKey  string
-	Message     *string
-	IsAnonymous bool
-	AmountMinor int64
-	Currency    string
-	ExpiresAt   *time.Time
+	DonorID         uuid.UUID
+	AuthorID        uuid.UUID
+	RequestKey      string
+	Message         *string
+	IsAnonymous     bool
+	AmountMinor     int64
+	Currency        string
+	Provider        string
+	PaymentMethodID *uuid.UUID
+	ExpiresAt       *time.Time
 }

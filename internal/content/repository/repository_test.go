@@ -33,14 +33,14 @@ var (
 	likeTxOptions    = pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
 	createPostQuery             = testutils.SQLInOrder("INSERT INTO post (author_id, title, body, search_text, status, published_at, publication_ends_at, cover_media_id)", "RETURNING id")
-	getPostQuery                = testutils.SQLInOrder("FROM post p", "WHERE p.id = $2", "p.author_id = $1", "p.status = 'published'", "p.publication_ends_at IS NULL")
+	getPostQuery                = testutils.SQLInOrder("FROM post p", "WHERE p.id = $3", "p.author_id = $1", "p.status = 'published'", "p.publication_ends_at IS NULL")
 	updatePostQuery             = testutils.SQLInOrder("UPDATE post SET", "search_text = $5", "cover_media_id = CASE WHEN $8", "publication_ends_at = $10", "END = $7")
 	coverMediaQuery             = testutils.SQLInOrder("SELECT media_type FROM media WHERE id = $1 AND author_id = $2")
 	deletePostAccessQuery       = testutils.SQLInOrder("DELETE FROM post_access WHERE post_id = $1")
 	deletePostAccessStagesQuery = testutils.SQLInOrder("DELETE FROM post_access_stage WHERE post_id = $1")
 	postVersionQuery            = testutils.SQLInOrder("SELECT author_id, updated_at FROM post WHERE id = $1")
 	deletePostQuery             = testutils.SQLInOrder("DELETE FROM post WHERE id = $1 AND author_id = $2")
-	availablePostQuery          = testutils.SQLInOrder("SELECT p.author_id", "LEFT JOIN post_access pa", "active_stage", "WHERE p.id = $2", "AND p.status = 'published'", "p.publication_ends_at IS NULL", "ANY($3::uuid[])", "FOR KEY SHARE OF p")
+	availablePostQuery          = testutils.SQLInOrder("SELECT p.author_id", "LEFT JOIN post_access pa", "active_stage", "WHERE p.id = $3", "AND p.status = 'published'", "p.publication_ends_at IS NULL", "ANY($2::uuid[])", "FOR KEY SHARE OF p")
 	insertLikeQuery             = testutils.SQLInOrder("INSERT INTO post_like (post_id, user_id)", "ON CONFLICT (post_id, user_id) DO NOTHING", "RETURNING id")
 	insertNotifyQuery           = testutils.SQLInOrder("INSERT INTO notification (user_id, event_kind, post_like_id)", "'post_liked'")
 	likesCountQuery             = testutils.SQLInOrder("SELECT likes_count FROM post WHERE id = $1")
@@ -70,7 +70,7 @@ var (
 	postAttachmentsMatch   = testutils.SQLInOrder("FROM post_block pb", "JOIN media m ON m.id = pb.media_id", "ORDER BY pb.position")
 	createMediaQuery       = testutils.SQLInOrder("INSERT INTO media (author_id, media_type, mime_type, media_key, filename, size_bytes)", "RETURNING id")
 	countPendingMediaQuery = testutils.SQLInOrder("SELECT count(*)", "FROM media m", "NOT EXISTS (SELECT 1 FROM post_block pb")
-	getMediaQuery          = testutils.SQLInOrder("SELECT m.id, m.author_id, m.media_type", "m.media_key", "m.author_id = $2", "p.publication_ends_at IS NULL")
+	getMediaQuery          = testutils.SQLInOrder("SELECT m.id, m.author_id, m.media_type", "m.media_key", "m.id = $3", "m.author_id = $1", "p.publication_ends_at IS NULL")
 	coverAccessQuery       = testutils.SQLInOrder("FROM media m", "p.cover_media_id = m.id", "AND p.status = 'published'")
 )
 
@@ -141,7 +141,8 @@ func listMethods() []listMethod {
 	methods = append(methods, timedWithTiers("GetNewPosts",
 		testutils.SQLInOrder("WITH page AS", "LEFT JOIN post_access pa", "active_stage", "WHERE p.status = 'published'",
 			"p.publication_ends_at IS NULL",
-			"(p.published_at, p.id) < ($2::timestamptz, $3::uuid)", "ORDER BY p.published_at DESC, p.id DESC", "LIMIT $5",
+			"(p.published_at, p.id) < ($3::timestamptz, $4::uuid)", "p.title ILIKE $5", "p.search_text ILIKE $5",
+			"ORDER BY p.published_at DESC, p.id DESC", "LIMIT $9",
 			"CASE WHEN p.locked THEN '' ELSE p.body END", "ORDER BY p.published_at DESC, p.id DESC"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error) {
 			return func(ctx context.Context, u *uuid.UUID, c *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
@@ -152,7 +153,8 @@ func listMethods() []listMethod {
 	methods = append(methods, timedWithTiers("GetOldPosts",
 		testutils.SQLInOrder("WITH page AS", "LEFT JOIN post_access pa", "active_stage", "WHERE p.status = 'published'",
 			"p.publication_ends_at IS NULL",
-			"(p.published_at, p.id) > ($2::timestamptz, $3::uuid)", "ORDER BY p.published_at, p.id", "LIMIT $5",
+			"(p.published_at, p.id) > ($3::timestamptz, $4::uuid)", "p.title ILIKE $5", "p.search_text ILIKE $5",
+			"ORDER BY p.published_at, p.id", "LIMIT $9",
 			"CASE WHEN p.locked THEN '' ELSE p.body END", "ORDER BY p.published_at, p.id"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.TimedPostsCursor, int) ([]*dto.PostPreview, error) {
 			return func(ctx context.Context, u *uuid.UUID, c *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error) {
@@ -171,8 +173,9 @@ func listMethods() []listMethod {
 	methods = append(methods, popularWithTiers("GetPopularPosts",
 		testutils.SQLInOrder("WITH page AS", "LEFT JOIN post_access pa", "active_stage", "WHERE p.status = 'published'",
 			"p.publication_ends_at IS NULL",
-			"(p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid)",
-			"ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC", "LIMIT $6",
+			"(p.likes_count, p.published_at, p.id) < ($3::bigint, $4::timestamptz, $5::uuid)",
+			"p.title ILIKE $6", "p.search_text ILIKE $6",
+			"ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC", "LIMIT $10",
 			"CASE WHEN p.locked THEN '' ELSE p.body END",
 			"ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC"),
 		func(r *Repository) func(context.Context, *uuid.UUID, *dto.PopularPostsCursor, int) ([]*dto.PostPreview, error) {
@@ -182,28 +185,28 @@ func listMethods() []listMethod {
 		})...)
 
 	methods = append(methods, userTimed("GetUserNewPosts",
-		testutils.SQLInOrder("WITH page AS", "WHERE p.status = 'published'", "AND p.author_id = $2",
+		testutils.SQLInOrder("WITH page AS", "WHERE p.status = 'published'", "AND p.author_id = $3",
 			"p.publication_ends_at IS NULL",
-			"(p.published_at, p.id) < ($3::timestamptz, $4::uuid)", "ORDER BY p.published_at DESC, p.id DESC", "LIMIT $6",
-			"LEFT JOIN post_access pa", "active_stage"),
+			"(p.published_at, p.id) < ($4::timestamptz, $5::uuid)", "ORDER BY p.published_at DESC, p.id DESC", "LIMIT $6",
+			"ANY($2::uuid[])", "LEFT JOIN post_access pa", "active_stage"),
 		func(r *Repository) func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error) {
 			return r.GetUserNewPosts
 		})...)
 
 	methods = append(methods, userTimed("GetUserOldPosts",
-		testutils.SQLInOrder("WITH page AS", "WHERE p.status = 'published'", "AND p.author_id = $2",
+		testutils.SQLInOrder("WITH page AS", "WHERE p.status = 'published'", "AND p.author_id = $3",
 			"p.publication_ends_at IS NULL",
-			"(p.published_at, p.id) > ($3::timestamptz, $4::uuid)", "ORDER BY p.published_at ASC, p.id ASC", "LIMIT $6",
-			"LEFT JOIN post_access pa", "active_stage"),
+			"(p.published_at, p.id) > ($4::timestamptz, $5::uuid)", "ORDER BY p.published_at ASC, p.id ASC", "LIMIT $6",
+			"ANY($2::uuid[])", "LEFT JOIN post_access pa", "active_stage"),
 		func(r *Repository) func(context.Context, *uuid.UUID, uuid.UUID, *dto.TimedPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error) {
 			return r.GetUserOldPosts
 		})...)
 
 	methods = append(methods, userPopular("GetUserPopularPosts",
-		testutils.SQLInOrder("WITH page AS", "WHERE p.status = 'published'", "AND p.author_id = $2",
+		testutils.SQLInOrder("WITH page AS", "WHERE p.status = 'published'", "AND p.author_id = $3",
 			"p.publication_ends_at IS NULL",
-			"(p.likes_count, p.published_at, p.id) < ($3::bigint, $4::timestamptz, $5::uuid)",
-			"ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC", "LIMIT $7", "LEFT JOIN post_access pa", "active_stage"),
+			"(p.likes_count, p.published_at, p.id) < ($4::bigint, $5::timestamptz, $6::uuid)",
+			"ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC", "LIMIT $7", "ANY($2::uuid[])", "LEFT JOIN post_access pa", "active_stage"),
 		func(r *Repository) func(context.Context, *uuid.UUID, uuid.UUID, *dto.PopularPostsCursor, []uuid.UUID, int) ([]*dto.PostPreview, error) {
 			return r.GetUserPopularPosts
 		})...)
@@ -226,6 +229,26 @@ func TestRepository_CreatePost_Success(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, postID, got)
+}
+
+func TestRepository_CreatePost_TreatsTitleAsValue(t *testing.T) {
+	t.Parallel()
+
+	title := "' OR '1'='1"
+	post := models.Post{Title: title, Body: "Текст", SearchText: "Текст", Status: "draft"}
+	repo, pool := newRepository(t)
+	pool.ExpectBeginTx(postTxOptions)
+	pool.ExpectQuery(createPostQuery).
+		WithArgs(&postUserID, title, post.Body, post.SearchText, post.Status, noPublicationEnd, noCover).
+		WillReturnRows(pgxmock.NewRows(createdPostIDColumn).AddRow(postID))
+	expectSavedEmptyAccess(pool, postID)
+	testutils.ExpectTxCommitted(pool)
+
+	got, err := repo.CreatePost(context.Background(), &postUserID, post)
+
+	require.NoError(t, err)
+	require.Equal(t, postID, got)
+	require.NoError(t, pool.ExpectationsWereMet())
 }
 
 func expectSavedEmptyAccess(pool pgxmock.PgxPoolIface, postID uuid.UUID) {
@@ -441,7 +464,7 @@ func TestRepository_GetPost(t *testing.T) {
 			t.Parallel()
 
 			repo, pool := newRepository(t)
-			query := pool.ExpectQuery(getPostQuery).WithArgs(tt.userID, postID, ([]uuid.UUID)(nil))
+			query := pool.ExpectQuery(getPostQuery).WithArgs(tt.userID, ([]uuid.UUID)(nil), postID)
 			if tt.rows != nil {
 				query.WillReturnRows(tt.rows)
 			} else {
@@ -472,9 +495,11 @@ func TestRepository_GetNewPosts_AccessibleOnly(t *testing.T) {
 	pool.ExpectQuery(testutils.SQLInOrder(
 		"WITH page AS",
 		"active_stage",
-		"ANY($4::uuid[])",
+		"ANY($2::uuid[])",
+		"p.title ILIKE $5",
+		"p.search_text ILIKE $5",
 		"ORDER BY p.published_at DESC, p.id DESC",
-	)).WithArgs(&postUserID, noTime, noID, ([]uuid.UUID)(nil), pageLimit).
+	)).WithArgs(&postUserID, ([]uuid.UUID)(nil), noTime, noID, nil, nil, nil, true, pageLimit).
 		WillReturnRows(previewRows([]*dto.PostPreview{}))
 
 	got, err := repo.GetNewPosts(context.Background(), &postUserID, nil, pageLimit, dto.FeedFilters{AccessibleOnly: true})
@@ -486,10 +511,103 @@ func TestRepository_GetNewPosts_AccessibleOnly(t *testing.T) {
 func TestVisibleExprHandlesAnonymousViewer(t *testing.T) {
 	t.Parallel()
 
-	expr := visibleExpr(1, 3)
+	expr := visibleExpr()
 
 	require.Contains(t, expr, "COALESCE(p.author_id = $1, false)")
-	require.Contains(t, expr, "COALESCE(COALESCE(active_stage.subscription_type_id, pa.subscription_type_id) = ANY($3::uuid[]), false)")
+	require.Contains(t, expr, "COALESCE(COALESCE(active_stage.subscription_type_id, pa.subscription_type_id) = ANY($2::uuid[]), false)")
+}
+
+func TestBuildFeedQueryUsesFixedQueriesAndArgumentSlots(t *testing.T) {
+	t.Parallel()
+
+	const search = "O'Brien_%"
+	tests := []struct {
+		name        string
+		order       feedOrder
+		query       string
+		filterStart int
+		wantArgLen  int
+		searchParam string
+		accessParam string
+	}{
+		{name: "newest", order: feedOrderNewest, query: newFeedQuery, filterStart: 4, wantArgLen: 9, searchParam: "$5", accessParam: "$8"},
+		{name: "oldest", order: feedOrderOldest, query: oldFeedQuery, filterStart: 4, wantArgLen: 9, searchParam: "$5", accessParam: "$8"},
+		{name: "popular", order: feedOrderPopular, query: popularFeedQuery, filterStart: 5, wantArgLen: 10, searchParam: "$6", accessParam: "$9"},
+	}
+
+	filters := dto.FeedFilters{
+		Query:          search,
+		Tag:            "Игры",
+		AttachmentType: dto.AttachmentFilterVideo,
+		AccessibleOnly: true,
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			query, args := buildFeedQuery(anonymous, feedCursor{}, tt.order, filters, pageLimit)
+
+			require.Equal(t, tt.query, query)
+			require.Len(t, args, tt.wantArgLen)
+			require.Nil(t, args[0])
+			require.Nil(t, args[1])
+			require.Equal(t, "%O'Brien\\_\\%%", args[tt.filterStart])
+			require.Equal(t, "Игры", args[tt.filterStart+1])
+			require.Equal(t, "video", args[tt.filterStart+2])
+			require.Equal(t, true, args[tt.filterStart+3])
+			require.Equal(t, pageLimit, args[len(args)-1])
+			require.NotContains(t, query, "O'Brien")
+			require.NotContains(t, query, "Игры")
+			require.NotContains(t, query, "video")
+			require.Contains(t, query, "p.title ILIKE "+tt.searchParam+" OR ("+visiblePostExpr+" AND p.search_text ILIKE "+tt.searchParam+")")
+			require.Contains(t, query, "NOT "+tt.accessParam+"::boolean OR "+visiblePostExpr)
+		})
+	}
+}
+
+func TestBuildTimedFeedQueryBindsCursorWithoutUnusedSlots(t *testing.T) {
+	t.Parallel()
+
+	cursor := feedCursor{publishedAt: &timedCursor.PublishedOrUpdatedAt, postID: &timedCursor.PostID}
+	query, args := buildFeedQuery(&postUserID, cursor, feedOrderNewest, dto.FeedFilters{}, pageLimit)
+
+	require.Equal(t, newFeedQuery, query)
+	require.Equal(t, []any{&postUserID, ([]uuid.UUID)(nil), &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID, nil, nil, nil, false, pageLimit}, args)
+	require.NotContains(t, query, "$10")
+}
+
+func TestBuildFeedFiltersKeepOptionalFiltersIndependent(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		filters dto.FeedFilters
+		want    []any
+	}{
+		{name: "no filters", want: []any{nil, nil, nil, false}},
+		{name: "query only", filters: dto.FeedFilters{Query: "reader"}, want: []any{"%reader%", nil, nil, false}},
+		{name: "tag only", filters: dto.FeedFilters{Tag: "Игры"}, want: []any{nil, "Игры", nil, false}},
+		{name: "attachment only", filters: dto.FeedFilters{AttachmentType: dto.AttachmentFilterAny}, want: []any{nil, nil, "any", false}},
+		{name: "accessible only", filters: dto.FeedFilters{AccessibleOnly: true}, want: []any{nil, nil, nil, true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, buildFeedFilters(tt.filters))
+		})
+	}
+}
+
+func TestBuildPopularFeedQueryBindsCursorInFixedSlots(t *testing.T) {
+	t.Parallel()
+
+	cursor := feedCursor{likes: &popularCursor.Likes, publishedAt: &popularCursor.PublishedAt, postID: &popularCursor.PostID}
+	query, args := buildFeedQuery(&postUserID, cursor, feedOrderPopular, dto.FeedFilters{}, pageLimit)
+
+	require.Equal(t, popularFeedQuery, query)
+	require.Equal(t, &postUserID, args[0])
+	require.Nil(t, args[1])
+	require.Equal(t, &popularCursor.Likes, args[2])
+	require.Equal(t, &popularCursor.PublishedAt, args[3])
+	require.Equal(t, &popularCursor.PostID, args[4])
+	require.Contains(t, query, "p.likes_count DESC, p.published_at DESC, p.id DESC")
 }
 
 func TestRepository_ListPosts_Success(t *testing.T) {
@@ -915,7 +1033,7 @@ func TestRepository_LikePost_WithAccessibleTier(t *testing.T) {
 	tierID := uuid.MustParse("00000000-0000-4000-8000-000000000401")
 	repo, pool := newRepository(t)
 	pool.ExpectBeginTx(likeTxOptions)
-	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, []uuid.UUID{tierID}).
+	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, []uuid.UUID{tierID}, postID).
 		WillReturnRows(pgxmock.NewRows(authorIDColumn).AddRow(postAuthorID))
 	pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).
 		WillReturnRows(pgxmock.NewRows(likeIDColumn).AddRow(postLikeID))
@@ -943,7 +1061,7 @@ func TestRepository_LikePost_Errors(t *testing.T) {
 			name: "unavailable post",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				pool.ExpectBeginTx(likeTxOptions)
-				pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).WillReturnRows(pgxmock.NewRows(authorIDColumn))
+				pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, ([]uuid.UUID)(nil), postID).WillReturnRows(pgxmock.NewRows(authorIDColumn))
 			},
 			wantErr: models.ErrPostNotFound,
 		},
@@ -951,7 +1069,7 @@ func TestRepository_LikePost_Errors(t *testing.T) {
 			name: "post lookup storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				pool.ExpectBeginTx(likeTxOptions)
-				pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).WillReturnError(technicalErr)
+				pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, ([]uuid.UUID)(nil), postID).WillReturnError(technicalErr)
 			},
 			wantErr: technicalErr,
 		},

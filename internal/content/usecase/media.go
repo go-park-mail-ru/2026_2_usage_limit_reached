@@ -404,6 +404,9 @@ func parseStsdEntries(payload []byte) []string {
 }
 
 func cleanFilename(raw string, maxLen int) (string, error) {
+	if strings.ContainsRune(raw, '\x00') {
+		return "", fmt.Errorf("filename contains a null byte: %w", ErrValidation)
+	}
 	filename := strings.TrimSpace(path.Base(strings.ReplaceAll(raw, "\\", "/")))
 	if filename == "" || filename == "." || filename == "/" {
 		return "", fmt.Errorf("filename is empty: %w", ErrValidation)

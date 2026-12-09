@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
@@ -88,7 +86,7 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 }
 
 func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error) {
-	visible := visibleExpr(1, 3)
+	visible := visibleExpr()
 
 	query := `
 		SELECT p.id, p.author_id, p.title,
@@ -117,7 +115,7 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, tiers []uui
 			ORDER BY pas.starts_at DESC
 			LIMIT 1
 		) active_stage ON TRUE
-		WHERE p.id = $2
+		WHERE p.id = $3
 			AND (
 				p.author_id = $1
 				OR (p.status = 'published' AND ` + livePostExpr + `)
@@ -131,7 +129,7 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, tiers []uui
 	)
 
 	post := &dto.PostInfo{Attachments: make([]*dto.Attachment, 0)}
-	err := r.pool.QueryRow(ctx, query, userID, postID, tiers).Scan(
+	err := r.pool.QueryRow(ctx, query, userID, tiers, postID).Scan(
 		&post.ID,
 		&post.Author.ID,
 		&post.Title,
@@ -335,7 +333,7 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 }
 
 func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
-	visible := visibleExpr(1, 5)
+	visible := visibleExpr()
 
 	query := `
 		WITH page AS (
@@ -343,9 +341,9 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
-			  AND p.author_id = $2
+			  AND p.author_id = $3
 			  AND ` + livePostExpr + `
-			  AND ($3::timestamptz IS NULL OR (p.published_at, p.id) < ($3::timestamptz, $4::uuid))
+			  AND ($4::timestamptz IS NULL OR (p.published_at, p.id) < ($4::timestamptz, $5::uuid))
 			ORDER BY p.published_at DESC, p.id DESC
 			LIMIT $6
 		)
@@ -382,7 +380,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 		ts, id = &cursor.PublishedOrUpdatedAt, &cursor.PostID
 	}
 
-	rows, err := r.pool.Query(ctx, query, userID, authorID, ts, id, tiers, limit)
+	rows, err := r.pool.Query(ctx, query, userID, tiers, authorID, ts, id, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get user new posts error: %w", err)
 	}
@@ -396,7 +394,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 }
 
 func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
-	visible := visibleExpr(1, 5)
+	visible := visibleExpr()
 
 	query := `
 		WITH page AS (
@@ -404,9 +402,9 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
-			  AND p.author_id = $2
+			  AND p.author_id = $3
 			  AND ` + livePostExpr + `
-			  AND ($3::timestamptz IS NULL OR (p.published_at, p.id) > ($3::timestamptz, $4::uuid))
+			  AND ($4::timestamptz IS NULL OR (p.published_at, p.id) > ($4::timestamptz, $5::uuid))
 			ORDER BY p.published_at ASC, p.id ASC
 			LIMIT $6
 		)
@@ -443,7 +441,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 		ts, id = &cursor.PublishedOrUpdatedAt, &cursor.PostID
 	}
 
-	rows, err := r.pool.Query(ctx, query, userID, authorID, ts, id, tiers, limit)
+	rows, err := r.pool.Query(ctx, query, userID, tiers, authorID, ts, id, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get user old posts error: %w", err)
 	}
@@ -457,7 +455,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 }
 
 func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
-	visible := visibleExpr(1, 6)
+	visible := visibleExpr()
 
 	query := `
 		WITH page AS (
@@ -465,9 +463,9 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 			       p.published_at, p.likes_count, p.cover_media_id
 			FROM post p
 			WHERE p.status = 'published'
-			  AND p.author_id = $2
+			  AND p.author_id = $3
 			  AND ` + livePostExpr + `
-			  AND ($3::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($3::bigint, $4::timestamptz, $5::uuid))
+			  AND ($4::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($4::bigint, $5::timestamptz, $6::uuid))
 			ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC
 			LIMIT $7
 		)
@@ -505,7 +503,7 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 		likes, ts, id = &cursor.Likes, &cursor.PublishedAt, &cursor.PostID
 	}
 
-	rows, err := r.pool.Query(ctx, query, userID, authorID, likes, ts, id, tiers, limit)
+	rows, err := r.pool.Query(ctx, query, userID, tiers, authorID, likes, ts, id, limit)
 	if err != nil {
 		return nil, fmt.Errorf("get user popular posts error: %w", err)
 	}
@@ -520,29 +518,104 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 
 const livePostExpr = `(p.publication_ends_at IS NULL OR p.publication_ends_at > statement_timestamp())`
 
-func activeTierExpr() string {
-	return `COALESCE(active_stage.subscription_type_id, pa.subscription_type_id)`
+const activeTierExpr = `COALESCE(active_stage.subscription_type_id, pa.subscription_type_id)`
+
+const visiblePostExpr = `(COALESCE(p.author_id = $1, false) OR ` + activeTierExpr + ` IS NULL OR COALESCE(` + activeTierExpr + ` = ANY($2::uuid[]), false))`
+
+func visibleExpr() string {
+	return visiblePostExpr
 }
 
-func visibleExpr(userArg, tiersArg int) string {
-	tier := activeTierExpr()
+type feedOrder uint8
 
-	return fmt.Sprintf(
-		`(COALESCE(p.author_id = $%d, false) OR %s IS NULL OR COALESCE(%s = ANY($%d::uuid[]), false))`,
-		userArg, tier, tier, tiersArg,
-	)
-}
+const (
+	feedOrderNewest feedOrder = iota
+	feedOrderOldest
+	feedOrderPopular
+)
 
 type feedCursor struct {
-	condition string
-	args      []any
+	likes       *int64
+	publishedAt *time.Time
+	postID      *uuid.UUID
 }
+
+const feedQueryPrefix = `WITH page AS (
+	SELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count, p.cover_media_id,
+		NOT ` + visiblePostExpr + ` AS locked
+	FROM post p
+	LEFT JOIN post_access pa ON pa.post_id = p.id
+	LEFT JOIN LATERAL (
+		SELECT pas.subscription_type_id
+		FROM post_access_stage pas
+		WHERE pas.post_id = p.id AND pas.starts_at <= now()
+		ORDER BY pas.starts_at DESC
+		LIMIT 1
+	) active_stage ON TRUE
+	WHERE p.status = 'published'
+		AND ` + livePostExpr
+
+const timedFeedFilterSQL = `
+		AND ($5::text IS NULL OR (p.title ILIKE $5 OR (` + visiblePostExpr + ` AND p.search_text ILIKE $5)))
+		AND ($6::text IS NULL OR EXISTS (
+			SELECT 1 FROM author a WHERE a.id = p.author_id AND a.category = $6
+		))
+		AND ($7::text IS NULL OR EXISTS (
+			SELECT 1 FROM post_block pb
+			JOIN media m ON m.id = pb.media_id
+			WHERE pb.post_id = p.id AND ($7::text = 'any' OR m.media_type = $7)
+		))
+		AND (NOT $8::boolean OR ` + visiblePostExpr + `)`
+
+const popularFeedFilterSQL = `
+		AND ($6::text IS NULL OR (p.title ILIKE $6 OR (` + visiblePostExpr + ` AND p.search_text ILIKE $6)))
+		AND ($7::text IS NULL OR EXISTS (
+			SELECT 1 FROM author a WHERE a.id = p.author_id AND a.category = $7
+		))
+		AND ($8::text IS NULL OR EXISTS (
+			SELECT 1 FROM post_block pb
+			JOIN media m ON m.id = pb.media_id
+			WHERE pb.post_id = p.id AND ($8::text = 'any' OR m.media_type = $8)
+		))
+		AND (NOT $9::boolean OR ` + visiblePostExpr + `)`
+
+const feedQuerySelect = `)
+SELECT
+	p.id, p.author_id, p.title,
+	CASE WHEN p.locked THEN '' ELSE p.body END AS body_preview,
+	p.published_at, p.likes_count, p.locked,
+	EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
+	p.cover_media_id
+FROM page p`
+
+const (
+	newFeedQuery = feedQueryPrefix + `
+		AND ($3::timestamptz IS NULL OR (p.published_at, p.id) < ($3::timestamptz, $4::uuid))` +
+		timedFeedFilterSQL + `
+	ORDER BY p.published_at DESC, p.id DESC
+	LIMIT $9` + feedQuerySelect + `
+ORDER BY p.published_at DESC, p.id DESC`
+
+	oldFeedQuery = feedQueryPrefix + `
+		AND ($3::timestamptz IS NULL OR (p.published_at, p.id) > ($3::timestamptz, $4::uuid))` +
+		timedFeedFilterSQL + `
+	ORDER BY p.published_at, p.id
+	LIMIT $9` + feedQuerySelect + `
+ORDER BY p.published_at, p.id`
+
+	popularFeedQuery = feedQueryPrefix + `
+		AND ($3::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($3::bigint, $4::timestamptz, $5::uuid))` +
+		popularFeedFilterSQL + `
+	ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC
+	LIMIT $10` + feedQuerySelect + `
+ORDER BY p.likes_count DESC, p.published_at DESC, p.id DESC`
+)
 
 func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
 	query, args := buildFeedQuery(
 		userID,
-		timedFeedCursor(cursor, `AND ($2::timestamptz IS NULL OR (p.published_at, p.id) < ($2::timestamptz, $3::uuid))`),
-		`p.published_at DESC, p.id DESC`,
+		timedFeedCursor(cursor),
+		feedOrderNewest,
 		filters,
 		limit,
 	)
@@ -564,8 +637,8 @@ func (r *Repository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor 
 func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
 	query, args := buildFeedQuery(
 		userID,
-		timedFeedCursor(cursor, `AND ($2::timestamptz IS NULL OR (p.published_at, p.id) > ($2::timestamptz, $3::uuid))`),
-		`p.published_at, p.id`,
+		timedFeedCursor(cursor),
+		feedOrderOldest,
 		filters,
 		limit,
 	)
@@ -587,8 +660,8 @@ func (r *Repository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor 
 func (r *Repository) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.PopularPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
 	query, args := buildFeedQuery(
 		userID,
-		popularFeedCursor(cursor, `AND ($2::bigint IS NULL OR (p.likes_count, p.published_at, p.id) < ($2::bigint, $3::timestamptz, $4::uuid))`),
-		`p.likes_count DESC, p.published_at DESC, p.id DESC`,
+		popularFeedCursor(cursor),
+		feedOrderPopular,
 		filters,
 		limit,
 	)
@@ -607,124 +680,68 @@ func (r *Repository) GetPopularPosts(ctx context.Context, userID *uuid.UUID, cur
 	return posts, nil
 }
 
-func timedFeedCursor(cursor *dto.TimedPostsCursor, condition string) feedCursor {
+func timedFeedCursor(cursor *dto.TimedPostsCursor) feedCursor {
 	if cursor == nil {
-		return feedCursor{
-			condition: condition,
-			args:      []any{(*time.Time)(nil), (*uuid.UUID)(nil)},
-		}
+		return feedCursor{}
 	}
 
 	return feedCursor{
-		condition: condition,
-		args:      []any{&cursor.PublishedOrUpdatedAt, &cursor.PostID},
+		publishedAt: &cursor.PublishedOrUpdatedAt,
+		postID:      &cursor.PostID,
 	}
 }
 
-func popularFeedCursor(cursor *dto.PopularPostsCursor, condition string) feedCursor {
+func popularFeedCursor(cursor *dto.PopularPostsCursor) feedCursor {
 	if cursor == nil {
-		return feedCursor{
-			condition: condition,
-			args:      []any{(*int64)(nil), (*time.Time)(nil), (*uuid.UUID)(nil)},
-		}
+		return feedCursor{}
 	}
 
 	return feedCursor{
-		condition: condition,
-		args:      []any{&cursor.Likes, &cursor.PublishedAt, &cursor.PostID},
+		likes:       &cursor.Likes,
+		publishedAt: &cursor.PublishedAt,
+		postID:      &cursor.PostID,
 	}
 }
 
-func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filters dto.FeedFilters, limit int) (string, []any) {
-	args := make([]any, 0, 1+len(cursor.args)+6)
-	args = append(args, userID)
-	args = append(args, cursor.args...)
+func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, order feedOrder, filters dto.FeedFilters, limit int) (string, []any) {
+	var query string
+	args := []any{userID, filters.AccessibleTiers}
+	switch order {
+	case feedOrderNewest:
+		query = newFeedQuery
+		args = append(args, cursor.publishedAt, cursor.postID)
+		args = append(args, buildFeedFilters(filters)...)
+	case feedOrderOldest:
+		query = oldFeedQuery
+		args = append(args, cursor.publishedAt, cursor.postID)
+		args = append(args, buildFeedFilters(filters)...)
+	case feedOrderPopular:
+		query = popularFeedQuery
+		args = append(args, cursor.likes, cursor.publishedAt, cursor.postID)
+		args = append(args, buildFeedFilters(filters)...)
+	}
 
-	tiersArg := len(args) + 1
-	args = append(args, filters.AccessibleTiers)
-
-	whereSQL, filterArgs := buildFeedFilters(filters, len(args)+1, tiersArg)
-	args = append(args, filterArgs...)
-
-	limitArg := len(args) + 1
 	args = append(args, limit)
-
-	visible := visibleExpr(1, tiersArg)
-
-	query := `
-		WITH page AS (
-			SELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count, p.cover_media_id,
-				NOT ` + visible + ` AS locked
-			FROM post p
-			LEFT JOIN post_access pa ON pa.post_id = p.id
-			LEFT JOIN LATERAL (
-				SELECT pas.subscription_type_id
-				FROM post_access_stage pas
-				WHERE pas.post_id = p.id AND pas.starts_at <= now()
-				ORDER BY pas.starts_at DESC
-				LIMIT 1
-			) active_stage ON TRUE
-			WHERE p.status = 'published'
-				AND ` + livePostExpr + `
-				` + cursor.condition + `
-				` + whereSQL + `
-			ORDER BY ` + orderBy + `
-			LIMIT $` + strconv.Itoa(limitArg) + `
-		)
-		SELECT
-			p.id, p.author_id, p.title,
-			CASE WHEN p.locked THEN '' ELSE p.body END AS body_preview,
-			p.published_at, p.likes_count, p.locked,
-			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-			p.cover_media_id
-		FROM page p
-		ORDER BY ` + orderBy + `
-	`
-
 	return query, args
 }
 
-func buildFeedFilters(filters dto.FeedFilters, nextArg, tiersArg int) (string, []any) {
-	conditions := make([]string, 0, 4)
-	args := make([]any, 0, 3)
-	visibility := visibleExpr(1, tiersArg)
-
+func buildFeedFilters(filters dto.FeedFilters) []any {
+	var (
+		query          any
+		tag            any
+		attachmentType any
+	)
 	if filters.Query != "" {
-		args = append(args, "%"+util.EscapeLike(filters.Query)+"%")
-		conditions = append(conditions, fmt.Sprintf(
-			"(p.title ILIKE $%d OR (%s AND p.search_text ILIKE $%d))",
-			nextArg, visibility, nextArg,
-		))
-		nextArg++
+		query = "%" + util.EscapeLike(filters.Query) + "%"
 	}
-
 	if filters.Tag != "" {
-		args = append(args, filters.Tag)
-		conditions = append(conditions, fmt.Sprintf(
-			"EXISTS (SELECT 1 FROM author a WHERE a.id = p.author_id AND a.category = $%d)",
-			nextArg,
-		))
-		nextArg++
+		tag = filters.Tag
 	}
-
 	if filters.AttachmentType != "" {
-		args = append(args, filters.AttachmentType)
-		conditions = append(conditions, fmt.Sprintf(
-			"%s AND EXISTS (SELECT 1 FROM post_block pb JOIN media m ON m.id = pb.media_id WHERE pb.post_id = p.id AND ($%d = 'any' OR m.media_type = $%d))",
-			visibility, nextArg, nextArg,
-		))
-		nextArg++
+		attachmentType = string(filters.AttachmentType)
 	}
 
-	if filters.AccessibleOnly {
-		conditions = append(conditions, visibility)
-	}
-
-	if len(conditions) == 0 {
-		return "", args
-	}
-
-	return "AND " + strings.Join(conditions, " AND "), args
+	return []any{query, tag, attachmentType, filters.AccessibleOnly}
 }
 
 func (r *Repository) getFeedPosts(ctx context.Context, query string, args []any) ([]*dto.PostPreview, error) {
@@ -978,10 +995,10 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 			ORDER BY pas.starts_at DESC
 			LIMIT 1
 		) active_stage ON TRUE
-		WHERE p.id = $2
+		WHERE p.id = $3
 			AND p.status = 'published'
 			AND ` + livePostExpr + `
-			AND ` + visibleExpr(1, 3) + `
+			AND ` + visibleExpr() + `
 		FOR KEY SHARE OF p`
 	const insertLike = `
 		INSERT INTO post_like (post_id, user_id)
@@ -1002,7 +1019,7 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 	var likesCount int64
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		var authorID uuid.UUID
-		err := tx.QueryRow(ctx, getPostAuthor, userID, postID, tiers).Scan(&authorID)
+		err := tx.QueryRow(ctx, getPostAuthor, userID, tiers, postID).Scan(&authorID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return models.ErrPostNotFound
 		}
@@ -1073,7 +1090,7 @@ func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uu
 	query := `
 		SELECT
 			p.id,
-			` + activeTierExpr() + ` AS required_tier_id
+			` + activeTierExpr + ` AS required_tier_id
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (

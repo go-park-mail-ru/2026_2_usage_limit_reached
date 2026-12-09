@@ -45,6 +45,14 @@ func (r *MonetizationRepository) CreateSubscriptionWithPayment(
 	var subscription *models.CurrentSubscription
 	order := &models.PaymentOrder{}
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		const lockSubscriptionPair = `
+			SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
+		`
+		lockKey := "subscription:" + req.ReaderID.String() + ":" + req.AuthorID.String()
+		if _, err := tx.Exec(ctx, lockSubscriptionPair, lockKey); err != nil {
+			return fmt.Errorf("lock subscription pair: %w", err)
+		}
+
 		const insertOrder = `
 			INSERT INTO payment_order (
 				payer_id, request_key, purpose, origin, expected_amount_minor, currency, status, expires_at

@@ -47,8 +47,8 @@ type LoginRequest struct {
 	Password string `json:"password" example:"secret_password_123"`
 }
 
-func (r LoginRequest) Validate() error {
-	if strings.TrimSpace(r.Login) == "" || strings.TrimSpace(r.Password) == "" {
+func (r LoginRequest) Validate(v *validator.Validator) error {
+	if !v.IsValidLogin(r.Login) || strings.TrimSpace(r.Password) == "" {
 		return validator.ErrValidation
 	}
 

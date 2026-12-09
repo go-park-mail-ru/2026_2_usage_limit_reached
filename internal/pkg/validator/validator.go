@@ -345,14 +345,20 @@ func NewValidator(valCfg ValidationConfig) (*Validator, error) {
 }
 
 func (v Validator) IsValidEmail(email string) bool {
-	if len(email) > v.cfg.Email.MaxLen {
+	if containsNUL(email) || len(email) > v.cfg.Email.MaxLen {
 		return false
 	}
 	return v.emailRegexp.MatchString(email)
 }
 
+func (v Validator) IsValidLogin(login string) bool {
+	return strings.TrimSpace(login) != "" &&
+		!containsNUL(login) &&
+		len(login) <= max(v.cfg.Email.MaxLen, v.cfg.Username.MaxLen)
+}
+
 func (v Validator) IsValidUsername(username string) bool {
-	if strings.TrimSpace(username) == "" {
+	if strings.TrimSpace(username) == "" || containsNUL(username) {
 		return false
 	}
 
@@ -369,7 +375,7 @@ func (v Validator) IsValidUsername(username string) bool {
 }
 
 func (v Validator) IsValidNickname(nickname string) bool {
-	if strings.TrimSpace(nickname) == "" {
+	if strings.TrimSpace(nickname) == "" || containsNUL(nickname) {
 		return false
 	}
 
@@ -377,11 +383,17 @@ func (v Validator) IsValidNickname(nickname string) bool {
 }
 
 func (v Validator) IsValidBio(bio string) bool {
+	if containsNUL(bio) {
+		return false
+	}
 	length := len([]rune(strings.TrimSpace(bio)))
 	return length > 0 && length <= v.cfg.Bio.MaxLen
 }
 
 func (v Validator) IsValidCategory(category string) bool {
+	if containsNUL(category) {
+		return false
+	}
 	length := len([]rune(strings.TrimSpace(category)))
 	return length > 0 && length <= v.cfg.Category.MaxLen
 }
@@ -392,6 +404,9 @@ func (v Validator) IsAllowedCategory(category string) bool {
 }
 
 func (v Validator) IsValidSearchQuery(query string) bool {
+	if containsNUL(query) {
+		return false
+	}
 	length := utf8.RuneCountInString(strings.TrimSpace(query))
 
 	return length == 0 || (length >= v.cfg.Search.MinLen && length <= v.cfg.Search.MaxLen)
@@ -415,11 +430,17 @@ func (v Validator) IsValidPassword(password string) bool {
 }
 
 func (v Validator) IsValidPostTitle(title string) bool {
+	if containsNUL(title) {
+		return false
+	}
 	length := len([]rune(strings.TrimSpace(title)))
 	return length > 0 && length <= v.cfg.Post.MaxTitleLen
 }
 
 func (v Validator) IsValidPostBody(body string) bool {
+	if containsNUL(body) {
+		return false
+	}
 	length := len([]rune(strings.TrimSpace(body)))
 	return length > 0 && length <= v.cfg.Post.MaxBodyLen
 }
@@ -461,6 +482,9 @@ func (v Validator) IsValidPaymentOrigin(origin string) bool {
 }
 
 func (v Validator) IsValidDonationMessage(mes string) bool {
+	if containsNUL(mes) {
+		return false
+	}
 	return len([]rune(strings.TrimSpace(mes))) < v.cfg.Donation.MaxMessageLen
 }
 
@@ -496,13 +520,23 @@ func (v Validator) MaxMediaSize() int64 {
 }
 
 func (v Validator) IsValidSubscriptionTierName(name string) bool {
+	if containsNUL(name) {
+		return false
+	}
 	name = strings.TrimSpace(name)
 	return utf8.RuneCountInString(name) >= v.cfg.SubscriptionTier.MinNameLen && utf8.RuneCountInString(name) <= v.cfg.SubscriptionTier.MaxNameLen
 }
 
 func (v Validator) IsValidSubscriptionTierDescription(description string) bool {
+	if containsNUL(description) {
+		return false
+	}
 	description = strings.TrimSpace(description)
 	return utf8.RuneCountInString(description) <= v.cfg.SubscriptionTier.MaxDescriptionLen
+}
+
+func containsNUL(value string) bool {
+	return strings.ContainsRune(value, '\x00')
 }
 
 func (v Validator) IsValidSubscriptionTierPriceMinor(priceMinor int64) bool {

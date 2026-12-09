@@ -1,6 +1,7 @@
 package dto_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
@@ -46,6 +47,7 @@ func TestRegistrationRequest_Validate(t *testing.T) {
 }
 
 func TestLoginRequest_Validate(t *testing.T) {
+	v := testutils.SetupValidator()
 	tests := []struct {
 		name    string
 		req     dto.LoginRequest
@@ -54,13 +56,15 @@ func TestLoginRequest_Validate(t *testing.T) {
 		{name: "Valid Login and Password", req: dto.LoginRequest{Login: "user@mail.ru", Password: "password123"}, wantErr: false},
 		{name: "Empty Login", req: dto.LoginRequest{Login: "", Password: "password123"}, wantErr: true},
 		{name: "Whitespace-only Login", req: dto.LoginRequest{Login: "   ", Password: "password123"}, wantErr: true},
+		{name: "Login exceeds maximum length", req: dto.LoginRequest{Login: strings.Repeat("a", 255), Password: "password123"}, wantErr: true},
+		{name: "Login contains null byte", req: dto.LoginRequest{Login: "user\x00name", Password: "password123"}, wantErr: true},
 		{name: "Empty Password", req: dto.LoginRequest{Login: "user@mail.ru", Password: ""}, wantErr: true},
 		{name: "Whitespace-only Password", req: dto.LoginRequest{Login: "user@mail.ru", Password: "   "}, wantErr: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.req.Validate()
+			err := tt.req.Validate(v)
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {

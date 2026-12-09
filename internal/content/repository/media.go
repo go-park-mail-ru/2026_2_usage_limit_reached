@@ -233,9 +233,9 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, t
 	query := `
 		SELECT m.id, m.author_id, m.media_type, m.mime_type, m.media_key, m.filename, m.size_bytes
 		FROM media m
-		WHERE m.id = $1
+		WHERE m.id = $3
 			AND (
-				m.author_id = $2
+				m.author_id = $1
 				OR EXISTS (
 					SELECT 1
 					FROM post_block pb
@@ -251,7 +251,7 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, t
 					WHERE pb.media_id = m.id
 						AND p.status = 'published'
 						AND ` + livePostExpr + `
-						AND ` + visibleExpr(2, 3) + `
+						AND ` + visibleExpr() + `
 				)
 				OR EXISTS (
 					SELECT 1
@@ -273,7 +273,7 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, t
 		media     models.Media
 		mediaType string
 	)
-	err := r.pool.QueryRow(ctx, query, mediaID, userID, tiers).Scan(
+	err := r.pool.QueryRow(ctx, query, userID, tiers, mediaID).Scan(
 		&media.ID,
 		&media.AuthorID,
 		&mediaType,

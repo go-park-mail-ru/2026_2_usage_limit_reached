@@ -1,0 +1,2 @@
+DROP TRIGGER trg_subscription_unique_non_terminal ON subscription;
+DROP FUNCTION enforce_unique_non_terminal_subscription();

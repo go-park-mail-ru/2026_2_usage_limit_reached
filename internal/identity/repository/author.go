@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/models"
@@ -18,37 +17,31 @@ func (r *Repository) SearchAuthors(ctx context.Context, query string, categories
 	var (
 		nickname *string
 		id       *uuid.UUID
+		pattern  any
 	)
 	if cursor != nil {
 		nickname, id = &cursor.Nickname, &cursor.ID
 	}
 
-	sqlQuery := `SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key
+	if query != "" {
+		pattern = "%" + util.EscapeLike(query) + "%"
+	}
+
+	var categoryFilter []string
+	if len(categories) > 0 {
+		categoryFilter = categories
+	}
+
+	const sqlQuery = `SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key
 		FROM author a
 		JOIN "user" u ON u.id = a.id
-		WHERE u.status = 'active'`
-	args := make([]any, 0, 5)
-
-	if query != "" {
-		args = append(args, "%"+util.EscapeLike(query)+"%")
-		sqlQuery += fmt.Sprintf(" AND (u.username ILIKE $%d OR u.nickname ILIKE $%d)", len(args), len(args))
-	}
-
-	if len(categories) > 0 {
-		args = append(args, categories)
-		sqlQuery += fmt.Sprintf(" AND a.category = ANY($%d)", len(args))
-	}
-
-	textArg := len(args) + 1
-	args = append(args, nickname, id)
-	sqlQuery += fmt.Sprintf(
-		" AND ($%d::text IS NULL OR (lower(u.nickname), u.id) > (lower($%d::text), $%d::uuid))",
-		textArg, textArg, textArg+1,
-	)
-
-	limitArg := len(args) + 1
-	args = append(args, limit)
-	sqlQuery += " ORDER BY lower(u.nickname), u.id LIMIT $" + strconv.Itoa(limitArg)
+		WHERE u.status = 'active'
+			AND ($1::text IS NULL OR u.username ILIKE $1 OR u.nickname ILIKE $1)
+			AND ($2::text[] IS NULL OR a.category = ANY($2::text[]))
+			AND ($3::text IS NULL OR (lower(u.nickname), u.id) > (lower($3::text), $4::uuid))
+		ORDER BY lower(u.nickname), u.id
+		LIMIT $5`
+	args := []any{pattern, categoryFilter, nickname, id, limit}
 
 	r.logger.DebugContext(ctx, "executing query",
 		slog.String("op", "search authors"),

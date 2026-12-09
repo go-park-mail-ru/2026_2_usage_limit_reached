@@ -216,6 +216,25 @@ func TestUpdateMyProfile(t *testing.T) {
 	require.Equal(t, http.StatusOK, recorder.Code)
 }
 
+func TestUpdateMyProfile_NicknameSyntaxIsPassedAsValue(t *testing.T) {
+	nickname := "'; DROP TABLE post; --"
+	uc := mock_delivery_http.NewMockIdentityUsecase(t)
+	uc.EXPECT().UpdateMyProfile(
+		mock.Anything,
+		testUserID,
+		dto.UpdateProfileRequest{Nickname: nickname},
+	).Return(profileResponse(), nil)
+
+	req := httptest.NewRequest(
+		http.MethodPut,
+		"/profile/me",
+		bytes.NewBufferString(`{"nickname":"'; DROP TABLE post; --"}`),
+	)
+	recorder := doRequest(newRouter(t, uc, testUserID), req, true)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+}
+
 func TestUpdateMyProfileErrors(t *testing.T) {
 	t.Parallel()
 
@@ -227,6 +246,7 @@ func TestUpdateMyProfileErrors(t *testing.T) {
 	}{
 		{name: "invalid json", body: `{`, code: http.StatusBadRequest},
 		{name: "validation", body: `{"nickname":""}`, code: http.StatusBadRequest},
+		{name: "nickname contains null byte", body: `{"nickname":"name\u0000text"}`, code: http.StatusBadRequest},
 		{name: "inactive user", body: `{"nickname":"Иван"}`, err: identityuc.ErrUserInactive, code: http.StatusForbidden},
 		{name: "not found", body: `{"nickname":"Иван"}`, err: identityuc.ErrProfileNotFound, code: http.StatusNotFound},
 		{name: "not an author", body: `{"nickname":"Иван"}`, err: identityuc.ErrNotAuthor, code: http.StatusConflict},

@@ -576,17 +576,36 @@ func TestPostHandler_NewPost_Success(t *testing.T) {
 	require.Equal(t, dto.CreatePostResponse{ID: postID}, testutils.DecodeJSON[dto.CreatePostResponse](t, rec))
 }
 
+func TestPostHandler_NewPost_TitleInjectionIsValue(t *testing.T) {
+	t.Parallel()
+
+	title := "'; DROP TABLE post; --"
+	req := dto.PostRequest{Title: title, Body: "Текст", Status: "draft"}
+	router, uc := newRouter(t)
+	uc.EXPECT().CreatePost(mock.Anything, &postUserID, req).Return(postID, nil)
+
+	rec := serve(router, newRequest(
+		http.MethodPost,
+		"/posts",
+		`{"title":"'; DROP TABLE post; --","body":"Текст","status":"draft"}`,
+		&postUserID,
+	))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
 func invalidPostBodies() map[string]string {
 	return map[string]string{
-		"malformed json":  `{"title":`,
-		"wrong type":      `{"title":1,"body":"Текст поста","status":"published"}`,
-		"empty title":     `{"title":"","body":"Текст поста","status":"published"}`,
-		"blank title":     `{"title":"   ","body":"Текст поста","status":"published"}`,
-		"too long title":  `{"title":"` + strings.Repeat("я", 256) + `","body":"Текст поста","status":"published"}`,
-		"empty body":      `{"title":"Мой первый пост","body":"","status":"published"}`,
-		"unknown status":  `{"title":"Мой первый пост","body":"Текст поста","status":"deleted"}`,
-		"missing status":  `{"title":"Мой первый пост","body":"Текст поста"}`,
-		"empty json body": ``,
+		"malformed json":           `{"title":`,
+		"wrong type":               `{"title":1,"body":"Текст поста","status":"published"}`,
+		"empty title":              `{"title":"","body":"Текст поста","status":"published"}`,
+		"title contains null byte": `{"title":"title\u0000text","body":"Текст поста","status":"published"}`,
+		"blank title":              `{"title":"   ","body":"Текст поста","status":"published"}`,
+		"too long title":           `{"title":"` + strings.Repeat("я", 256) + `","body":"Текст поста","status":"published"}`,
+		"empty body":               `{"title":"Мой первый пост","body":"","status":"published"}`,
+		"unknown status":           `{"title":"Мой первый пост","body":"Текст поста","status":"deleted"}`,
+		"missing status":           `{"title":"Мой первый пост","body":"Текст поста"}`,
+		"empty json body":          ``,
 	}
 }
 
@@ -902,6 +921,7 @@ func TestFeedFilters_Invalid(t *testing.T) {
 		code   string
 	}{
 		{name: "unknown tag", target: "/feed?sort=new&tag=Неизвестно", code: "bad request"},
+		{name: "query contains null byte", target: "/feed?sort=new&q=bad%00query", code: "bad request"},
 		{name: "repeated tag", target: "/feed?sort=new&tag=Игры&tag=Другое", code: "bad request"},
 		{name: "unknown attachment", target: "/feed?sort=new&attachment_type=text", code: "bad request"},
 		{name: "repeated attachment", target: "/feed?sort=new&attachment_type=video&attachment_type=image", code: "bad request"},
@@ -966,6 +986,26 @@ func TestFeedFilters_PassedToUsecase(t *testing.T) {
 	recorder := serve(router, httptest.NewRequest(
 		http.MethodGet,
 		"/feed?sort=new&q=%20выпуск%20&tag=%20Игры%20&attachment_type=%20video%20",
+		nil,
+	))
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+}
+
+func TestFeedFilters_SearchSyntaxIsPassedAsValue(t *testing.T) {
+	router, uc := newRouter(t)
+
+	uc.EXPECT().GetNewPosts(
+		mock.Anything,
+		(*uuid.UUID)(nil),
+		(*dto.TimedPostsCursor)(nil),
+		20,
+		dto.FeedFilters{Query: "' OR '1'='1"},
+	).Return(&dto.TimedPostsPage{}, nil)
+
+	recorder := serve(router, httptest.NewRequest(
+		http.MethodGet,
+		"/feed?sort=new&q=%27%20OR%20%271%27%3D%271",
 		nil,
 	))
 

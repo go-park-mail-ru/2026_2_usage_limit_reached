@@ -27,6 +27,8 @@ func TestAuthorSearchRequest_Validate(t *testing.T) {
 		{name: "empty request", wantErr: true},
 		{name: "short query", req: dto.AuthorSearchRequest{Query: "a"}, wantErr: true},
 		{name: "long query", req: dto.AuthorSearchRequest{Query: strings.Repeat("a", 65)}, wantErr: true},
+		{name: "query contains null byte", req: dto.AuthorSearchRequest{Query: "reader\x00"}, wantErr: true},
+		{name: "cursor nickname contains null byte", req: dto.AuthorSearchRequest{Query: "reader", Cursor: &dto.AuthorSearchCursor{Nickname: "bad\x00cursor", ID: uuid.New()}}, wantErr: true},
 		{
 			name: "too many categories",
 			req: dto.AuthorSearchRequest{

@@ -112,6 +112,11 @@ func TestValidator_IsValidNickname(t *testing.T) {
 			nickname: strings.Repeat("n", 65),
 			expected: false,
 		},
+		{
+			name:     "Contains null byte",
+			nickname: "Nick\x00Name",
+			expected: false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -120,6 +125,34 @@ func TestValidator_IsValidNickname(t *testing.T) {
 			require.Equal(t, tt.expected, got, "IsValidNickname(%q) = %v, expected %v", tt.nickname, got, tt.expected)
 		})
 	}
+}
+
+func TestValidator_IsValidLogin(t *testing.T) {
+	v := testutils.SetupValidator()
+
+	require.True(t, v.IsValidLogin("user@mail.ru"))
+	require.True(t, v.IsValidLogin("' OR '1'='1"))
+	require.True(t, v.IsValidLogin(strings.Repeat("a", 254)))
+	require.False(t, v.IsValidLogin(strings.Repeat("a", 255)))
+	require.False(t, v.IsValidLogin("user\x00name"))
+}
+
+func TestValidator_IsValidSearchQuery(t *testing.T) {
+	v := testutils.SetupValidator()
+
+	require.True(t, v.IsValidSearchQuery("O'Brien"))
+	require.True(t, v.IsValidSearchQuery("' OR '1'='1"))
+	require.True(t, v.IsValidSearchQuery(strings.Repeat("a", 64)))
+	require.False(t, v.IsValidSearchQuery(strings.Repeat("a", 65)))
+	require.False(t, v.IsValidSearchQuery("find\x00me"))
+}
+
+func TestValidator_IsValidPostTitleRejectsNullByte(t *testing.T) {
+	v := testutils.SetupValidator()
+
+	require.True(t, v.IsValidPostTitle("O'Brien"))
+	require.True(t, v.IsValidPostTitle("'; DROP TABLE post; --"))
+	require.False(t, v.IsValidPostTitle("title\x00text"))
 }
 
 func TestValidator_IsValidPassword(t *testing.T) {

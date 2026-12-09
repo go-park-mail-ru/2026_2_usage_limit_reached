@@ -57,7 +57,7 @@ func TestRepository_GetPost_Attachments(t *testing.T) {
 	}
 
 	repo, pool := newRepository(t)
-	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).
+	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, ([]uuid.UUID)(nil), postID).
 		WillReturnRows(pgxmock.NewRows(postColumns).AddRow(postRow...))
 	pool.ExpectQuery(postAttachmentsMatch).WithArgs(postID).
 		WillReturnRows(pgxmock.NewRows(attachmentColumns).
@@ -100,7 +100,7 @@ func TestRepository_GetPost_LockedSkipsAttachments(t *testing.T) {
 	}
 
 	repo, pool := newRepository(t)
-	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).
+	pool.ExpectQuery(getPostQuery).WithArgs(&postUserID, ([]uuid.UUID)(nil), postID).
 		WillReturnRows(pgxmock.NewRows(postColumns).AddRow(postRow...))
 
 	got, err := repo.GetPost(context.Background(), &postUserID, nil, postID)
@@ -173,7 +173,7 @@ func TestRepository_GetMediaForAccess_CoverOfPublishedPost(t *testing.T) {
 	t.Parallel()
 
 	repo, pool := newRepository(t)
-	pool.ExpectQuery(coverAccessQuery).WithArgs(testMediaID, anonymous, ([]uuid.UUID)(nil)).
+	pool.ExpectQuery(coverAccessQuery).WithArgs(anonymous, ([]uuid.UUID)(nil), testMediaID).
 		WillReturnRows(pgxmock.NewRows(mediaColumns).
 			AddRow(testMediaID, postAuthorID, "image", "image/png", testMediaKey, "cover.png", int64(2048)))
 
@@ -217,7 +217,7 @@ func TestRepository_GetMediaForAccess(t *testing.T) {
 			t.Parallel()
 
 			repo, pool := newRepository(t)
-			query := pool.ExpectQuery(getMediaQuery).WithArgs(testMediaID, tt.userID, ([]uuid.UUID)(nil))
+			query := pool.ExpectQuery(getMediaQuery).WithArgs(tt.userID, ([]uuid.UUID)(nil), testMediaID)
 			if tt.row != nil {
 				query.WillReturnRows(pgxmock.NewRows(mediaColumns).AddRow(tt.row...))
 			} else {
@@ -246,7 +246,7 @@ func TestRepository_GetMediaForAccess_PaidPostWithTier(t *testing.T) {
 	tierID := uuid.MustParse("00000000-0000-4000-8000-000000000401")
 	repo, pool := newRepository(t)
 	pool.ExpectQuery(getMediaQuery).
-		WithArgs(testMediaID, &postUserID, []uuid.UUID{tierID}).
+		WithArgs(&postUserID, []uuid.UUID{tierID}, testMediaID).
 		WillReturnRows(pgxmock.NewRows(mediaColumns).
 			AddRow(testMediaID, postAuthorID, "image", "image/png", testMediaKey, "paid.png", int64(2048)))
 

@@ -140,6 +140,9 @@ func TestRepository_GetUser(t *testing.T) {
 		{name: "by username", where: `WHERE username = \$1`, arg: "ivan001", get: func(r *Repository) (*models.User, error) {
 			return r.GetUserByUsername(context.Background(), "ivan001")
 		}},
+		{name: "username input is a bound value", where: `WHERE username = \$1`, arg: "' OR '1'='1", get: func(r *Repository) (*models.User, error) {
+			return r.GetUserByUsername(context.Background(), "' OR '1'='1")
+		}},
 		{name: "by email", where: `WHERE email = \$1`, arg: "ivan@example.test", get: func(r *Repository) (*models.User, error) {
 			return r.GetUserByEmail(context.Background(), "ivan@example.test")
 		}},
@@ -277,4 +280,27 @@ func TestRepository_UpdateProfile_KeepsCategoryWhenOmitted(t *testing.T) {
 		Nickname: "Новый",
 		Author:   &models.ProfileAuthor{Bio: bio, Category: category},
 	}, got)
+}
+
+func TestRepository_UpdateProfile_TreatsNicknameAsValue(t *testing.T) {
+	nickname := "'; DROP TABLE post; --"
+
+	repo, pool := newTestRepository(t)
+	pool.ExpectBeginTx(pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	pool.ExpectQuery(`SET nickname = \$2`).
+		WithArgs(testUserID, nickname).
+		WillReturnRows(pgxmock.NewRows([]string{"nickname"}).AddRow(nickname))
+	pool.ExpectQuery(testutils.SQLInOrder("SELECT bio, category", "FROM author", "WHERE id = $1")).
+		WithArgs(testUserID).
+		WillReturnError(pgx.ErrNoRows)
+	testutils.ExpectTxCommitted(pool)
+
+	got, err := repo.UpdateProfile(context.Background(), models.ProfileUpdate{
+		UserID:   testUserID,
+		Nickname: nickname,
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, nickname, got.Nickname)
+	require.NoError(t, pool.ExpectationsWereMet())
 }

@@ -34,6 +34,9 @@ func (r AuthorSearchRequest) Validate(v *validator.Validator) error {
 	if !v.IsValidSearchQuery(query) {
 		errs = append(errs, fmt.Errorf("invalid query"))
 	}
+	if r.Cursor != nil && !v.IsValidNickname(r.Cursor.Nickname) {
+		errs = append(errs, fmt.Errorf("invalid cursor"))
+	}
 	if len(r.Categories) > v.MaxSearchCategories() {
 		errs = append(errs, fmt.Errorf("too many categories"))
 	}

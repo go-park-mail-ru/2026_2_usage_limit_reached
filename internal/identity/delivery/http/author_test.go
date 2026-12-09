@@ -82,6 +82,24 @@ func TestAuthorHandler_SearchAuthors(t *testing.T) {
 		require.Contains(t, recorder.Body.String(), `"next_cursor":null`)
 	})
 
+	t.Run("search syntax is passed as a value", func(t *testing.T) {
+		t.Parallel()
+
+		uc := mock_delivery_http.NewMockAuthorUsecase(t)
+		uc.EXPECT().SearchAuthors(
+			mock.Anything,
+			dto.AuthorSearchRequest{Query: "' OR '1'='1"},
+		).Return(&dto.AuthorSearchPage{Items: []*dto.AuthorSearchItem{}}, nil)
+
+		recorder := httptest.NewRecorder()
+		handlers.NewAuthorHandler(uc, testutils.SetupValidator(), nil).SearchAuthors(
+			recorder,
+			httptest.NewRequest(http.MethodGet, "/authors?q=%27%20OR%20%271%27%3D%271", nil),
+		)
+
+		require.Equal(t, http.StatusOK, recorder.Code)
+	})
+
 	t.Run("invalid cursor", func(t *testing.T) {
 		t.Parallel()
 

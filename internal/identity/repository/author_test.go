@@ -41,11 +41,12 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			`JOIN "user" u ON u.id = a.id`,
 			"WHERE u.status = 'active'",
 			"u.username ILIKE $1 OR u.nickname ILIKE $1",
-			"($2::text IS NULL OR (lower(u.nickname), u.id) > (lower($2::text), $3::uuid))",
+			"($2::text[] IS NULL OR a.category = ANY($2::text[]))",
+			"($3::text IS NULL OR (lower(u.nickname), u.id) > (lower($3::text), $4::uuid))",
 			"ORDER BY lower(u.nickname), u.id",
-			"LIMIT $4",
+			"LIMIT $5",
 		)).
-			WithArgs("%иван%", noNickname, noID, 21).
+			WithArgs("%иван%", ([]string)(nil), noNickname, noID, 21).
 			WillReturnRows(authorRows([]*models.AuthorCard{author}))
 
 		got, err := repo.SearchAuthors(context.Background(), "иван", nil, nil, 21)
@@ -65,12 +66,13 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			"SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key",
 			`JOIN "user" u ON u.id = a.id`,
 			"WHERE u.status = 'active'",
-			"a.category = ANY($1)",
-			"($2::text IS NULL OR (lower(u.nickname), u.id) > (lower($2::text), $3::uuid))",
+			"($1::text IS NULL OR u.username ILIKE $1 OR u.nickname ILIKE $1)",
+			"a.category = ANY($2::text[])",
+			"($3::text IS NULL OR (lower(u.nickname), u.id) > (lower($3::text), $4::uuid))",
 			"ORDER BY lower(u.nickname), u.id",
-			"LIMIT $4",
+			"LIMIT $5",
 		)).
-			WithArgs(categories, &cursor.Nickname, &cursor.ID, 21).
+			WithArgs(nil, categories, &cursor.Nickname, &cursor.ID, 21).
 			WillReturnRows(authorRows([]*models.AuthorCard{author}))
 
 		got, err := repo.SearchAuthors(context.Background(), "", categories, cursor, 21)
@@ -88,11 +90,13 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			"SELECT a.id, u.username, u.nickname, a.bio, u.avatar_key",
 			`JOIN "user" u ON u.id = a.id`,
 			"WHERE u.status = 'active'",
-			"($1::text IS NULL OR (lower(u.nickname), u.id) > (lower($1::text), $2::uuid))",
+			"($1::text IS NULL OR u.username ILIKE $1 OR u.nickname ILIKE $1)",
+			"($2::text[] IS NULL OR a.category = ANY($2::text[]))",
+			"($3::text IS NULL OR (lower(u.nickname), u.id) > (lower($3::text), $4::uuid))",
 			"ORDER BY lower(u.nickname), u.id",
-			"LIMIT $3",
+			"LIMIT $5",
 		)).
-			WithArgs(&cursor.Nickname, &cursor.ID, 21).
+			WithArgs(nil, ([]string)(nil), &cursor.Nickname, &cursor.ID, 21).
 			WillReturnRows(authorRows(nil))
 
 		got, err := repo.SearchAuthors(context.Background(), "", nil, cursor, 21)
@@ -111,7 +115,7 @@ func TestRepository_SearchAuthors(t *testing.T) {
 			`JOIN "user" u ON u.id = a.id`,
 			"WHERE u.status = 'active'",
 			"u.username ILIKE $1 OR u.nickname ILIKE $1",
-			"a.category = ANY($2)",
+			"a.category = ANY($2::text[])",
 			"($3::text IS NULL OR (lower(u.nickname), u.id) > (lower($3::text), $4::uuid))",
 			"ORDER BY lower(u.nickname), u.id",
 			"LIMIT $5",
@@ -124,6 +128,27 @@ func TestRepository_SearchAuthors(t *testing.T) {
 		require.NoError(t, err)
 		require.Empty(t, got)
 		require.NoError(t, pool.ExpectationsWereMet())
+	})
+
+	t.Run("search input remains a bound value", func(t *testing.T) {
+		for _, input := range []string{"O'Brien", "' OR '1'='1", "'; DROP TABLE post; --"} {
+			t.Run(input, func(t *testing.T) {
+				repo, pool := newTestRepository(t)
+				pattern := "%" + input + "%"
+				pool.ExpectQuery(testutils.SQLInOrder(
+					"u.username ILIKE $1 OR u.nickname ILIKE $1",
+					"($2::text[] IS NULL OR a.category = ANY($2::text[]))",
+					"LIMIT $5",
+				)).WithArgs(pattern, ([]string)(nil), noNickname, noID, 21).
+					WillReturnRows(authorRows(nil))
+
+				got, err := repo.SearchAuthors(context.Background(), input, nil, nil, 21)
+
+				require.NoError(t, err)
+				require.Empty(t, got)
+				require.NoError(t, pool.ExpectationsWereMet())
+			})
+		}
 	})
 }
 

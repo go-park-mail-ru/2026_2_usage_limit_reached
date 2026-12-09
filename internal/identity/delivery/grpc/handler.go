@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	identityuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/usecase"
@@ -45,7 +46,7 @@ func (h *Handler) GetUsers(ctx context.Context, req *identitypb.GetUsersRequest)
 }
 
 func (h *Handler) GetUserByUsername(ctx context.Context, req *identitypb.GetUserByUsernameRequest) (*identitypb.UserInfo, error) {
-	if req.GetUsername() == "" {
+	if req.GetUsername() == "" || strings.ContainsRune(req.GetUsername(), '\x00') {
 		return nil, status.Error(codes.InvalidArgument, "username is required")
 	}
 

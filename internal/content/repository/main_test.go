@@ -66,8 +66,8 @@ func timedWithArgs(name, query string, method timedFunc, withTiers bool) []listM
 	nextArgs := []any{&postUserID, &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID}
 
 	if withTiers {
-		firstArgs = append(firstArgs, ([]uuid.UUID)(nil))
-		nextArgs = append(nextArgs, ([]uuid.UUID)(nil))
+		firstArgs = []any{&postUserID, ([]uuid.UUID)(nil), noTime, noID, nil, nil, nil, false}
+		nextArgs = []any{&postUserID, ([]uuid.UUID)(nil), &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID, nil, nil, nil, false}
 	}
 
 	return []listMethod{
@@ -103,8 +103,8 @@ func popularWithArgs(name, query string, method popularFunc, withTiers bool) []l
 	nextArgs := []any{&postUserID, &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID}
 
 	if withTiers {
-		firstArgs = append(firstArgs, ([]uuid.UUID)(nil))
-		nextArgs = append(nextArgs, ([]uuid.UUID)(nil))
+		firstArgs = []any{&postUserID, ([]uuid.UUID)(nil), noLikes, noTime, noID, nil, nil, nil, false}
+		nextArgs = []any{&postUserID, ([]uuid.UUID)(nil), &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID, nil, nil, nil, false}
 	}
 
 	return []listMethod{
@@ -130,14 +130,14 @@ func userTimed(name, query string, method userTimedFunc) []listMethod {
 	return []listMethod{
 		{
 			name: name + "/first page", query: query,
-			args: []any{&postUserID, postAuthorID, noTime, noID, ([]uuid.UUID)(nil), pageLimit},
+			args: []any{&postUserID, ([]uuid.UUID)(nil), postAuthorID, noTime, noID, pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, postAuthorID, nil, nil, pageLimit)
 			},
 		},
 		{
 			name: name + "/next page", query: query,
-			args: []any{&postUserID, postAuthorID, &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID, ([]uuid.UUID)(nil), pageLimit},
+			args: []any{&postUserID, ([]uuid.UUID)(nil), postAuthorID, &timedCursor.PublishedOrUpdatedAt, &timedCursor.PostID, pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, postAuthorID, timedCursor, nil, pageLimit)
 			},
@@ -150,14 +150,14 @@ func userPopular(name, query string, method userPopularFunc) []listMethod {
 	return []listMethod{
 		{
 			name: name + "/first page", query: query,
-			args: []any{&postUserID, postAuthorID, noLikes, noTime, noID, ([]uuid.UUID)(nil), pageLimit},
+			args: []any{&postUserID, ([]uuid.UUID)(nil), postAuthorID, noLikes, noTime, noID, pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, postAuthorID, nil, nil, pageLimit)
 			},
 		},
 		{
 			name: name + "/next page", query: query,
-			args: []any{&postUserID, postAuthorID, &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID, ([]uuid.UUID)(nil), pageLimit},
+			args: []any{&postUserID, ([]uuid.UUID)(nil), postAuthorID, &popularCursor.Likes, &popularCursor.PublishedAt, &popularCursor.PostID, pageLimit},
 			call: func(r *Repository) ([]*dto.PostPreview, error) {
 				return method(r)(ctx, &postUserID, postAuthorID, popularCursor, nil, pageLimit)
 			},
@@ -167,7 +167,7 @@ func userPopular(name, query string, method userPopularFunc) []listMethod {
 
 func expectAvailablePost(pool pgxmock.PgxPoolIface, authorID uuid.UUID) {
 	pool.ExpectBeginTx(likeTxOptions)
-	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).
+	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, ([]uuid.UUID)(nil), postID).
 		WillReturnRows(pgxmock.NewRows(authorIDColumn).AddRow(authorID))
 }
 

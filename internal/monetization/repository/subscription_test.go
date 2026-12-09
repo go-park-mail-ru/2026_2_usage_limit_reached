@@ -957,6 +957,9 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment(t *testing.T) {
 	}
 
 	repoExpectBegin(pool)
+	pool.ExpectExec("pg_advisory_xact_lock\\(hashtextextended\\(\\$1, 0\\)\\)").
+		WithArgs("subscription:" + readerID.String() + ":" + authorID.String()).
+		WillReturnResult(pgxmock.NewResult("SELECT", 1))
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		readerID,
 		req.RequestKey,
@@ -1077,6 +1080,9 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 	periodEndsAt := repoTestTime.AddDate(0, 0, billingPlanIntervalCount30)
 
 	repoExpectBegin(pool)
+	pool.ExpectExec("pg_advisory_xact_lock\\(hashtextextended\\(\\$1, 0\\)\\)").
+		WithArgs("subscription:" + req.ReaderID.String() + ":" + req.AuthorID.String()).
+		WillReturnResult(pgxmock.NewResult("SELECT", 1))
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.ReaderID,
 		req.RequestKey,

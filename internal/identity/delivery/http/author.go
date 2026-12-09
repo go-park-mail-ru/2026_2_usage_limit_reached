@@ -54,17 +54,16 @@ func (h *AuthorHandler) SearchAuthors(w http.ResponseWriter, r *http.Request) {
 		Query:      strings.TrimSpace(params.Get(authorQueryField)),
 		Categories: normalizeCategories(params[authorCategoryField]),
 	}
-	if err := req.Validate(h.validator); err != nil {
-		handleError(ctx, h.logger, w, "search authors", fmt.Errorf("invalid request: %w", err))
-		return
-	}
-
 	cur, err := AuthorSearchCursor.Decode(params.Get(authorCursorField))
 	if err != nil {
 		handleError(ctx, h.logger, w, "search authors", fmt.Errorf("decode cursor: %w: %w", validator.ErrValidation, err))
 		return
 	}
 	req.Cursor = cur
+	if err := req.Validate(h.validator); err != nil {
+		handleError(ctx, h.logger, w, "search authors", fmt.Errorf("invalid request: %w", err))
+		return
+	}
 
 	page, err := h.authors.SearchAuthors(ctx, req)
 	if err != nil {

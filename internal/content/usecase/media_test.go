@@ -191,6 +191,17 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 		require.ErrorIs(t, err, postusecase.ErrValidation)
 	})
 
+	t.Run("filename contains null byte", func(t *testing.T) {
+		t.Parallel()
+
+		uc := newMediaTestUsecase(t, mock_content_usecase.NewMockRepository(t), nil, defaultTestLimits())
+		data := pngFile(t)
+
+		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "file\x00name.png"))
+
+		require.ErrorIs(t, err, postusecase.ErrValidation)
+	})
+
 	t.Run("unsupported content", func(t *testing.T) {
 		t.Parallel()
 

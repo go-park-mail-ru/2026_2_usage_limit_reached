@@ -85,7 +85,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := req.Validate(); err != nil {
+	if err := req.Validate(h.validator); err != nil {
 		handleError(r.Context(), h.logger, w, "login", err)
 		return
 	}

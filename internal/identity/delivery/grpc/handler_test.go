@@ -165,6 +165,15 @@ func TestGetUserByUsernameEmpty(t *testing.T) {
 	}
 }
 
+func TestGetUserByUsernameRejectsNullByte(t *testing.T) {
+	client := newTestClient(t, stubIdentity{})
+
+	_, err := client.GetUserByUsername(context.Background(), &identitypb.GetUserByUsernameRequest{Username: "user\x00name"})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("code = %v", status.Code(err))
+	}
+}
+
 func TestVerifyToken(t *testing.T) {
 	manager, err := jwt.NewJWTManager(jwt.JWTConfig{
 		Secret:   strings.Repeat("a", 32),

@@ -30,7 +30,7 @@ func newRouter(t *testing.T) (*mux.Router, *mock_delivery_http.MockMonetizationU
 	httprouter.RegisterRoutes(router, router, httprouter.Router{
 		Donation:     donationHandler,
 		Subscription: subscriptionHandler,
-	})
+	}, 3*time.Second)
 	return router, uc
 }
 

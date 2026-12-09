@@ -251,7 +251,7 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, t
 					WHERE pb.media_id = m.id
 						AND p.status = 'published'
 						AND ` + livePostExpr + `
-						AND ` + visibleExpr() + `
+						AND ` + visiblePostExpr + `
 				)
 				OR EXISTS (
 					SELECT 1

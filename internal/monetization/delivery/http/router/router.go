@@ -2,7 +2,9 @@ package router
 
 import (
 	"net/http"
+	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/gorilla/mux"
 )
 
@@ -25,18 +27,22 @@ type Router struct {
 	Subscription SubscriptionHandler
 }
 
-func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
-	private.HandleFunc("/authors/{author_id}/donations", deps.Donation.SendDonation).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/profile/me/donations/sent", deps.Donation.GetMySentDonations).Methods(http.MethodGet, http.MethodOptions)
-	private.HandleFunc("/profile/me/donations/received", deps.Donation.GetMyReceivedDonations).Methods(http.MethodGet, http.MethodOptions)
+func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router, requestTimeout time.Duration) {
+	register(private, "/authors/{author_id}/donations", requestTimeout, deps.Donation.SendDonation, http.MethodPost, http.MethodOptions)
+	register(private, "/profile/me/donations/sent", requestTimeout, deps.Donation.GetMySentDonations, http.MethodGet, http.MethodOptions)
+	register(private, "/profile/me/donations/received", requestTimeout, deps.Donation.GetMyReceivedDonations, http.MethodGet, http.MethodOptions)
 
 	if deps.Subscription == nil {
 		return
 	}
 
-	public.HandleFunc("/authors/{author_id}/subscription-options", deps.Subscription.GetSubscriptionOptions).Methods(http.MethodGet, http.MethodOptions)
-	private.HandleFunc("/profile/me/tiers", deps.Subscription.GetMySubscriptionTiers).Methods(http.MethodGet, http.MethodOptions)
-	private.HandleFunc("/profile/me/tiers", deps.Subscription.CreateSubscriptionTier).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/profile/me/tiers/{id}", deps.Subscription.UpdateSubscriptionTier).Methods(http.MethodPatch, http.MethodOptions)
-	private.HandleFunc("/authors/{author_id}/subscriptions", deps.Subscription.CreateSubscription).Methods(http.MethodPost, http.MethodOptions)
+	register(public, "/authors/{author_id}/subscription-options", requestTimeout, deps.Subscription.GetSubscriptionOptions, http.MethodGet, http.MethodOptions)
+	register(private, "/profile/me/tiers", requestTimeout, deps.Subscription.GetMySubscriptionTiers, http.MethodGet, http.MethodOptions)
+	register(private, "/profile/me/tiers", requestTimeout, deps.Subscription.CreateSubscriptionTier, http.MethodPost, http.MethodOptions)
+	register(private, "/profile/me/tiers/{id}", requestTimeout, deps.Subscription.UpdateSubscriptionTier, http.MethodPatch, http.MethodOptions)
+	register(private, "/authors/{author_id}/subscriptions", requestTimeout, deps.Subscription.CreateSubscription, http.MethodPost, http.MethodOptions)
+}
+
+func register(router *mux.Router, path string, timeout time.Duration, handler http.HandlerFunc, methods ...string) {
+	router.Handle(path, middleware.WithContextTimeout(timeout, handler)).Methods(methods...)
 }

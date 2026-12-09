@@ -117,6 +117,23 @@ func TestGetUsers(t *testing.T) {
 	}
 }
 
+func TestGetUsersPropagatesClientDeadline(t *testing.T) {
+	client := newTestClient(t, stubIdentity{
+		getUsers: func(ctx context.Context, _ []uuid.UUID) ([]*dto.UserInfo, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+
+	_, err := client.GetUsers(ctx, &identitypb.GetUsersRequest{Ids: []string{uuid.NewString()}})
+	if status.Code(err) != codes.DeadlineExceeded {
+		t.Fatalf("code = %v, want %v", status.Code(err), codes.DeadlineExceeded)
+	}
+}
+
 func TestGetUserByUsername(t *testing.T) {
 	userID := uuid.New()
 

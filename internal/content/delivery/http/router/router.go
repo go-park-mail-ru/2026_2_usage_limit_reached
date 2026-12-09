@@ -2,7 +2,9 @@ package router
 
 import (
 	"net/http"
+	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/gorilla/mux"
 )
 
@@ -29,18 +31,22 @@ type Router struct {
 	Attachments AttachmentsHandler
 }
 
-func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
-	public.HandleFunc("/feed", deps.Post.Feed).Methods(http.MethodGet, http.MethodOptions)
-	public.HandleFunc("/posts/{id}", deps.Post.ViewPost).Methods(http.MethodGet, http.MethodOptions)
-	public.HandleFunc("/users/{username}/posts", deps.Post.UserPosts).Methods(http.MethodGet, http.MethodOptions)
-	public.HandleFunc("/attachments/{id}", deps.Attachments.GetAttachment).Methods(http.MethodGet, http.MethodHead, http.MethodOptions)
+func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router, requestTimeout, fileTransferTimeout time.Duration) {
+	register(public, "/feed", requestTimeout, deps.Post.Feed, http.MethodGet, http.MethodOptions)
+	register(public, "/posts/{id}", requestTimeout, deps.Post.ViewPost, http.MethodGet, http.MethodOptions)
+	register(public, "/users/{username}/posts", requestTimeout, deps.Post.UserPosts, http.MethodGet, http.MethodOptions)
+	register(public, "/attachments/{id}", fileTransferTimeout, deps.Attachments.GetAttachment, http.MethodGet, http.MethodHead, http.MethodOptions)
 
-	private.HandleFunc("/profile/me/posts", deps.Post.MyPosts).Methods(http.MethodGet, http.MethodOptions)
-	private.HandleFunc("/profile/me/drafts", deps.Post.MyDrafts).Methods(http.MethodGet, http.MethodOptions)
-	private.HandleFunc("/posts", deps.Post.NewPost).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/posts/{id}", deps.Post.EditPost).Methods(http.MethodPut, http.MethodOptions)
-	private.HandleFunc("/posts/{id}", deps.Post.DeletePost).Methods(http.MethodDelete, http.MethodOptions)
-	private.HandleFunc("/posts/{id}/like", deps.Post.LikePost).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/posts/{id}/like", deps.Post.UnlikePost).Methods(http.MethodDelete, http.MethodOptions)
-	private.HandleFunc("/attachments", deps.Attachments.UploadAttachment).Methods(http.MethodPost, http.MethodOptions)
+	register(private, "/profile/me/posts", requestTimeout, deps.Post.MyPosts, http.MethodGet, http.MethodOptions)
+	register(private, "/profile/me/drafts", requestTimeout, deps.Post.MyDrafts, http.MethodGet, http.MethodOptions)
+	register(private, "/posts", requestTimeout, deps.Post.NewPost, http.MethodPost, http.MethodOptions)
+	register(private, "/posts/{id}", requestTimeout, deps.Post.EditPost, http.MethodPut, http.MethodOptions)
+	register(private, "/posts/{id}", requestTimeout, deps.Post.DeletePost, http.MethodDelete, http.MethodOptions)
+	register(private, "/posts/{id}/like", requestTimeout, deps.Post.LikePost, http.MethodPost, http.MethodOptions)
+	register(private, "/posts/{id}/like", requestTimeout, deps.Post.UnlikePost, http.MethodDelete, http.MethodOptions)
+	register(private, "/attachments", fileTransferTimeout, deps.Attachments.UploadAttachment, http.MethodPost, http.MethodOptions)
+}
+
+func register(router *mux.Router, path string, timeout time.Duration, handler http.HandlerFunc, methods ...string) {
+	router.Handle(path, middleware.WithContextTimeout(timeout, handler)).Methods(methods...)
 }

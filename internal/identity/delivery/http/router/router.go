@@ -2,7 +2,9 @@ package router
 
 import (
 	"net/http"
+	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/gorilla/mux"
 )
 
@@ -36,17 +38,21 @@ type Router struct {
 	Author  AuthorHandler
 }
 
-func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
-	public.HandleFunc("/signup", deps.Auth.Register).Methods(http.MethodPost, http.MethodOptions)
-	public.HandleFunc("/login", deps.Auth.Login).Methods(http.MethodPost, http.MethodOptions)
-	public.HandleFunc("/csrf", deps.CSRF.GetToken).Methods(http.MethodGet, http.MethodOptions)
-	public.HandleFunc("/users/{username}", deps.Profile.GetPublicProfile).Methods(http.MethodGet, http.MethodOptions)
-	public.HandleFunc("/authors", deps.Author.SearchAuthors).Methods(http.MethodGet, http.MethodOptions)
+func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router, requestTimeout, fileTransferTimeout time.Duration) {
+	register(public, "/signup", requestTimeout, deps.Auth.Register, http.MethodPost, http.MethodOptions)
+	register(public, "/login", requestTimeout, deps.Auth.Login, http.MethodPost, http.MethodOptions)
+	register(public, "/csrf", requestTimeout, deps.CSRF.GetToken, http.MethodGet, http.MethodOptions)
+	register(public, "/users/{username}", requestTimeout, deps.Profile.GetPublicProfile, http.MethodGet, http.MethodOptions)
+	register(public, "/authors", requestTimeout, deps.Author.SearchAuthors, http.MethodGet, http.MethodOptions)
 
-	private.HandleFunc("/logout", deps.Auth.Logout).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/profile/me", deps.Profile.GetMe).Methods(http.MethodGet, http.MethodOptions)
-	private.HandleFunc("/profile/me", deps.Profile.UpdateMyProfile).Methods(http.MethodPut, http.MethodOptions)
-	private.HandleFunc("/profile/me/avatar", deps.Profile.UploadAvatar).Methods(http.MethodPut, http.MethodOptions)
-	private.HandleFunc("/profile/me/avatar", deps.Profile.DeleteAvatar).Methods(http.MethodDelete, http.MethodOptions)
-	private.HandleFunc("/authors", deps.Author.BecomeAuthor).Methods(http.MethodPost, http.MethodOptions)
+	register(private, "/logout", requestTimeout, deps.Auth.Logout, http.MethodPost, http.MethodOptions)
+	register(private, "/profile/me", requestTimeout, deps.Profile.GetMe, http.MethodGet, http.MethodOptions)
+	register(private, "/profile/me", requestTimeout, deps.Profile.UpdateMyProfile, http.MethodPut, http.MethodOptions)
+	register(private, "/profile/me/avatar", fileTransferTimeout, deps.Profile.UploadAvatar, http.MethodPut, http.MethodOptions)
+	register(private, "/profile/me/avatar", requestTimeout, deps.Profile.DeleteAvatar, http.MethodDelete, http.MethodOptions)
+	register(private, "/authors", requestTimeout, deps.Author.BecomeAuthor, http.MethodPost, http.MethodOptions)
+}
+
+func register(router *mux.Router, path string, timeout time.Duration, handler http.HandlerFunc, methods ...string) {
+	router.Handle(path, middleware.WithContextTimeout(timeout, handler)).Methods(methods...)
 }

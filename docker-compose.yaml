@@ -2,20 +2,22 @@ services:
   db:
     image: postgres:16-alpine
     container_name: postgres
-    ports:
-      - "127.0.0.1:5432:5432"
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
       start_period: 60s
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./deployments/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./deployments/postgres/conf.d:/etc/postgresql/conf.d:ro
+      - ./deployments/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
 
   db_migrate:
     image: migrate/migrate
@@ -236,3 +238,9 @@ volumes:
     seaweedfsdata:
     prometheusdata:
     grafanadata:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

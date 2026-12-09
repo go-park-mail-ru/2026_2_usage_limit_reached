@@ -508,10 +508,10 @@ func TestRepository_GetNewPosts_AccessibleOnly(t *testing.T) {
 	require.Empty(t, got)
 }
 
-func TestVisibleExprHandlesAnonymousViewer(t *testing.T) {
+func TestVisiblePostExprHandlesAnonymousViewer(t *testing.T) {
 	t.Parallel()
 
-	expr := visibleExpr()
+	expr := visiblePostExpr
 
 	require.Contains(t, expr, "COALESCE(p.author_id = $1, false)")
 	require.Contains(t, expr, "COALESCE(COALESCE(active_stage.subscription_type_id, pa.subscription_type_id) = ANY($2::uuid[]), false)")

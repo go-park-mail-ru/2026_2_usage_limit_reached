@@ -3,6 +3,8 @@ identity:
     port: "8081"
     read_header_timeout: 5s
     shutdown_timeout: 5s
+    request_timeout: 3s
+    file_transfer_timeout: 5m
   grpc:
     port: "50051"
     shutdown_timeout: 5s
@@ -12,6 +14,7 @@ metrics:
   path: /metrics
 
 postgres:
+  application_name: identity
   host: db
   port: 5432
   user: patreon

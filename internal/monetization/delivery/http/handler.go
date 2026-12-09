@@ -12,6 +12,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	donationusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/authn"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
 )
 
@@ -38,6 +39,8 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	logError(ctx, logger, action, err)
 
 	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, authn.ErrUnavailable):
+		response.ErrorServiceUnavailable(w)
 	case errors.Is(err, dto.ErrInvalidTierName):
 		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_name"})
 	case errors.Is(err, models.ErrSubscriptionTierNameTaken):

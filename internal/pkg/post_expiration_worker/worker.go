@@ -13,14 +13,16 @@ type ExpiredPostRepository interface {
 }
 
 type Config struct {
-	Interval  time.Duration
-	BatchSize int
+	Interval         time.Duration `mapstructure:"interval"`
+	BatchSize        int           `mapstructure:"batch_size"`
+	IterationTimeout time.Duration `mapstructure:"iteration_timeout"`
 }
 
 func DefaultConfig() Config {
 	return Config{
-		Interval:  30 * time.Second,
-		BatchSize: 100,
+		Interval:         30 * time.Second,
+		BatchSize:        100,
+		IterationTimeout: 3 * time.Second,
 	}
 }
 
@@ -33,12 +35,15 @@ func (c Config) Validate() error {
 	if c.BatchSize <= 0 {
 		errs = append(errs, fmt.Errorf("post expiration worker: batch_size must be positive, got %d", c.BatchSize))
 	}
+	if c.IterationTimeout <= 0 {
+		errs = append(errs, fmt.Errorf("post expiration worker: iteration_timeout must be positive, got %s", c.IterationTimeout))
+	}
 
 	return errors.Join(errs...)
 }
 
-func RunExpirationWorker(ctx context.Context, repo ExpiredPostRepository, logger *slog.Logger) {
-	runExpirationWorker(ctx, repo, logger, DefaultConfig())
+func RunExpirationWorker(ctx context.Context, repo ExpiredPostRepository, cfg Config, logger *slog.Logger) {
+	runExpirationWorker(ctx, repo, logger, cfg)
 }
 
 func runExpirationWorker(ctx context.Context, repo ExpiredPostRepository, logger *slog.Logger, cfg Config) {
@@ -49,7 +54,9 @@ func runExpirationWorker(ctx context.Context, repo ExpiredPostRepository, logger
 		total := 0
 
 		for ctx.Err() == nil {
-			count, err := repo.DraftExpiredPosts(ctx, cfg.BatchSize)
+			iterationCtx, cancel := context.WithTimeout(ctx, cfg.IterationTimeout)
+			count, err := repo.DraftExpiredPosts(iterationCtx, cfg.BatchSize)
+			cancel()
 			if err != nil {
 				if ctx.Err() == nil {
 					logger.ErrorContext(ctx, "failed to draft expired posts", "error", err)

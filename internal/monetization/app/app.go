@@ -91,7 +91,7 @@ func Run(configPath string) error {
 	httprouter.RegisterRoutes(public, private, httprouter.Router{
 		Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
 		Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
-	})
+	}, cfg.Monetization.HTTP.RequestTimeout)
 
 	httpSrv, err := httpserver.New(cfg.Monetization.HTTP, appLogger)
 	if err != nil {

@@ -138,6 +138,12 @@ func (h *Handler) toStatus(ctx context.Context, action string, err error) error 
 	}
 
 	h.logError(ctx, action, err)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return status.Error(codes.DeadlineExceeded, "deadline exceeded")
+	}
+	if errors.Is(err, context.Canceled) {
+		return status.Error(codes.Canceled, "request canceled")
+	}
 	return status.Error(codes.Internal, "internal error")
 }
 

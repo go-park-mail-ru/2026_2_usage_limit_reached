@@ -98,7 +98,7 @@ func Run(configPath string) error {
 		Profile: identityhttp.NewProfileHandler(identityUc, valid, appLogger),
 		CSRF:    identityhttp.NewCSRFHandler(csrfManager, appLogger),
 		Author:  identityhttp.NewAuthorHandler(identityUc, valid, appLogger),
-	})
+	}, cfg.Identity.HTTP.RequestTimeout, cfg.Identity.HTTP.FileTransferTimeout)
 
 	httpSrv, err := httpserver.New(cfg.Identity.HTTP, appLogger)
 	if err != nil {

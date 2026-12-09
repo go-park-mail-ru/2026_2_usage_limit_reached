@@ -14,16 +14,20 @@ import (
 )
 
 type HTTPConfig struct {
-	Port              string        `mapstructure:"port"`
-	ReadHeaderTimeout time.Duration `mapstructure:"read_header_timeout"`
-	ShutdownTimeout   time.Duration `mapstructure:"shutdown_timeout"`
+	Port                string        `mapstructure:"port"`
+	ReadHeaderTimeout   time.Duration `mapstructure:"read_header_timeout"`
+	ShutdownTimeout     time.Duration `mapstructure:"shutdown_timeout"`
+	RequestTimeout      time.Duration `mapstructure:"request_timeout"`
+	FileTransferTimeout time.Duration `mapstructure:"file_transfer_timeout"`
 }
 
 func DefaultConfig() HTTPConfig {
 	return HTTPConfig{
-		Port:              "8080",
-		ReadHeaderTimeout: 5 * time.Second,
-		ShutdownTimeout:   5 * time.Second,
+		Port:                "8080",
+		ReadHeaderTimeout:   5 * time.Second,
+		ShutdownTimeout:     5 * time.Second,
+		RequestTimeout:      3 * time.Second,
+		FileTransferTimeout: 5 * time.Minute,
 	}
 }
 
@@ -37,6 +41,16 @@ func (c HTTPConfig) Validate() error {
 	}
 	if c.ShutdownTimeout <= 0 {
 		errs = append(errs, fmt.Errorf("httpserver: shutdown_timeout must be positive, got %s", c.ShutdownTimeout))
+	}
+	if c.RequestTimeout <= 0 {
+		errs = append(errs, fmt.Errorf("httpserver: request_timeout must be positive, got %s", c.RequestTimeout))
+	}
+	if c.FileTransferTimeout <= c.RequestTimeout {
+		errs = append(errs, fmt.Errorf(
+			"httpserver: file_transfer_timeout (%s) must be greater than request_timeout (%s)",
+			c.FileTransferTimeout,
+			c.RequestTimeout,
+		))
 	}
 	return errors.Join(errs...)
 }

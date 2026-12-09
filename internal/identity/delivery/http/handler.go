@@ -31,6 +31,8 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	logError(ctx, logger, action, err)
 
 	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		response.ErrorServiceUnavailable(w)
 	case errors.Is(err, validator.ErrValidation):
 		response.ErrorBadRequest(w)
 	case errors.Is(err, identityuc.ErrRegistrationFailed):

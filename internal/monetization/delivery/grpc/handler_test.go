@@ -205,7 +205,7 @@ func TestCheckAccessUsecaseErrors(t *testing.T) {
 		code codes.Code
 	}{
 		{name: "validation", err: monetizationuc.ErrValidation, code: codes.InvalidArgument},
-		{name: "internal", err: context.DeadlineExceeded, code: codes.Internal},
+		{name: "deadline exceeded", err: context.DeadlineExceeded, code: codes.DeadlineExceeded},
 	}
 
 	for _, tt := range tests {

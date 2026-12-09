@@ -30,7 +30,7 @@ func newRouter(t *testing.T) (*mux.Router, *mock_delivery_http.MockContentUsecas
 	httprouter.RegisterRoutes(router, router, httprouter.Router{
 		Post:        postHandler,
 		Attachments: attachmentsHandler,
-	})
+	}, 3*time.Second, 5*time.Minute)
 	return router, uc
 }
 

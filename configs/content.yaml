@@ -3,6 +3,12 @@ content:
     port: "8082"
     read_header_timeout: 5s
     shutdown_timeout: 5s
+    request_timeout: 3s
+    file_transfer_timeout: 5m
+  expiration_worker:
+    interval: 30s
+    batch_size: 100
+    iteration_timeout: 3s
 
 metrics:
   port: "9102"
@@ -17,6 +23,7 @@ monetization:
   timeout: 1s
 
 postgres:
+  application_name: content
   host: db
   port: 5432
   user: patreon

@@ -27,6 +27,7 @@ type PostgresConfig struct {
 	Password        string        `mapstructure:"password"`
 	DB              string        `mapstructure:"db"`
 	SSLMode         string        `mapstructure:"sslmode"`
+	ApplicationName string        `mapstructure:"application_name"`
 	MinConns        int           `mapstructure:"min_conns"`
 	MaxConns        int           `mapstructure:"max_conns"`
 	MaxConnLifetime time.Duration `mapstructure:"max_conn_lifetime"`
@@ -38,6 +39,7 @@ func DefaultConfig() PostgresConfig {
 		Host:            "postgres",
 		Port:            5432,
 		SSLMode:         "disable",
+		ApplicationName: "app",
 		MinConns:        0,
 		MaxConns:        10,
 		MaxConnLifetime: time.Hour,
@@ -47,11 +49,14 @@ func DefaultConfig() PostgresConfig {
 
 func (c PostgresConfig) DSN() string {
 	u := url.URL{
-		Scheme:   "postgres",
-		User:     url.UserPassword(c.User, c.Password),
-		Host:     net.JoinHostPort(c.Host, strconv.Itoa(c.Port)),
-		Path:     "/" + c.DB,
-		RawQuery: url.Values{"sslmode": {c.SSLMode}}.Encode(),
+		Scheme: "postgres",
+		User:   url.UserPassword(c.User, c.Password),
+		Host:   net.JoinHostPort(c.Host, strconv.Itoa(c.Port)),
+		Path:   "/" + c.DB,
+		RawQuery: url.Values{
+			"sslmode":          {c.SSLMode},
+			"application_name": {c.ApplicationName},
+		}.Encode(),
 	}
 	return u.String()
 }
@@ -72,6 +77,9 @@ func (c PostgresConfig) Validate() error {
 	}
 	if c.DB == "" {
 		errs = append(errs, errors.New("postgres: db must not be empty"))
+	}
+	if c.ApplicationName == "" {
+		errs = append(errs, errors.New("postgres: application_name must not be empty"))
 	}
 	if c.MinConns < 0 {
 		errs = append(errs, fmt.Errorf("postgres: min_conns must be >= 0, got %d", c.MinConns))

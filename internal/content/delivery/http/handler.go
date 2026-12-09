@@ -10,7 +10,9 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	contentusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/authn"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
 	"github.com/google/uuid"
 )
@@ -72,6 +74,10 @@ func applyPreviewCoverURLs(base string, posts []*dto.PostPreview) {
 func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter, action string, err error) {
 	logError(ctx, logger, action, err)
 	switch {
+	case errors.Is(err, context.DeadlineExceeded),
+		errors.Is(err, authn.ErrUnavailable),
+		errors.Is(err, monetizationcontracts.ErrUnavailable):
+		response.ErrorServiceUnavailable(w)
 	case errors.Is(err, contentusecase.ErrConflict):
 		response.ErrorConflict(w)
 	case errors.Is(err, contentusecase.ErrForbidden):

@@ -35,6 +35,8 @@ func run(configPath string, batchSize int) error {
 	if err != nil {
 		return err
 	}
+	cfg.Postgres.MaxConns = 2
+	cfg.Postgres.ApplicationName = "post-search-backfill"
 
 	appLogger := logger.New(cfg.Log)
 

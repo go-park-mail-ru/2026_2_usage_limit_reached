@@ -86,7 +86,7 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 }
 
 func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error) {
-	visible := visibleExpr()
+	visible := visiblePostExpr
 
 	query := `
 		SELECT p.id, p.author_id, p.title,
@@ -333,7 +333,7 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 }
 
 func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
-	visible := visibleExpr()
+	visible := visiblePostExpr
 
 	query := `
 		WITH page AS (
@@ -394,7 +394,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 }
 
 func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
-	visible := visibleExpr()
+	visible := visiblePostExpr
 
 	query := `
 		WITH page AS (
@@ -455,7 +455,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 }
 
 func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.PopularPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
-	visible := visibleExpr()
+	visible := visiblePostExpr
 
 	query := `
 		WITH page AS (
@@ -521,10 +521,6 @@ const livePostExpr = `(p.publication_ends_at IS NULL OR p.publication_ends_at > 
 const activeTierExpr = `COALESCE(active_stage.subscription_type_id, pa.subscription_type_id)`
 
 const visiblePostExpr = `(COALESCE(p.author_id = $1, false) OR ` + activeTierExpr + ` IS NULL OR COALESCE(` + activeTierExpr + ` = ANY($2::uuid[]), false))`
-
-func visibleExpr() string {
-	return visiblePostExpr
-}
 
 type feedOrder uint8
 
@@ -710,17 +706,15 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, order feedOrder, filte
 	case feedOrderNewest:
 		query = newFeedQuery
 		args = append(args, cursor.publishedAt, cursor.postID)
-		args = append(args, buildFeedFilters(filters)...)
 	case feedOrderOldest:
 		query = oldFeedQuery
 		args = append(args, cursor.publishedAt, cursor.postID)
-		args = append(args, buildFeedFilters(filters)...)
 	case feedOrderPopular:
 		query = popularFeedQuery
 		args = append(args, cursor.likes, cursor.publishedAt, cursor.postID)
-		args = append(args, buildFeedFilters(filters)...)
 	}
 
+	args = append(args, buildFeedFilters(filters)...)
 	args = append(args, limit)
 	return query, args
 }
@@ -998,7 +992,7 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 		WHERE p.id = $3
 			AND p.status = 'published'
 			AND ` + livePostExpr + `
-			AND ` + visibleExpr() + `
+			AND ` + visiblePostExpr + `
 		FOR KEY SHARE OF p`
 	const insertLike = `
 		INSERT INTO post_like (post_id, user_id)

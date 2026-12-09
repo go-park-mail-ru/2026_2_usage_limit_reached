@@ -106,7 +106,7 @@ func Run(configPath string) error {
 	httprouter.RegisterRoutes(public, private, httprouter.Router{
 		Post:        contenthttp.NewPostHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 		Attachments: contenthttp.NewAttachmentsHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
-	})
+	}, cfg.Content.HTTP.RequestTimeout, cfg.Content.HTTP.FileTransferTimeout)
 
 	httpSrv, err := httpserver.New(cfg.Content.HTTP, appLogger)
 	if err != nil {
@@ -136,7 +136,7 @@ func Run(configPath string) error {
 	})
 
 	g.Go(func() error {
-		postexpirationworker.RunExpirationWorker(gctx, postRepo, appLogger)
+		postexpirationworker.RunExpirationWorker(gctx, postRepo, cfg.Content.ExpirationWorker, appLogger)
 		return nil
 	})
 

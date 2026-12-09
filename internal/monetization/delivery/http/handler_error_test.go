@@ -42,6 +42,7 @@ func TestHandleError_MapsSubscriptionErrors(t *testing.T) {
 		{name: "post access changed", err: errors.Join(usecase.ErrConflict, models.ErrSubscriptionPostAccessChanged), wantStatus: http.StatusConflict, wantError: "post_access_changed"},
 		{name: "request key conflict", err: errors.Join(usecase.ErrConflict, models.ErrIdempotencyKeyReused), wantStatus: http.StatusConflict, wantError: "request_key_conflict"},
 		{name: "generic conflict remains unchanged", err: usecase.ErrConflict, wantStatus: http.StatusConflict, wantError: "conflict"},
+		{name: "deadline exceeded", err: context.DeadlineExceeded, wantStatus: http.StatusServiceUnavailable, wantError: "service unavailable"},
 	}
 
 	for _, tt := range tests {

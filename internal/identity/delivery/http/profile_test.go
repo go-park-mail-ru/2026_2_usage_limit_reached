@@ -60,7 +60,7 @@ func newRouter(t *testing.T, uc handlers.IdentityUsecase, userID uuid.UUID) *mux
 		Profile: profileHandler,
 		CSRF:    csrfHandler,
 		Author:  authorHandler,
-	})
+	}, 3*time.Second, 5*time.Minute)
 
 	return router
 }

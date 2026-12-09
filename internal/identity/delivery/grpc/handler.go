@@ -38,8 +38,7 @@ func (h *Handler) GetUsers(ctx context.Context, req *identitypb.GetUsersRequest)
 
 	users, err := h.identity.GetUsers(ctx, ids)
 	if err != nil {
-		h.logError(ctx, "get users", err)
-		return nil, status.Error(codes.Internal, "internal error")
+		return nil, h.toStatus(ctx, "get users", err)
 	}
 
 	return newGetUsersResponse(users), nil
@@ -56,8 +55,7 @@ func (h *Handler) GetUserByUsername(ctx context.Context, req *identitypb.GetUser
 			return nil, status.Error(codes.NotFound, "user not found")
 		}
 
-		h.logError(ctx, "get user by username", err)
-		return nil, status.Error(codes.Internal, "internal error")
+		return nil, h.toStatus(ctx, "get user by username", err)
 	}
 
 	if user == nil {
@@ -73,7 +71,13 @@ func (h *Handler) VerifyToken(ctx context.Context, req *identitypb.VerifyTokenRe
 	}
 
 	user, err := h.identity.VerifyToken(ctx, req.GetToken())
-	if err != nil || user == nil || user.ID == uuid.Nil {
+	if err != nil {
+		if errors.Is(err, identityuc.ErrInvalidToken) {
+			return nil, status.Error(codes.Unauthenticated, "invalid token")
+		}
+		return nil, h.toStatus(ctx, "verify token", err)
+	}
+	if user == nil || user.ID == uuid.Nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid token")
 	}
 
@@ -81,6 +85,20 @@ func (h *Handler) VerifyToken(ctx context.Context, req *identitypb.VerifyTokenRe
 		UserId: user.ID.String(),
 		Role:   user.Role,
 	}, nil
+}
+
+func (h *Handler) toStatus(ctx context.Context, action string, err error) error {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		h.logError(ctx, action, err)
+		return status.Error(codes.DeadlineExceeded, "deadline exceeded")
+	case errors.Is(err, context.Canceled):
+		h.logError(ctx, action, err)
+		return status.Error(codes.Canceled, "request canceled")
+	default:
+		h.logError(ctx, action, err)
+		return status.Error(codes.Internal, "internal error")
+	}
 }
 
 func (h *Handler) logError(ctx context.Context, action string, err error) {

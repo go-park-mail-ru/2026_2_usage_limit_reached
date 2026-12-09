@@ -15,7 +15,6 @@ postgres:
   host: db
   port: 5432
   user: patreon
-  password: database_password
   db: patreon
   sslmode: disable
   min_conns: 0
@@ -25,8 +24,6 @@ postgres:
 
 s3:
   endpoint: http://seaweedfs:8333
-  access_key: s3_access_key
-  secret_key: s3_secret_key
   bucket: media
   public_path: /media
 
@@ -35,10 +32,8 @@ log:
   format: text
 
 jwt:
-  secret: dev-secret-string-with-at-least-32-symbols
 
 csrf:
-  secret: dev-csrf-secret-string-with-at-least-32-symbols
 
 cors:
   allowed_origins:

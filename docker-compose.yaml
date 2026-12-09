@@ -4,12 +4,10 @@ services:
     container_name: postgres
     ports:
       - "127.0.0.1:5432:5432"
-    env_file:
-      - .env
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -21,14 +19,33 @@ services:
 
   db_migrate:
     image: migrate/migrate
-    env_file:
-      - .env
     depends_on:
       db:
         condition: service_healthy
+    environment:
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:?set MIGRATE_DATABASE_URL in .env}
     volumes:
       - ./database/migrations:/migrations
-    command: ["-path=/migrations", "-database=${MIGRATE_DATABASE_URL}", "up"]
+    command: ["-path=/migrations", "-database=${MIGRATE_DATABASE_URL:?set MIGRATE_DATABASE_URL in .env}", "up"]
+    restart: "no"
+
+  db_grants:
+    image: postgres:16-alpine
+    depends_on:
+      db_migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGDATABASE: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      IDENTITY_APP_PASSWORD: ${IDENTITY_APP_PASSWORD:?set IDENTITY_APP_PASSWORD in .env}
+      CONTENT_APP_PASSWORD: ${CONTENT_APP_PASSWORD:?set CONTENT_APP_PASSWORD in .env}
+      MONETIZATION_APP_PASSWORD: ${MONETIZATION_APP_PASSWORD:?set MONETIZATION_APP_PASSWORD in .env}
+    volumes:
+      - ./database/admin:/database/admin:ro
+    command: ["psql", "--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-f", "/database/admin/roles.sql"]
     restart: "no"
 
   post-search-backfill:
@@ -37,12 +54,22 @@ services:
       dockerfile: deployments/content/Dockerfile
     entrypoint: ["/app/backfill-search-text"]
     command: ["--config-file", "/etc/app/config.yaml"]
-    env_file:
-      - .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: content_app
+      POSTGRES_PASSWORD: ${CONTENT_APP_PASSWORD:?set CONTENT_APP_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_SSLMODE: disable
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?set CORS_ALLOWED_ORIGINS in .env}
     profiles:
       - backfill
     depends_on:
-      db_migrate:
+      db_grants:
         condition: service_completed_successfully
     volumes:
       - ./configs/content.yaml:/etc/app/config.yaml:ro
@@ -74,10 +101,20 @@ services:
       - "127.0.0.1:8081:8081"
     expose:
       - "9101"
-    env_file:
-      - .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: identity_app
+      POSTGRES_PASSWORD: ${IDENTITY_APP_PASSWORD:?set IDENTITY_APP_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_SSLMODE: disable
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?set CORS_ALLOWED_ORIGINS in .env}
     depends_on:
-      db_migrate:
+      db_grants:
         condition: service_completed_successfully
       seaweedfs:
         condition: service_healthy
@@ -94,10 +131,20 @@ services:
       - "127.0.0.1:8082:8082"
     expose:
       - "9102"
-    env_file:
-      - .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: content_app
+      POSTGRES_PASSWORD: ${CONTENT_APP_PASSWORD:?set CONTENT_APP_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_SSLMODE: disable
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?set CORS_ALLOWED_ORIGINS in .env}
     depends_on:
-      db_migrate:
+      db_grants:
         condition: service_completed_successfully
       seaweedfs:
         condition: service_healthy
@@ -114,10 +161,17 @@ services:
       - "127.0.0.1:8083:8083"
     expose:
       - "9103"
-    env_file:
-      - .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: monetization_app
+      POSTGRES_PASSWORD: ${MONETIZATION_APP_PASSWORD:?set MONETIZATION_APP_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_SSLMODE: disable
+      CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?set CORS_ALLOWED_ORIGINS in .env}
     depends_on:
-      db_migrate:
+      db_grants:
         condition: service_completed_successfully
       seaweedfs:
         condition: service_healthy

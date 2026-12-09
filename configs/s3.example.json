@@ -2,12 +2,23 @@
   "identities": [
     {
       "name": "app",
-      "credentials": [{"accessKey": "s3_access_key", "secretKey": "s3_secret_key"}],
-      "actions": ["Read:media", "Write:media", "List:media"]
+      "credentials": [
+        {
+          "accessKey": "CHANGE_ME_S3_ACCESS_KEY",
+          "secretKey": "CHANGE_ME_S3_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Read:media",
+        "Write:media",
+        "List:media"
+      ]
     },
     {
       "name": "anonymous",
-      "actions": ["Read:media/avatars/*"]
+      "actions": [
+        "Read:media/avatars/*"
+      ]
     }
   ]
 }

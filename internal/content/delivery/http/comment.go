@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 
@@ -56,10 +57,45 @@ func (h *PostHandler) NewComment(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, http.StatusCreated, comment)
 }
 
+// Comments возвращает корневые комментарии поста.
+// @Summary Получить комментарии поста
+// @Description Для следующей порции передайте next_cursor в cursor. Значение null означает конец списка.
+// @Tags posts
+// @Produce json
+// @Param id path string true "ID поста" Format(uuid)
+// @Param sort query string false "Сортировка, по умолчанию new" Enums(new, old, popular)
+// @Param limit query integer false "Размер порции"
+// @Param cursor query string false "Курсор следующей порции"
+// @Success 200 {object} dto.CommentsPageResponse
+// @Failure 400 {object} response.ErrorResponse "Некорректные параметры или курсор"
+// @Failure 403 {object} response.ErrorResponse "Нет доступа к посту"
+// @Failure 404 {object} response.ErrorResponse "Пост не найден"
+// @Failure 409 {object} response.ErrorResponse "Изменился доступ к посту"
+// @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
+// @Failure 503 {object} response.ErrorResponse "Проверка доступа временно недоступна"
+// @Router /posts/{id}/comments [get]
 func (h *PostHandler) Comments(w http.ResponseWriter, r *http.Request) {
 	h.listComments(w, r, nil)
 }
 
+// CommentReplies возвращает прямые ответы на комментарий.
+// @Summary Получить ответы на комментарий
+// @Description У каждого родительского комментария свой курсор. Для следующей порции передайте next_cursor в cursor. Значение null означает конец списка.
+// @Tags posts
+// @Produce json
+// @Param id path string true "ID поста" Format(uuid)
+// @Param comment_id path string true "ID родительского комментария" Format(uuid)
+// @Param sort query string false "Сортировка, по умолчанию new" Enums(new, old, popular)
+// @Param limit query integer false "Размер порции"
+// @Param cursor query string false "Курсор следующей порции"
+// @Success 200 {object} dto.CommentsPageResponse
+// @Failure 400 {object} response.ErrorResponse "Некорректные параметры или курсор"
+// @Failure 403 {object} response.ErrorResponse "Нет доступа к посту"
+// @Failure 404 {object} response.ErrorResponse "Пост или родительский комментарий не найден"
+// @Failure 409 {object} response.ErrorResponse "Изменился доступ к посту"
+// @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
+// @Failure 503 {object} response.ErrorResponse "Проверка доступа временно недоступна"
+// @Router /posts/{id}/comments/{comment_id}/replies [get]
 func (h *PostHandler) CommentReplies(w http.ResponseWriter, r *http.Request) {
 	id, err := commentPathID(r, "comment_id")
 	if err != nil {
@@ -79,43 +115,89 @@ func (h *PostHandler) listComments(w http.ResponseWriter, r *http.Request, paren
 	}
 
 	query := r.URL.Query()
-	cur, err := CommentCursor.Decode(query.Get(cursorField))
-	if err != nil {
-		handleError(ctx, h.logger, w, "decode comment cursor", fmt.Errorf("%w: %w", validator.ErrValidation, err))
-		return
-	}
-
-	if cur != nil && !matchesCommentCursor(cur, postID, parentID) {
-		handleError(ctx, h.logger, w, "list comments", fmt.Errorf("cursor does not match comment list: %w", validator.ErrValidation))
-		return
-	}
-
+	sort := query.Get(sortField)
 	limit := feed.ParseLimit(query.Get(limitField), h.validator.DefaultFeedLimit(), h.validator.MaxFeedLimit())
-	page, err := h.uc.GetComments(ctx, h.getUserIDFromContext(ctx), postID, parentID, cur, limit)
+	rawCursor := query.Get(cursorField)
+	params := dto.CommentListParams{ViewerID: h.getUserIDFromContext(ctx), PostID: postID, ParentID: parentID, Limit: limit}
+
+	var resp *dto.CommentsPageResponse
+	switch sort {
+	case "", sortByNew:
+		resp, err = h.timedComments(ctx, params, rawCursor, h.uc.GetNewComments)
+	case sortByOld:
+		resp, err = h.timedComments(ctx, params, rawCursor, h.uc.GetOldComments)
+	case sortByPopular:
+		resp, err = h.popularComments(ctx, params, rawCursor)
+	default:
+		err = fmt.Errorf("invalid comment sort: %w", validator.ErrValidation)
+	}
+
 	if err != nil {
 		handleError(ctx, h.logger, w, "list comments", err)
 		return
 	}
 
-	next, err := CommentCursor.Encode(page.Next)
-	if err != nil {
-		handleError(ctx, h.logger, w, "encode comment cursor", err)
-		return
-	}
-
-	response.WriteJSON(w, http.StatusOK, dto.CommentsPageResponse{Items: page.Items, NextCursor: next})
+	response.WriteJSON(w, http.StatusOK, resp)
 }
 
-func matchesCommentCursor(cur *dto.CommentCursor, postID uuid.UUID, parentID *uuid.UUID) bool {
-	if cur.PostID != postID {
+type timedCommentsFetcher func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error)
+
+func (h *PostHandler) timedComments(ctx context.Context, params dto.CommentListParams, rawCursor string, getComments timedCommentsFetcher) (*dto.CommentsPageResponse, error) {
+	cur, err := TimedCommentsCursor.Decode(rawCursor)
+	if err != nil {
+		return nil, fmt.Errorf("decode comment cursor: %w: %w", validator.ErrValidation, err)
+	}
+
+	if cur != nil && !matchesCommentCursor(cur.PostID, cur.ParentID, params.PostID, params.ParentID) {
+		return nil, fmt.Errorf("cursor does not match comment list: %w", validator.ErrValidation)
+	}
+
+	page, err := getComments(ctx, params, cur)
+	if err != nil {
+		return nil, err
+	}
+
+	next, err := TimedCommentsCursor.Encode(page.Next)
+	if err != nil {
+		return nil, fmt.Errorf("encode comment cursor: %w", err)
+	}
+
+	return &dto.CommentsPageResponse{Items: page.Items, NextCursor: next}, nil
+}
+
+func (h *PostHandler) popularComments(ctx context.Context, params dto.CommentListParams, rawCursor string) (*dto.CommentsPageResponse, error) {
+	cur, err := PopularCommentsCursor.Decode(rawCursor)
+	if err != nil {
+		return nil, fmt.Errorf("decode comment cursor: %w: %w", validator.ErrValidation, err)
+	}
+
+	if cur != nil && !matchesCommentCursor(cur.PostID, cur.ParentID, params.PostID, params.ParentID) {
+		return nil, fmt.Errorf("cursor does not match comment list: %w", validator.ErrValidation)
+	}
+
+	page, err := h.uc.GetPopularComments(ctx, params, cur)
+	if err != nil {
+		return nil, err
+	}
+
+	next, err := PopularCommentsCursor.Encode(page.Next)
+	if err != nil {
+		return nil, fmt.Errorf("encode comment cursor: %w", err)
+	}
+
+	return &dto.CommentsPageResponse{Items: page.Items, NextCursor: next}, nil
+}
+
+func matchesCommentCursor(cursorPostID uuid.UUID, cursorParentID *uuid.UUID, postID uuid.UUID, parentID *uuid.UUID) bool {
+	if cursorPostID != postID {
 		return false
 	}
 
 	if parentID == nil {
-		return cur.ParentID == nil
+		return cursorParentID == nil
 	}
 
-	return cur.ParentID != nil && *cur.ParentID == *parentID
+	return cursorParentID != nil && *cursorParentID == *parentID
 }
 
 func commentPathID(r *http.Request, key string) (uuid.UUID, error) {

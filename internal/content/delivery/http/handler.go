@@ -39,7 +39,9 @@ type ContentUsecase interface {
 	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 
-	GetComments(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, parentID *uuid.UUID, cursor *dto.CommentCursor, limit int) (*feed.Page[dto.CommentItem, dto.CommentCursor], error)
+	GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error)
+	GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error)
+	GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor) (*feed.Page[dto.CommentItem, dto.PopularCommentsCursor], error)
 	LikeComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
 	DeleteCommentLike(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
 	UpdateComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID, req dto.UpdateCommentRequest) (*dto.CommentResponse, error)

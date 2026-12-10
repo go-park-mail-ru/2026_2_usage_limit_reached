@@ -75,7 +75,9 @@ type Repository interface {
 	GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)
 	GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error)
 
-	GetComments(ctx context.Context, query dto.CommentListQuery, access models.CommentPostAccess) ([]*models.CommentListItem, error)
+	GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) ([]*models.CommentListItem, error)
+	GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) ([]*models.CommentListItem, error)
+	GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor, access models.CommentPostAccess) ([]*models.CommentListItem, error)
 	GetCommentPostAccess(ctx context.Context, postID uuid.UUID) (*models.CommentPostAccess, error)
 	CreateComment(ctx context.Context, comment models.Comment, access models.CommentPostAccess) (*models.Comment, error)
 	GetCommentPostID(ctx context.Context, commentID uuid.UUID) (uuid.UUID, error)

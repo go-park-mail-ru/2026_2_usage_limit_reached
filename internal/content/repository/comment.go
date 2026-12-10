@@ -86,12 +86,60 @@ func (r *Repository) CreateComment(ctx context.Context, comment models.Comment, 
 	return &comment, nil
 }
 
-func (r *Repository) GetComments(ctx context.Context, q dto.CommentListQuery, access models.CommentPostAccess) ([]*models.CommentListItem, error) {
+func (r *Repository) GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) ([]*models.CommentListItem, error) {
+	const cursorConditionAndOrder = `AND ($2::timestamptz IS NULL OR (c.created_at, c.id) < ($2, $3::uuid))
+		ORDER BY c.created_at DESC, c.id DESC`
+
+	return r.getTimedComments(ctx, params, cursor, cursorConditionAndOrder, access)
+}
+
+func (r *Repository) GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) ([]*models.CommentListItem, error) {
+	const cursorConditionAndOrder = `AND ($2::timestamptz IS NULL OR (c.created_at, c.id) > ($2, $3::uuid))
+		ORDER BY c.created_at ASC, c.id ASC`
+
+	return r.getTimedComments(ctx, params, cursor, cursorConditionAndOrder, access)
+}
+
+func (r *Repository) getTimedComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, cursorConditionAndOrder string, access models.CommentPostAccess) ([]*models.CommentListItem, error) {
+	var createdAt *time.Time
+	var id *uuid.UUID
+	if cursor != nil {
+		createdAt = &cursor.CreatedAt
+		id = &cursor.ID
+	}
+
+	args := []any{params.PostID, createdAt, id, params.Limit, params.ViewerID, params.ParentID}
+	query := buildCommentsQuery(params.ParentID, cursorConditionAndOrder)
+
+	return r.getComments(ctx, params, query, args, access)
+}
+
+func (r *Repository) GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor, access models.CommentPostAccess) ([]*models.CommentListItem, error) {
+	const cursorConditionAndOrder = `AND ($2::timestamptz IS NULL OR (CASE WHEN c.deleted_at IS NULL THEN c.likes_count ELSE 0 END, c.created_at, c.id)
+		< ($7::bigint, $2, $3::uuid))
+		ORDER BY visible_likes_count DESC, c.created_at DESC, c.id DESC`
+
+	var createdAt *time.Time
+	var id *uuid.UUID
+	var likes *int64
+	if cursor != nil {
+		createdAt = &cursor.CreatedAt
+		id = &cursor.ID
+		likes = cursor.LikesCount
+	}
+
+	args := []any{params.PostID, createdAt, id, params.Limit, params.ViewerID, params.ParentID, likes}
+	query := buildCommentsQuery(params.ParentID, cursorConditionAndOrder)
+
+	return r.getComments(ctx, params, query, args, access)
+}
+
+func buildCommentsQuery(parentID *uuid.UUID, cursorConditionAndOrder string) string {
 	const selectComments = `
 		SELECT c.id, c.post_id, c.user_id, c.parent_id,
 			CASE WHEN c.deleted_at IS NULL THEN c.text ELSE '' END,
 			c.created_at, c.updated_at, c.deleted_at IS NOT NULL,
-			CASE WHEN c.deleted_at IS NULL THEN c.likes_count ELSE 0 END,
+			CASE WHEN c.deleted_at IS NULL THEN c.likes_count ELSE 0 END AS visible_likes_count,
 			c.deleted_at IS NULL AND EXISTS (
 				SELECT 1 FROM comment_likes cl WHERE cl.comment_id = c.id AND cl.user_id = $5::uuid
 			),
@@ -111,21 +159,23 @@ func (r *Repository) GetComments(ctx context.Context, q dto.CommentListQuery, ac
 			SELECT EXISTS (SELECT 1 FROM descendants WHERE deleted_at IS NULL) AS has_replies
 		) thread
 		WHERE c.post_id = $1
-			AND (c.deleted_at IS NULL OR thread.has_replies)
-			AND `
+			AND (c.deleted_at IS NULL OR thread.has_replies)`
 
-	const roots = selectComments + `c.parent_id IS NULL
-		AND ($2::timestamptz IS NULL OR (c.created_at, c.id) < ($2, $3::uuid))
-		ORDER BY c.created_at DESC, c.id DESC LIMIT $4`
+	query := selectComments
+	if parentID == nil {
+		query += ` AND $6::uuid IS NULL AND c.parent_id IS NULL`
+	} else {
+		query += ` AND c.parent_id = $6::uuid`
+	}
 
-	const replies = selectComments + `c.parent_id = $6
-		AND ($2::timestamptz IS NULL OR (c.created_at, c.id) > ($2, $3::uuid))
-		ORDER BY c.created_at, c.id LIMIT $4`
+	return query + " " + cursorConditionAndOrder + ` LIMIT $4`
+}
 
+func (r *Repository) getComments(ctx context.Context, params dto.CommentListParams, query string, args []any, access models.CommentPostAccess) ([]*models.CommentListItem, error) {
 	items := make([]*models.CommentListItem, 0)
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		var current models.CommentPostAccess
-		err := tx.QueryRow(ctx, commentPostAccessQuery, q.PostID).Scan(&current.AuthorID, &current.RequiredTierID)
+		err := tx.QueryRow(ctx, commentPostAccessQuery, params.PostID).Scan(&current.AuthorID, &current.RequiredTierID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return models.ErrPostNotFound
 		}
@@ -138,12 +188,9 @@ func (r *Repository) GetComments(ctx context.Context, q dto.CommentListQuery, ac
 			return models.ErrCommentAccessChanged
 		}
 
-		query := roots
-		args := []any{q.PostID, q.AfterCreatedAt, q.AfterID, q.Limit, q.ViewerID}
-
-		if q.ParentID != nil {
+		if params.ParentID != nil {
 			var exists bool
-			err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM comments WHERE id = $1 AND post_id = $2)`, *q.ParentID, q.PostID).Scan(&exists)
+			err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM comments WHERE id = $1 AND post_id = $2)`, *params.ParentID, params.PostID).Scan(&exists)
 
 			if err != nil {
 				return fmt.Errorf("find comment parent: %w", err)
@@ -152,9 +199,6 @@ func (r *Repository) GetComments(ctx context.Context, q dto.CommentListQuery, ac
 			if !exists {
 				return models.ErrCommentParentMissing
 			}
-
-			query = replies
-			args = append(args, *q.ParentID)
 		}
 
 		rows, err := tx.Query(ctx, query, args...)

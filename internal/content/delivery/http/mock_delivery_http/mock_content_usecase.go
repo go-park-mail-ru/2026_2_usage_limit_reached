@@ -474,94 +474,224 @@ func (_c *MockContentUsecase_DeletePostLike_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
-// GetComments provides a mock function for the type MockContentUsecase
-func (_mock *MockContentUsecase) GetComments(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, parentID *uuid.UUID, cursor *dto.CommentCursor, limit int) (*feed.Page[dto.CommentItem, dto.CommentCursor], error) {
-	ret := _mock.Called(ctx, userID, postID, parentID, cursor, limit)
+// GetPopularComments provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor) (*feed.Page[dto.CommentItem, dto.PopularCommentsCursor], error) {
+	ret := _mock.Called(ctx, params, cursor)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetComments")
+		panic("no return value specified for GetPopularComments")
 	}
 
-	var r0 *feed.Page[dto.CommentItem, dto.CommentCursor]
+	var r0 *feed.Page[dto.CommentItem, dto.PopularCommentsCursor]
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *uuid.UUID, *dto.CommentCursor, int) (*feed.Page[dto.CommentItem, dto.CommentCursor], error)); ok {
-		return returnFunc(ctx, userID, postID, parentID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.PopularCommentsCursor) (*feed.Page[dto.CommentItem, dto.PopularCommentsCursor], error)); ok {
+		return returnFunc(ctx, params, cursor)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID, *uuid.UUID, *dto.CommentCursor, int) *feed.Page[dto.CommentItem, dto.CommentCursor]); ok {
-		r0 = returnFunc(ctx, userID, postID, parentID, cursor, limit)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.PopularCommentsCursor) *feed.Page[dto.CommentItem, dto.PopularCommentsCursor]); ok {
+		r0 = returnFunc(ctx, params, cursor)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*feed.Page[dto.CommentItem, dto.CommentCursor])
+			r0 = ret.Get(0).(*feed.Page[dto.CommentItem, dto.PopularCommentsCursor])
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, uuid.UUID, *uuid.UUID, *dto.CommentCursor, int) error); ok {
-		r1 = returnFunc(ctx, userID, postID, parentID, cursor, limit)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.PopularCommentsCursor) error); ok {
+		r1 = returnFunc(ctx, params, cursor)
 	} else {
 		r1 = ret.Error(1)
 	}
 	return r0, r1
 }
 
-// MockContentUsecase_GetComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetComments'
-type MockContentUsecase_GetComments_Call struct {
+// MockContentUsecase_GetPopularComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPopularComments'
+type MockContentUsecase_GetPopularComments_Call struct {
 	*mock.Call
 }
 
-// GetComments is a helper method to define mock.On call
+// GetPopularComments is a helper method to define mock.On call
 //   - ctx context.Context
-//   - userID *uuid.UUID
-//   - postID uuid.UUID
-//   - parentID *uuid.UUID
-//   - cursor *dto.CommentCursor
-//   - limit int
-func (_e *MockContentUsecase_Expecter) GetComments(ctx any, userID any, postID any, parentID any, cursor any, limit any) *MockContentUsecase_GetComments_Call {
-	return &MockContentUsecase_GetComments_Call{Call: _e.mock.On("GetComments", ctx, userID, postID, parentID, cursor, limit)}
+//   - params dto.CommentListParams
+//   - cursor *dto.PopularCommentsCursor
+func (_e *MockContentUsecase_Expecter) GetPopularComments(ctx any, params any, cursor any) *MockContentUsecase_GetPopularComments_Call {
+	return &MockContentUsecase_GetPopularComments_Call{Call: _e.mock.On("GetPopularComments", ctx, params, cursor)}
 }
 
-func (_c *MockContentUsecase_GetComments_Call) Run(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, parentID *uuid.UUID, cursor *dto.CommentCursor, limit int)) *MockContentUsecase_GetComments_Call {
+func (_c *MockContentUsecase_GetPopularComments_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor)) *MockContentUsecase_GetPopularComments_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 *uuid.UUID
+		var arg1 dto.CommentListParams
 		if args[1] != nil {
-			arg1 = args[1].(*uuid.UUID)
+			arg1 = args[1].(dto.CommentListParams)
 		}
-		var arg2 uuid.UUID
+		var arg2 *dto.PopularCommentsCursor
 		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 *uuid.UUID
-		if args[3] != nil {
-			arg3 = args[3].(*uuid.UUID)
-		}
-		var arg4 *dto.CommentCursor
-		if args[4] != nil {
-			arg4 = args[4].(*dto.CommentCursor)
-		}
-		var arg5 int
-		if args[5] != nil {
-			arg5 = args[5].(int)
+			arg2 = args[2].(*dto.PopularCommentsCursor)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
-			arg4,
-			arg5,
 		)
 	})
 	return _c
 }
 
-func (_c *MockContentUsecase_GetComments_Call) Return(page *feed.Page[dto.CommentItem, dto.CommentCursor], err error) *MockContentUsecase_GetComments_Call {
+func (_c *MockContentUsecase_GetPopularComments_Call) Return(page *feed.Page[dto.CommentItem, dto.PopularCommentsCursor], err error) *MockContentUsecase_GetPopularComments_Call {
 	_c.Call.Return(page, err)
 	return _c
 }
 
-func (_c *MockContentUsecase_GetComments_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, parentID *uuid.UUID, cursor *dto.CommentCursor, limit int) (*feed.Page[dto.CommentItem, dto.CommentCursor], error)) *MockContentUsecase_GetComments_Call {
+func (_c *MockContentUsecase_GetPopularComments_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor) (*feed.Page[dto.CommentItem, dto.PopularCommentsCursor], error)) *MockContentUsecase_GetPopularComments_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetNewComments provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error) {
+	ret := _mock.Called(ctx, params, cursor)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNewComments")
+	}
+
+	var r0 *feed.Page[dto.CommentItem, dto.TimedCommentsCursor]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error)); ok {
+		return returnFunc(ctx, params, cursor)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor) *feed.Page[dto.CommentItem, dto.TimedCommentsCursor]); ok {
+		r0 = returnFunc(ctx, params, cursor)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*feed.Page[dto.CommentItem, dto.TimedCommentsCursor])
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor) error); ok {
+		r1 = returnFunc(ctx, params, cursor)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_GetNewComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNewComments'
+type MockContentUsecase_GetNewComments_Call struct {
+	*mock.Call
+}
+
+// GetNewComments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.TimedCommentsCursor
+func (_e *MockContentUsecase_Expecter) GetNewComments(ctx any, params any, cursor any) *MockContentUsecase_GetNewComments_Call {
+	return &MockContentUsecase_GetNewComments_Call{Call: _e.mock.On("GetNewComments", ctx, params, cursor)}
+}
+
+func (_c *MockContentUsecase_GetNewComments_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor)) *MockContentUsecase_GetNewComments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.TimedCommentsCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.TimedCommentsCursor)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_GetNewComments_Call) Return(page *feed.Page[dto.CommentItem, dto.TimedCommentsCursor], err error) *MockContentUsecase_GetNewComments_Call {
+	_c.Call.Return(page, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_GetNewComments_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error)) *MockContentUsecase_GetNewComments_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetOldComments provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error) {
+	ret := _mock.Called(ctx, params, cursor)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOldComments")
+	}
+
+	var r0 *feed.Page[dto.CommentItem, dto.TimedCommentsCursor]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error)); ok {
+		return returnFunc(ctx, params, cursor)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor) *feed.Page[dto.CommentItem, dto.TimedCommentsCursor]); ok {
+		r0 = returnFunc(ctx, params, cursor)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*feed.Page[dto.CommentItem, dto.TimedCommentsCursor])
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor) error); ok {
+		r1 = returnFunc(ctx, params, cursor)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_GetOldComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOldComments'
+type MockContentUsecase_GetOldComments_Call struct {
+	*mock.Call
+}
+
+// GetOldComments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.TimedCommentsCursor
+func (_e *MockContentUsecase_Expecter) GetOldComments(ctx any, params any, cursor any) *MockContentUsecase_GetOldComments_Call {
+	return &MockContentUsecase_GetOldComments_Call{Call: _e.mock.On("GetOldComments", ctx, params, cursor)}
+}
+
+func (_c *MockContentUsecase_GetOldComments_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor)) *MockContentUsecase_GetOldComments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.TimedCommentsCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.TimedCommentsCursor)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_GetOldComments_Call) Return(page *feed.Page[dto.CommentItem, dto.TimedCommentsCursor], err error) *MockContentUsecase_GetOldComments_Call {
+	_c.Call.Return(page, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_GetOldComments_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error)) *MockContentUsecase_GetOldComments_Call {
 	_c.Call.Return(run)
 	return _c
 }

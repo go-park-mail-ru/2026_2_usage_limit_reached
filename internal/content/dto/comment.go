@@ -27,11 +27,19 @@ type CommentResponse struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
-type CommentCursor struct {
+type TimedCommentsCursor struct {
 	PostID    uuid.UUID  `json:"post_id"`
 	ParentID  *uuid.UUID `json:"parent_id"`
 	CreatedAt time.Time  `json:"created_at"`
 	ID        uuid.UUID  `json:"id"`
+}
+
+type PopularCommentsCursor struct {
+	PostID     uuid.UUID  `json:"post_id"`
+	ParentID   *uuid.UUID `json:"parent_id"`
+	CreatedAt  time.Time  `json:"created_at"`
+	ID         uuid.UUID  `json:"id"`
+	LikesCount *int64     `json:"likes_count"`
 }
 
 type CommentItem struct {
@@ -58,13 +66,11 @@ type CommentLikeResponse struct {
 	LikedByMe  bool  `json:"liked_by_me"`
 }
 
-type CommentListQuery struct {
-	ViewerID       *uuid.UUID
-	PostID         uuid.UUID
-	ParentID       *uuid.UUID
-	AfterCreatedAt *time.Time
-	AfterID        uuid.UUID
-	Limit          int
+type CommentListParams struct {
+	ViewerID *uuid.UUID
+	PostID   uuid.UUID
+	ParentID *uuid.UUID
+	Limit    int
 }
 
 func ToCommentResponse(comment *models.Comment) *CommentResponse {
@@ -76,5 +82,21 @@ func ToCommentResponse(comment *models.Comment) *CommentResponse {
 		Text:      comment.Text,
 		CreatedAt: comment.CreatedAt,
 		UpdatedAt: comment.UpdatedAt,
+	}
+}
+
+func ToCommentItem(comment *models.CommentListItem, author *AuthorResponse) CommentItem {
+	return CommentItem{
+		ID:         comment.ID,
+		PostID:     comment.PostID,
+		ParentID:   comment.ParentID,
+		Text:       comment.Text,
+		Author:     author,
+		CreatedAt:  comment.CreatedAt,
+		UpdatedAt:  comment.UpdatedAt,
+		LikesCount: comment.LikesCount,
+		LikedByMe:  comment.LikedByMe,
+		HasReplies: comment.HasReplies,
+		Deleted:    comment.Deleted,
 	}
 }

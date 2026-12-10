@@ -30,7 +30,7 @@ type MonetizationUsecase interface {
 	GetMySubscriptionTiers(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error)
 	CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error)
 	UpdateSubscriptionTier(ctx context.Context, authorID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*dto.SubscriptionTier, error)
-	GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionOptionsPage, error)
+	GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error)
 	CreateSubscription(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.CurrentSubscription, error)
 }
 

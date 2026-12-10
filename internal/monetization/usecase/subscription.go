@@ -113,7 +113,7 @@ func (uc *MonetizationUsecase) GetMySubscriptionTiers(ctx context.Context, autho
 	return result, nil
 }
 
-func (uc *MonetizationUsecase) GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionOptionsPage, error) {
+func (uc *MonetizationUsecase) GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error) {
 	if err := uc.checkActiveAuthor(ctx, authorID, "get subscription options"); err != nil {
 		return nil, err
 	}
@@ -132,7 +132,7 @@ func (uc *MonetizationUsecase) GetSubscriptionOptions(ctx context.Context, reade
 			TierID:     tier.ID,
 		}
 	})
-	result := &dto.SubscriptionOptionsPage{
+	result := &dto.SubscriptionTierPage{
 		Items: make([]*dto.SubscriptionTier, 0, len(page.Items)),
 		Next:  page.Next,
 	}

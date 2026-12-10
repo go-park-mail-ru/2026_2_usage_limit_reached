@@ -2,15 +2,136 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
+
+func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, req dto.CreateDonationWithPayment) (*models.Donation, *models.PaymentOrder, error) {
+	order := &models.PaymentOrder{}
+	donation := &models.Donation{
+		DonorID:     req.DonorID,
+		AuthorID:    req.AuthorID,
+		Message:     req.Message,
+		IsAnonymous: req.IsAnonymous,
+	}
+
+	r.logger.DebugContext(ctx, "executing donation and payment transaction",
+		slog.String("op", "create donation with payment"),
+		slog.String("donor_id", req.DonorID.String()),
+		slog.String("author_id", req.AuthorID.String()),
+		slog.String("request_key", req.RequestKey),
+	)
+
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		var created bool
+		var err error
+		order, created, err = createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
+			PayerID:             req.DonorID,
+			RequestKey:          req.RequestKey,
+			Purpose:             string(models.PurposeDonation),
+			Origin:              string(models.OriginManual),
+			ExpectedAmountMinor: req.AmountMinor,
+			Currency:            req.Currency,
+			Provider:            req.Provider,
+			PaymentMethodID:     req.PaymentMethodID,
+			ExpiresAt:           req.ExpiresAt,
+		})
+		if err != nil {
+			return err
+		}
+		if !created {
+			if err := validateExistingDonationOrder(order, req); err != nil {
+				return err
+			}
+		}
+
+		donation.PaymentOrderID = order.ID
+		const insertDonation = `
+			INSERT INTO donation (
+				payment_order_id, donor_id, author_id, message, is_anonymous
+			)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (payment_order_id) DO NOTHING
+			RETURNING created_at, updated_at
+		`
+		err = tx.QueryRow(ctx, insertDonation,
+			order.ID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
+		).Scan(&donation.CreatedAt, &donation.UpdatedAt)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			parsedErr := postgres.ParseError(err)
+			if errors.Is(parsedErr, postgres.ErrFKViolation) ||
+				errors.Is(parsedErr, postgres.ErrCheckViolation) ||
+				errors.Is(parsedErr, postgres.ErrUniqViolation) {
+				return models.ErrDonationValidation
+			}
+			return fmt.Errorf("insert donation: %w", err)
+		}
+
+		const getExistingDonation = `
+			SELECT donor_id, author_id, message, is_anonymous, created_at, updated_at
+			FROM donation
+			WHERE payment_order_id = $1
+		`
+		err = tx.QueryRow(ctx, getExistingDonation, order.ID).Scan(
+			&donation.DonorID, &donation.AuthorID, &donation.Message, &donation.IsAnonymous,
+			&donation.CreatedAt, &donation.UpdatedAt,
+		)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return models.ErrDonationNotFound
+			}
+			return fmt.Errorf("get existing donation: %w", err)
+		}
+		if donation.DonorID != req.DonorID ||
+			donation.AuthorID != req.AuthorID ||
+			!equalOptionalPtr(donation.Message, req.Message) ||
+			donation.IsAnonymous != req.IsAnonymous {
+			return models.ErrIdempotencyKeyReused
+		}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, models.ErrDonationValidation) ||
+			errors.Is(err, models.ErrDonationNotFound) ||
+			errors.Is(err, models.ErrIdempotencyKeyReused) ||
+			errors.Is(err, models.ErrPaymentOrderValidation) {
+			return nil, nil, err
+		}
+		parsedErr := postgres.ParseError(err)
+		if errors.Is(parsedErr, postgres.ErrFKViolation) ||
+			errors.Is(parsedErr, postgres.ErrCheckViolation) ||
+			errors.Is(parsedErr, postgres.ErrUniqViolation) {
+			return nil, nil, models.ErrDonationValidation
+		}
+		return nil, nil, fmt.Errorf("create donation and payment transaction: %w", err)
+	}
+
+	return donation, order, nil
+}
+
+func validateExistingDonationOrder(order *models.PaymentOrder, req dto.CreateDonationWithPayment) error {
+	if order.PayerID != req.DonorID ||
+		order.Purpose != models.PurposeDonation ||
+		order.Origin != models.OriginManual ||
+		order.ExpectedAmountMinor != req.AmountMinor ||
+		order.Currency != req.Currency ||
+		order.Provider != req.Provider ||
+		!equalOptionalPtr(order.PaymentMethodID, req.PaymentMethodID) {
+		return models.ErrIdempotencyKeyReused
+	}
+	return nil
+}
 
 func (r *MonetizationRepository) GetReceivedDonations(ctx context.Context, authorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error) {
 	const query = `

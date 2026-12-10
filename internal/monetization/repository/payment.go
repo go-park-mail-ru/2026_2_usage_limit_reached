@@ -19,135 +19,82 @@ const (
 	reasonAmountMismatch = "amount_mismatch"
 )
 
-func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, req dto.CreateDonationWithPayment) (*models.Donation, *models.PaymentOrder, error) {
-
+func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePaymentOrder) (*models.PaymentOrder, bool, error) {
 	order := &models.PaymentOrder{}
-	donation := &models.Donation{
-		DonorID:     req.DonorID,
-		AuthorID:    req.AuthorID,
-		Message:     req.Message,
-		IsAnonymous: req.IsAnonymous,
-	}
-
-	r.logger.DebugContext(ctx, "executing donation and payment transaction",
-		slog.String("op", "create donation with payment"),
-		slog.String("donor_id", req.DonorID.String()),
-		slog.String("author_id", req.AuthorID.String()),
-		slog.String("request_key", req.RequestKey),
+	const query = `
+		INSERT INTO payment_order (
+			payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
+			provider, payment_method_id, expires_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9)
+		ON CONFLICT (payer_id, request_key) DO NOTHING
+		RETURNING
+			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
+			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
+			failure_reason, completed_at, confirmation_url, payment_method_id,
+			expires_at, paid_at, canceled_at, created_at, updated_at
+	`
+	err := tx.QueryRow(ctx, query,
+		req.PayerID, req.RequestKey, req.Purpose, req.Origin,
+		req.ExpectedAmountMinor, req.Currency, req.Provider, req.PaymentMethodID, req.ExpiresAt,
+	).Scan(
+		&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
+		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
+		&order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
+		&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
+		&order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
+		&order.CreatedAt, &order.UpdatedAt,
 	)
-
-	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		const insertOrder = `
-			INSERT INTO payment_order (
-				payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-				provider, payment_method_id, expires_at
-			)
-			VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9)
-			ON CONFLICT (payer_id, request_key) DO NOTHING
-			RETURNING
-				id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-				provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-				failure_reason, completed_at, confirmation_url, payment_method_id,
-				expires_at, paid_at, canceled_at, created_at, updated_at
-		`
-
-		err := tx.QueryRow(ctx, insertOrder,
-			req.DonorID, req.RequestKey, models.PurposeDonation, models.OriginManual,
-			req.AmountMinor, req.Currency, req.Provider, req.PaymentMethodID, req.ExpiresAt,
-		).Scan(
-			&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
-			&order.ExpectedAmountMinor, &order.Currency, &order.Status,
-			&order.Provider, &order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
-			&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
-			&order.PaymentMethodID,
-			&order.ExpiresAt, &order.PaidAt, &order.CanceledAt, &order.CreatedAt, &order.UpdatedAt,
-		)
-
-		switch {
-		case err == nil:
-			if err := validatePaymentMethod(ctx, tx, req.DonorID, req.Provider, req.PaymentMethodID); err != nil {
-				return err
-			}
-		case errors.Is(err, pgx.ErrNoRows):
-			order, err = getExistingOrder(ctx, tx, req)
-			if err != nil {
-				return err
-			}
-		default:
-			parsedErr := postgres.ParseError(err)
-			if errors.Is(parsedErr, postgres.ErrFKViolation) ||
-				errors.Is(parsedErr, postgres.ErrCheckViolation) ||
-				errors.Is(parsedErr, postgres.ErrUniqViolation) {
-				return fmt.Errorf("%w: %w", models.ErrPaymentOrderValidation, parsedErr)
-			}
-			return fmt.Errorf("insert payment order: %w", err)
-		}
-
-		donation.PaymentOrderID = order.ID
-		const insertDonation = `
-			INSERT INTO donation (
-				payment_order_id, donor_id, author_id, message, is_anonymous
-			)
-			VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (payment_order_id) DO NOTHING
-			RETURNING created_at, updated_at
-		`
-		err = tx.QueryRow(ctx, insertDonation,
-			order.ID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
-		).Scan(&donation.CreatedAt, &donation.UpdatedAt)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			parsedErr := postgres.ParseError(err)
-			if errors.Is(parsedErr, postgres.ErrFKViolation) ||
-				errors.Is(parsedErr, postgres.ErrCheckViolation) ||
-				errors.Is(parsedErr, postgres.ErrUniqViolation) {
-				return models.ErrDonationValidation
-			}
-			return fmt.Errorf("insert donation: %w", err)
-		}
-
-		const getExistingDonation = `
-			SELECT donor_id, author_id, message, is_anonymous, created_at, updated_at
-			FROM donation
-			WHERE payment_order_id = $1
-		`
-		err = tx.QueryRow(ctx, getExistingDonation, order.ID).Scan(
-			&donation.DonorID, &donation.AuthorID, &donation.Message, &donation.IsAnonymous,
-			&donation.CreatedAt, &donation.UpdatedAt,
-		)
+	if errors.Is(err, pgx.ErrNoRows) {
+		order, err := getExistingPaymentOrder(ctx, tx, req.PayerID, req.RequestKey)
 		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return models.ErrDonationNotFound
-			}
-			return fmt.Errorf("get existing donation: %w", err)
+			return nil, false, err
 		}
-		if donation.DonorID != req.DonorID ||
-			donation.AuthorID != req.AuthorID ||
-			!equalOptionalPtr(donation.Message, req.Message) ||
-			donation.IsAnonymous != req.IsAnonymous {
-			return models.ErrIdempotencyKeyReused
-		}
-		return nil
-	})
+		return order, false, nil
+	}
 	if err != nil {
-		if errors.Is(err, models.ErrDonationValidation) ||
-			errors.Is(err, models.ErrDonationNotFound) ||
-			errors.Is(err, models.ErrIdempotencyKeyReused) ||
-			errors.Is(err, models.ErrPaymentOrderValidation) {
-			return nil, nil, err
-		}
 		parsedErr := postgres.ParseError(err)
 		if errors.Is(parsedErr, postgres.ErrFKViolation) ||
 			errors.Is(parsedErr, postgres.ErrCheckViolation) ||
 			errors.Is(parsedErr, postgres.ErrUniqViolation) {
-			return nil, nil, models.ErrDonationValidation
+			return nil, false, fmt.Errorf("%w: %w", models.ErrPaymentOrderValidation, parsedErr)
 		}
-		return nil, nil, fmt.Errorf("create donation and payment transaction: %w", err)
+		return nil, false, fmt.Errorf("insert payment order: %w", err)
 	}
+	if err := validatePaymentMethod(ctx, tx, req.PayerID, req.Provider, req.PaymentMethodID); err != nil {
+		return nil, false, err
+	}
+	return order, true, nil
+}
 
-	return donation, order, nil
+func getExistingPaymentOrder(ctx context.Context, tx pgx.Tx, payerID uuid.UUID, requestKey string) (*models.PaymentOrder, error) {
+	const query = `
+		SELECT
+			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
+			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
+			failure_reason, completed_at, confirmation_url, payment_method_id,
+			expires_at, paid_at, canceled_at, created_at, updated_at
+		FROM payment_order
+		WHERE payer_id = $1 AND request_key = $2
+		FOR UPDATE
+	`
+
+	order := &models.PaymentOrder{}
+	err := tx.QueryRow(ctx, query, payerID, requestKey).Scan(
+		&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
+		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
+		&order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
+		&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
+		&order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
+		&order.CreatedAt, &order.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, models.ErrPaymentOrderNotFound
+		}
+		return nil, fmt.Errorf("get existing payment order: %w", err)
+	}
+	return order, nil
 }
 
 func validatePaymentMethod(ctx context.Context, tx pgx.Tx, payerID uuid.UUID, provider string, paymentMethodID *uuid.UUID) error {
@@ -174,59 +121,6 @@ func validatePaymentMethod(ctx context.Context, tx pgx.Tx, payerID uuid.UUID, pr
 	}
 
 	return nil
-}
-
-func getExistingOrder(ctx context.Context, tx pgx.Tx, req dto.CreateDonationWithPayment) (*models.PaymentOrder, error) {
-	const getOrder = `
-		SELECT
-			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
-			expires_at, paid_at, canceled_at, created_at, updated_at
-		FROM payment_order
-		WHERE payer_id = $1 AND request_key = $2
-		FOR UPDATE
-	`
-
-	order := &models.PaymentOrder{}
-	err := tx.QueryRow(ctx, getOrder, req.DonorID, req.RequestKey).Scan(
-		&order.ID,
-		&order.PayerID,
-		&order.RequestKey,
-		&order.Purpose,
-		&order.Origin,
-		&order.ExpectedAmountMinor,
-		&order.Currency,
-		&order.Status,
-		&order.Provider,
-		&order.ProviderPaymentID,
-		&order.ProviderStatus,
-		&order.ChargedAmountMinor,
-		&order.ChargedCurrency,
-		&order.FailureReason,
-		&order.CompletedAt,
-		&order.ConfirmationURL,
-		&order.PaymentMethodID,
-		&order.ExpiresAt, &order.PaidAt, &order.CanceledAt, &order.CreatedAt, &order.UpdatedAt,
-	)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, models.ErrPaymentOrderNotFound
-		}
-		return nil, fmt.Errorf("get existing payment order: %w", err)
-	}
-
-	if order.PayerID != req.DonorID ||
-		order.Purpose != models.PurposeDonation ||
-		order.Origin != models.OriginManual ||
-		order.ExpectedAmountMinor != req.AmountMinor ||
-		order.Currency != req.Currency ||
-		order.Provider != req.Provider ||
-		!equalOptionalPtr(order.PaymentMethodID, req.PaymentMethodID) {
-		return nil, models.ErrIdempotencyKeyReused
-	}
-
-	return order, nil
 }
 
 func (r *MonetizationRepository) StartPayment(ctx context.Context, orderID uuid.UUID) (*models.PaymentOrder, bool, error) {

@@ -44,8 +44,6 @@ type SubscriptionTierCursor struct {
 	TierID     uuid.UUID `json:"tier_id"`
 }
 
-type SubscriptionOptionCursor = SubscriptionTierCursor
-
 type CreateSubscriptionTierRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -126,8 +124,6 @@ type SubscriptionTierPage struct {
 	Next                *SubscriptionTierCursor
 }
 
-type SubscriptionOptionsPage = SubscriptionTierPage
-
 type CreateSubscriptionRequest struct {
 	AuthorID               uuid.UUID  `json:"-"`
 	Action                 string     `json:"action"`
@@ -175,25 +171,6 @@ func (r CreateSubscriptionRequest) Validate(v *validator.Validator) error {
 	return errors.Join(errs...)
 }
 
-type CreateSubscriptionResponse struct {
-	CurrentSubscription CurrentSubscription `json:"current_subscription"`
-}
-
-type CreateSubscriptionWithPayment struct {
-	ReaderID               uuid.UUID
-	AuthorID               uuid.UUID
-	Action                 string
-	TierID                 uuid.UUID
-	ExpectedSubscriptionID *uuid.UUID
-	ExpectedCurrentTierID  *uuid.UUID
-	ExpectedPriceMinor     int64
-	PostID                 *uuid.UUID
-	RequestKey             string
-	Provider               string
-	PaymentMethodID        *uuid.UUID
-	ExpiresAt              *time.Time
-}
-
 func (r CreateSubscriptionTierRequest) Normalize() CreateSubscriptionTierRequest {
 	r.Name = strings.TrimSpace(r.Name)
 	r.Description = strings.TrimSpace(r.Description)
@@ -204,6 +181,10 @@ func (r UpdateSubscriptionTierRequest) Normalize() UpdateSubscriptionTierRequest
 	r.Name = strings.TrimSpace(r.Name)
 	r.Description = strings.TrimSpace(r.Description)
 	return r
+}
+
+type CreateSubscriptionResponse struct {
+	CurrentSubscription CurrentSubscription `json:"current_subscription"`
 }
 
 type AccessQuery struct {

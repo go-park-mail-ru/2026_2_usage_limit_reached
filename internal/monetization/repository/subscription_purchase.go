@@ -42,67 +42,24 @@ func (r *MonetizationRepository) CreateSubscriptionWithPayment(ctx context.Conte
 	var subscription *models.CurrentSubscription
 	order := &models.PaymentOrder{}
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		const insertOrder = `
-			INSERT INTO payment_order (
-				payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-				provider, payment_method_id, expires_at
-			)
-			VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9)
-			ON CONFLICT (payer_id, request_key) DO NOTHING
-			RETURNING
-				id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-				provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-				failure_reason, completed_at, confirmation_url, payment_method_id,
-				expires_at, paid_at, canceled_at, created_at, updated_at
-		`
-		err := tx.QueryRow(ctx, insertOrder,
-			req.ReaderID,
-			req.RequestKey,
-			models.PurposeSubscriptionPeriod,
-			models.OriginManual,
-			req.ExpectedPriceMinor,
-			subscriptionTierCurrency,
-			req.Provider,
-			req.PaymentMethodID,
-			req.ExpiresAt,
-		).Scan(
-			&order.ID,
-			&order.PayerID,
-			&order.RequestKey,
-			&order.Purpose,
-			&order.Origin,
-			&order.ExpectedAmountMinor,
-			&order.Currency,
-			&order.Status,
-			&order.Provider,
-			&order.ProviderPaymentID,
-			&order.ProviderStatus,
-			&order.ChargedAmountMinor,
-			&order.ChargedCurrency,
-			&order.FailureReason,
-			&order.CompletedAt,
-			&order.ConfirmationURL,
-			&order.PaymentMethodID,
-			&order.ExpiresAt,
-			&order.PaidAt,
-			&order.CanceledAt,
-			&order.CreatedAt,
-			&order.UpdatedAt,
-		)
-		if errors.Is(err, pgx.ErrNoRows) {
-			order, subscription, err = getExistingSubscriptionPurchase(ctx, tx, req)
+		var created bool
+		var err error
+		order, created, err = createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
+			PayerID:             req.ReaderID,
+			RequestKey:          req.RequestKey,
+			Purpose:             string(models.PurposeSubscriptionPeriod),
+			Origin:              string(models.OriginManual),
+			ExpectedAmountMinor: req.ExpectedPriceMinor,
+			Currency:            subscriptionTierCurrency,
+			Provider:            req.Provider,
+			PaymentMethodID:     req.PaymentMethodID,
+			ExpiresAt:           req.ExpiresAt,
+		})
+		if err != nil {
 			return err
 		}
-		if err != nil {
-			parsedErr := postgres.ParseError(err)
-			if errors.Is(parsedErr, postgres.ErrFKViolation) ||
-				errors.Is(parsedErr, postgres.ErrCheckViolation) ||
-				errors.Is(parsedErr, postgres.ErrUniqViolation) {
-				return fmt.Errorf("%w: %w", models.ErrPaymentOrderValidation, parsedErr)
-			}
-			return fmt.Errorf("insert subscription payment order: %w", err)
-		}
-		if err := validatePaymentMethod(ctx, tx, req.ReaderID, req.Provider, req.PaymentMethodID); err != nil {
+		if !created {
+			subscription, err = getExistingSubscriptionPurchase(ctx, tx, order, req)
 			return err
 		}
 
@@ -333,76 +290,36 @@ func getLatestSubscriptionForAuthor(ctx context.Context, tx pgx.Tx, readerID, au
 	return id, status, nil
 }
 
-func getExistingSubscriptionPurchase(ctx context.Context, tx pgx.Tx, req dto.CreateSubscriptionWithPayment) (*models.PaymentOrder, *models.CurrentSubscription, error) {
-	const query = `
-		SELECT
-			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
-			expires_at, paid_at, canceled_at, created_at, updated_at
-		FROM payment_order
-		WHERE payer_id = $1 AND request_key = $2
-		FOR UPDATE
-	`
-	order := &models.PaymentOrder{}
-	if err := tx.QueryRow(ctx, query, req.ReaderID, req.RequestKey).Scan(
-		&order.ID,
-		&order.PayerID,
-		&order.RequestKey,
-		&order.Purpose,
-		&order.Origin,
-		&order.ExpectedAmountMinor,
-		&order.Currency,
-		&order.Status,
-		&order.Provider,
-		&order.ProviderPaymentID,
-		&order.ProviderStatus,
-		&order.ChargedAmountMinor,
-		&order.ChargedCurrency,
-		&order.FailureReason,
-		&order.CompletedAt,
-		&order.ConfirmationURL,
-		&order.PaymentMethodID,
-		&order.ExpiresAt,
-		&order.PaidAt,
-		&order.CanceledAt,
-		&order.CreatedAt,
-		&order.UpdatedAt,
-	); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil, models.ErrPaymentOrderNotFound
-		}
-		return nil, nil, fmt.Errorf("get existing subscription payment order: %w", err)
-	}
-
+func getExistingSubscriptionPurchase(ctx context.Context, tx pgx.Tx, order *models.PaymentOrder, req dto.CreateSubscriptionWithPayment) (*models.CurrentSubscription, error) {
 	if order.Purpose != models.PurposeSubscriptionPeriod ||
+		order.PayerID != req.ReaderID ||
 		order.Origin != models.OriginManual ||
 		order.ExpectedAmountMinor != req.ExpectedPriceMinor ||
 		order.Currency != subscriptionTierCurrency ||
 		order.Provider != req.Provider ||
 		!equalOptionalPtr(order.PaymentMethodID, req.PaymentMethodID) {
-		return nil, nil, models.ErrIdempotencyKeyReused
+		return nil, models.ErrIdempotencyKeyReused
 	}
 
 	purchase, err := getSubscriptionPurchaseState(ctx, tx, order.ID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if purchase.readerID != req.ReaderID ||
 		purchase.authorID != req.AuthorID ||
 		purchase.current.TierID != req.TierID {
-		return nil, nil, models.ErrIdempotencyKeyReused
+		return nil, models.ErrIdempotencyKeyReused
 	}
 
 	if purchase.action != "" {
 		if purchase.action != req.Action ||
 			!equalOptionalUUID(purchase.expectedCurrentTierID, req.ExpectedCurrentTierID) ||
 			!equalOptionalPtr(purchase.postID, req.PostID) {
-			return nil, nil, models.ErrIdempotencyKeyReused
+			return nil, models.ErrIdempotencyKeyReused
 		}
 		if req.Action == "upgrade" &&
 			(req.ExpectedSubscriptionID == nil || *req.ExpectedSubscriptionID != purchase.current.ID) {
-			return nil, nil, models.ErrIdempotencyKeyReused
+			return nil, models.ErrIdempotencyKeyReused
 		}
 	} else {
 		previousTierID, previousPeriodEnd, hasPrevious, err := getPreviousSubscriptionPeriod(
@@ -412,7 +329,7 @@ func getExistingSubscriptionPurchase(ctx context.Context, tx pgx.Tx, req dto.Cre
 			purchase.periodStart,
 		)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		wasUpgrade := hasPrevious && previousPeriodEnd.After(purchase.periodStart)
 		if req.Action == "upgrade" {
@@ -421,14 +338,14 @@ func getExistingSubscriptionPurchase(ctx context.Context, tx pgx.Tx, req dto.Cre
 				req.ExpectedCurrentTierID == nil ||
 				*req.ExpectedSubscriptionID != purchase.current.ID ||
 				*req.ExpectedCurrentTierID != previousTierID {
-				return nil, nil, models.ErrIdempotencyKeyReused
+				return nil, models.ErrIdempotencyKeyReused
 			}
 		} else if wasUpgrade || req.ExpectedSubscriptionID != nil || req.ExpectedCurrentTierID != nil {
-			return nil, nil, models.ErrIdempotencyKeyReused
+			return nil, models.ErrIdempotencyKeyReused
 		}
 	}
 
-	return order, purchase.current, nil
+	return purchase.current, nil
 }
 
 func getSubscriptionPurchaseByOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (*models.CurrentSubscription, error) {

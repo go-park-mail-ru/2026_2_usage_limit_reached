@@ -53,3 +53,30 @@ type CreateDonationWithPayment struct {
 	PaymentMethodID *uuid.UUID
 	ExpiresAt       *time.Time
 }
+
+type CreateSubscriptionWithPayment struct {
+	ReaderID               uuid.UUID
+	AuthorID               uuid.UUID
+	Action                 string
+	TierID                 uuid.UUID
+	ExpectedSubscriptionID *uuid.UUID
+	ExpectedCurrentTierID  *uuid.UUID
+	ExpectedPriceMinor     int64
+	PostID                 *uuid.UUID
+	RequestKey             string
+	Provider               string
+	PaymentMethodID        *uuid.UUID
+	ExpiresAt              *time.Time
+}
+
+type CreatePaymentOrder struct {
+	PayerID             uuid.UUID
+	RequestKey          string
+	Purpose             string
+	Origin              string
+	ExpectedAmountMinor int64
+	Currency            string
+	Provider            string
+	PaymentMethodID     *uuid.UUID
+	ExpiresAt           *time.Time
+}

@@ -225,13 +225,7 @@ func (h *SubscriptionHandler) GetSubscriptionOptions(w http.ResponseWriter, r *h
 	})
 }
 
-func (h *SubscriptionHandler) getSubscriptionTiers(
-	ctx context.Context,
-	readerID, authorID uuid.UUID,
-	postID *uuid.UUID,
-	query url.Values,
-	authorView bool,
-) (*dto.SubscriptionTierPage, *string, error) {
+func (h *SubscriptionHandler) getSubscriptionTiers(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, query url.Values, authorView bool) (*dto.SubscriptionTierPage, *string, error) {
 	limit := feed.ParseLimit(query.Get(limitField), defaultLimit, maxLimit)
 	cur, err := SubscriptionTiersCursor.Decode(query.Get(cursorFiled))
 	if err != nil {

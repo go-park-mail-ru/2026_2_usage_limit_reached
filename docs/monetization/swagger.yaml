@@ -10,6 +10,12 @@ components:
           type: boolean
         message:
           type: string
+        payment_method_id:
+          description: PaymentMethodID — необязательный ID активного сохранённого
+            способа оплаты плательщика у указанного Provider
+          type: string
+        provider:
+          type: string
         request_key:
           type: string
       type: object
@@ -30,10 +36,20 @@ components:
           type: integer
         expected_subscription_id:
           type: string
+        payment_method_id:
+          description: PaymentMethodID — необязательный ID активного сохранённого
+            способа оплаты плательщика у указанного Provider
+          type: string
         post_id:
+          type: string
+        provider:
           type: string
         request_key:
           type: string
+        save_payment_method:
+          description: SavePaymentMethod просит провайдера сохранить использованный
+            способ оплаты; по умолчанию false, сохранение подтверждает провайдер
+          type: boolean
         tier_id:
           type: string
       type: object
@@ -181,9 +197,10 @@ openapi: 3.1.0
 paths:
   /authors/{author_id}/donations:
     post:
-      description: Создаёт донат, платёжный заказ и начальную попытку в одной транзакции,
-        затем выполняет оплату через провайдера. Возвращает ID и актуальный статус
-        заказа.
+      description: В одной транзакции создаёт донат и платёжный заказ, затем передаёт
+        оплату провайдеру. Возвращает ID заказа и его актуальный статус. Повторный
+        request_key с теми же параметрами возвращает исходный заказ; повторное использование
+        ключа с другими параметрами приводит к конфликту.
       parameters:
       - description: ID автора
         in: path
@@ -306,8 +323,14 @@ paths:
       - subscriptions
   /authors/{author_id}/subscriptions:
     post:
-      description: Создаёт платёжный заказ и выполняет попытку оплаты выбранного уровня.
-        Повтор request_key возвращает результат исходного действия.
+      description: Создаёт подписку или повышает её уровень, создаёт платёжный заказ
+        и передаёт оплату провайдеру. payment_method_id позволяет явно выбрать активный
+        сохранённый способ оплаты пользователя; автоматически сохранённый способ не
+        выбирается. save_payment_method=true просит провайдера сохранить использованный
+        способ оплаты. Привязка к заказу и подписке выполняется только после успешной
+        оплаты и подтверждения провайдера, что способ сохранён. Повторный request_key
+        с теми же параметрами возвращает исходный результат; повторное использование
+        ключа с другими параметрами приводит к конфликту.
       parameters:
       - description: ID автора
         in: path

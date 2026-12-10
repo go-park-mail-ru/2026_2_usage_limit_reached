@@ -85,7 +85,7 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 		}
 	}
 
-	authors, err := uc.getPostAuthorsInfo(ctx, post.Author.ID)
+	authors, err := uc.getAuthorsInfo(ctx, post.Author.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -577,7 +577,7 @@ func (uc *ContentUsecase) sanitizeBody(body string) (string, error) {
 		return "", fmt.Errorf("sanitize body: %w: %w", ErrValidation, err)
 	}
 
-	if !uc.bodyCheck.IsValidSanitizedPostBody(body, clean) {
+	if !uc.validator.IsValidSanitizedPostBody(body, clean) {
 		return "", fmt.Errorf("sanitize body: %w: sanitized body is too large", ErrValidation)
 	}
 
@@ -642,7 +642,7 @@ func (uc *ContentUsecase) enrichPostsAuthorsInfo(ctx context.Context, posts []*d
 		authorIDs = append(authorIDs, authorID)
 	}
 
-	authors, err := uc.getPostAuthorsInfo(ctx, authorIDs...)
+	authors, err := uc.getAuthorsInfo(ctx, authorIDs...)
 	if err != nil {
 		return nil, fmt.Errorf("enrich posts authors: %w", err)
 	}
@@ -662,7 +662,7 @@ func (uc *ContentUsecase) enrichPostsAuthorsInfo(ctx context.Context, posts []*d
 	return result, nil
 }
 
-func (uc *ContentUsecase) getPostAuthorsInfo(ctx context.Context, ids ...uuid.UUID) (map[uuid.UUID]*dto.AuthorResponse, error) {
+func (uc *ContentUsecase) getAuthorsInfo(ctx context.Context, ids ...uuid.UUID) (map[uuid.UUID]*dto.AuthorResponse, error) {
 	result := make(map[uuid.UUID]*dto.AuthorResponse, len(ids))
 	if len(ids) == 0 {
 		return result, nil

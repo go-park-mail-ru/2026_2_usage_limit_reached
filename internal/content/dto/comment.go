@@ -1,0 +1,102 @@
+package dto
+
+import (
+	"time"
+
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	"github.com/google/uuid"
+)
+
+type CreateCommentRequest struct {
+	Text     string     `json:"text"`
+	ParentID *uuid.UUID `json:"parent_id"`
+}
+
+type UpdateCommentRequest struct {
+	Text          string    `json:"text"`
+	LastUpdatedAt time.Time `json:"last_updated_at"`
+}
+
+type CommentResponse struct {
+	ID        uuid.UUID  `json:"id"`
+	PostID    uuid.UUID  `json:"post_id"`
+	UserID    uuid.UUID  `json:"user_id"`
+	ParentID  *uuid.UUID `json:"parent_id"`
+	Text      string     `json:"text"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
+type TimedCommentsCursor struct {
+	PostID    uuid.UUID  `json:"post_id"`
+	ParentID  *uuid.UUID `json:"parent_id"`
+	CreatedAt time.Time  `json:"created_at"`
+	ID        uuid.UUID  `json:"id"`
+}
+
+type PopularCommentsCursor struct {
+	PostID     uuid.UUID  `json:"post_id"`
+	ParentID   *uuid.UUID `json:"parent_id"`
+	CreatedAt  time.Time  `json:"created_at"`
+	ID         uuid.UUID  `json:"id"`
+	LikesCount *int64     `json:"likes_count"`
+}
+
+type CommentItem struct {
+	ID         uuid.UUID       `json:"id"`
+	PostID     uuid.UUID       `json:"post_id"`
+	ParentID   *uuid.UUID      `json:"parent_id"`
+	Text       string          `json:"text"`
+	Author     *AuthorResponse `json:"author"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+	LikesCount int64           `json:"likes_count"`
+	LikedByMe  bool            `json:"liked_by_me"`
+	HasReplies bool            `json:"has_replies"`
+	Deleted    bool            `json:"deleted"`
+}
+
+type CommentsPageResponse struct {
+	Items      []CommentItem `json:"items"`
+	NextCursor *string       `json:"next_cursor"`
+}
+
+type CommentLikeResponse struct {
+	LikesCount int64 `json:"likes_count"`
+	LikedByMe  bool  `json:"liked_by_me"`
+}
+
+type CommentListParams struct {
+	ViewerID *uuid.UUID
+	PostID   uuid.UUID
+	ParentID *uuid.UUID
+	Limit    int
+}
+
+func ToCommentResponse(comment *models.Comment) *CommentResponse {
+	return &CommentResponse{
+		ID:        comment.ID,
+		PostID:    comment.PostID,
+		UserID:    comment.UserID,
+		ParentID:  comment.ParentID,
+		Text:      comment.Text,
+		CreatedAt: comment.CreatedAt,
+		UpdatedAt: comment.UpdatedAt,
+	}
+}
+
+func ToCommentItem(comment *models.CommentListItem, author *AuthorResponse) CommentItem {
+	return CommentItem{
+		ID:         comment.ID,
+		PostID:     comment.PostID,
+		ParentID:   comment.ParentID,
+		Text:       comment.Text,
+		Author:     author,
+		CreatedAt:  comment.CreatedAt,
+		UpdatedAt:  comment.UpdatedAt,
+		LikesCount: comment.LikesCount,
+		LikedByMe:  comment.LikedByMe,
+		HasReplies: comment.HasReplies,
+		Deleted:    comment.Deleted,
+	}
+}

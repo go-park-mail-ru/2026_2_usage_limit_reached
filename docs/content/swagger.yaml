@@ -56,6 +56,72 @@ components:
       - MediaTypeVideo
       - MediaTypeAudio
       - MediaTypeFile
+    dto.CommentItem:
+      properties:
+        author:
+          $ref: '#/components/schemas/internal_content_dto.AuthorResponse'
+        created_at:
+          type: string
+        deleted:
+          type: boolean
+        has_replies:
+          type: boolean
+        id:
+          type: string
+        liked_by_me:
+          type: boolean
+        likes_count:
+          type: integer
+        parent_id:
+          type: string
+        post_id:
+          type: string
+        text:
+          type: string
+        updated_at:
+          type: string
+      type: object
+    dto.CommentLikeResponse:
+      properties:
+        liked_by_me:
+          type: boolean
+        likes_count:
+          type: integer
+      type: object
+    dto.CommentResponse:
+      properties:
+        created_at:
+          type: string
+        id:
+          type: string
+        parent_id:
+          type: string
+        post_id:
+          type: string
+        text:
+          type: string
+        updated_at:
+          type: string
+        user_id:
+          type: string
+      type: object
+    dto.CommentsPageResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/dto.CommentItem'
+          type: array
+          uniqueItems: false
+        next_cursor:
+          type: string
+      type: object
+    dto.CreateCommentRequest:
+      properties:
+        parent_id:
+          type: string
+        text:
+          type: string
+      type: object
     dto.CreatePostResponse:
       properties:
         id:
@@ -213,6 +279,13 @@ components:
           uniqueItems: false
         next_cursor:
           example: eyJraW5kIjoibmV3X3Bvc3RzIn0
+          type: string
+      type: object
+    dto.UpdateCommentRequest:
+      properties:
+        last_updated_at:
+          type: string
+        text:
           type: string
       type: object
     internal_content_dto.AccessRestriction:
@@ -397,6 +470,281 @@ paths:
                 $ref: '#/components/schemas/response.ErrorResponse'
           description: Внутренняя ошибка сервера
       summary: Выдача вложения
+      tags:
+      - posts
+  /comments/{id}:
+    delete:
+      parameters:
+      - description: CSRF-токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      - description: ID комментария
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: Комментарий удалён
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID комментария
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пользователь не авторизован
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Неверный CSRF-токен
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Комментарий не найден
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка сессии временно недоступна
+      security:
+      - CookieAuth: []
+      summary: Удалить комментарий
+      tags:
+      - posts
+    put:
+      parameters:
+      - description: CSRF-токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      - description: ID комментария
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.UpdateCommentRequest'
+              description: Новый текст и версия комментария
+              summary: request
+        description: Новый текст и версия комментария
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный запрос
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пользователь не авторизован
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Недоступный пост или неверный CSRF-токен
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Комментарий или пост не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Комментарий изменён, удалён или изменился доступ к посту
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка сессии или подписки временно недоступна
+      security:
+      - CookieAuth: []
+      summary: Изменить комментарий
+      tags:
+      - posts
+  /comments/{id}/like:
+    delete:
+      parameters:
+      - description: CSRF-токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      - description: ID комментария
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentLikeResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID комментария
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пользователь не авторизован
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Неверный CSRF-токен
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Комментарий не найден
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка сессии временно недоступна
+      security:
+      - CookieAuth: []
+      summary: Снять лайк с комментария
+      tags:
+      - posts
+    post:
+      parameters:
+      - description: CSRF-токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      - description: ID комментария
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentLikeResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID комментария
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пользователь не авторизован
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту или неверный CSRF-токен
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Комментарий или пост не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Изменился доступ к посту
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка сессии или подписки временно недоступна
+      security:
+      - CookieAuth: []
+      summary: Поставить лайк комментарию
       tags:
       - posts
   /feed:
@@ -726,6 +1074,245 @@ paths:
       security:
       - CookieAuth: []
       summary: Изменение поста
+      tags:
+      - posts
+  /posts/{id}/comments:
+    get:
+      description: Для следующей порции передайте next_cursor в cursor. Значение null
+        означает конец списка.
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: Сортировка, по умолчанию new
+        in: query
+        name: sort
+        schema:
+          enum:
+          - new
+          - old
+          - popular
+          type: string
+      - description: Размер порции
+        in: query
+        name: limit
+        schema:
+          type: integer
+      - description: Курсор следующей порции
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentsPageResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректные параметры или курсор
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Изменился доступ к посту
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка доступа временно недоступна
+      summary: Получить комментарии поста
+      tags:
+      - posts
+    post:
+      parameters:
+      - description: CSRF-токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.CreateCommentRequest'
+              description: Комментарий
+              summary: request
+        description: Комментарий
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный запрос
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пользователь не авторизован
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Недостаточный уровень подписки или неверный CSRF-токен
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Публикация или родительский комментарий не найдены
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Родительский комментарий удалён
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка сессии или подписки временно недоступна
+      security:
+      - CookieAuth: []
+      summary: Создать комментарий
+      tags:
+      - posts
+  /posts/{id}/comments/{comment_id}/replies:
+    get:
+      description: У каждого родительского комментария свой курсор. Для следующей
+        порции передайте next_cursor в cursor. Значение null означает конец списка.
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: ID родительского комментария
+        in: path
+        name: comment_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: Сортировка, по умолчанию new
+        in: query
+        name: sort
+        schema:
+          enum:
+          - new
+          - old
+          - popular
+          type: string
+      - description: Размер порции
+        in: query
+        name: limit
+        schema:
+          type: integer
+      - description: Курсор следующей порции
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentsPageResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректные параметры или курсор
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост или родительский комментарий не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Изменился доступ к посту
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка доступа временно недоступна
+      summary: Получить ответы на комментарий
       tags:
       - posts
   /posts/{id}/like:

@@ -9,7 +9,6 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	paymentsusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase/mock_monetization_usecase"
 	mock_payments_usecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase/mock_monetization_usecase"
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock_pkg_payment_provider"
@@ -25,18 +24,15 @@ func newPaymentUsecase(
 	provider *mock_pkg_payment_provider.MockProvider,
 ) *paymentsusecase.MonetizationUsecase {
 	return paymentsusecase.New(
-		mock_monetization_usecase.NewMockMonetizationRepository(t),
+		mock_payments_usecase.NewMockMonetizationRepository(t),
 		repo,
 		provider,
-		mock_monetization_usecase.NewMockIdentityClient(t),
+		mock_payments_usecase.NewMockIdentityClient(t),
 		testutils.SetupValidator(),
 	)
 }
 
-var (
-	orderID   = uuid.MustParse("00000000-0000-4000-8000-000000000001")
-	attemptID = uuid.MustParse("00000000-0000-4000-8000-000000000002")
-)
+var orderID = uuid.MustParse("00000000-0000-4000-8000-000000000001")
 
 const (
 	amountMinor = int64(15000)
@@ -49,241 +45,192 @@ func order(status models.PaymentOrderStatus) *models.PaymentOrder {
 		Status:              status,
 		ExpectedAmountMinor: amountMinor,
 		Currency:            currency,
+		Provider:            models.PaymentProviderMock,
+		ProviderStatus:      models.ProviderStatusCreated,
 	}
 }
 
-func attempt(orderID uuid.UUID) *models.PaymentAttempt {
-	return attemptWithStatus(orderID, models.AttemptStatusCreated)
-}
-
-func attemptWithStatus(orderID uuid.UUID, status models.PaymentAttemptStatus) *models.PaymentAttempt {
-	return &models.PaymentAttempt{
-		ID:             attemptID,
-		PaymentOrderID: orderID,
-		Status:         status,
-	}
-}
-
-func chargeRequest() paymentprovider.ChargeRequest {
+func chargeRequest(savePaymentMethod bool) paymentprovider.ChargeRequest {
 	return paymentprovider.ChargeRequest{
-		AttemptID:   attemptID,
-		AmountMinor: amountMinor,
-		Currency:    currency,
+		PaymentOrderID:    orderID,
+		AmountMinor:       amountMinor,
+		Currency:          currency,
+		SavePaymentMethod: savePaymentMethod,
 	}
+}
+
+func expectPendingOrder(repo *mock_payments_usecase.MockPaymentRepository, status models.PaymentOrderStatus) {
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(status), nil).Once()
 }
 
 func TestPaymentUsecase_Pay(t *testing.T) {
 	repoErr := errors.New("db down")
 	chargeErr := errors.New("provider unavailable")
+	completedAt := time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name           string
+		saveMethod     bool
 		mockBehavior   func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider)
 		expectedStatus models.PaymentOrderStatus
 		expectedErr    error
 	}{
 		{
-			name: "StartAttempt repository error is mapped",
+			name: "Non-pending order is returned without charge",
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(nil, nil, false, repoErr)
-			},
-			expectedErr: repoErr,
-		},
-		{
-			name: "Order not found",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(nil, nil, false, models.ErrPaymentOrderNotFound)
-			},
-			expectedErr: paymentsusecase.ErrNotFound,
-		},
-		{
-			name: "Attempt not found",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(nil, nil, false, models.ErrPaymentAttemptNotFound)
-			},
-			expectedErr: paymentsusecase.ErrNotFound,
-		},
-		{
-			name: "Paid order is returned without charge",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusPaid), attemptWithStatus(orderID, models.AttemptStatusSucceeded), false, nil)
-			},
-			expectedStatus: models.StatusPaid,
-		},
-		{
-			name: "Failed order is returned without charge",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusFailed), attemptWithStatus(orderID, models.AttemptStatusFailed), false, nil)
-			},
-			expectedStatus: models.StatusFailed,
-		},
-		{
-			name: "Canceled order is returned without charge",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusCanceled), attemptWithStatus(orderID, models.AttemptStatusCanceled), false, nil)
-			},
-			expectedStatus: models.StatusCanceled,
-		},
-		{
-			name: "Already processing attempt is not charged again",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), false, nil)
-			},
-			expectedStatus: models.StatusProcessing,
-		},
-		{
-			name: "Expired pending order is not charged",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
-				// StartAttempt возвращает started=false, если expires_at уже наступил
-				// Сам заказ отменит expiration worker
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusPending), attempt(orderID), false, nil)
-			},
-			expectedStatus: models.StatusPending,
-		},
-		{
-			name: "Charge error leaves order processing",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).
-					Return(paymentprovider.ChargeResult{}, chargeErr)
-			},
-			expectedStatus: models.StatusProcessing,
-			expectedErr:    chargeErr,
-		},
-		{
-			name: "Successful charge completes attempt and returns final order status",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status:      paymentprovider.ChargeSucceeded,
-					ExternalID:  "ext-1",
-					AmountMinor: amountMinor,
-					Currency:    currency,
-				}, nil)
-				repo.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.MatchedBy(func(a dto.AttemptToComplete) bool {
-					return a.ID == attemptID && a.OrderID == orderID &&
-						a.ExternalTransactionID == "ext-1" &&
-						a.ChargedAmountMinor == amountMinor && a.ChargedCurrency == currency &&
-						!a.CompletedAt.IsZero()
-				})).Return(false, nil)
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(order(models.StatusPaid), nil).Once()
 			},
 			expectedStatus: models.StatusPaid,
 		},
 		{
-			name: "Successful late charge returns the current canceled order state",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status:      paymentprovider.ChargeSucceeded,
-					ExternalID:  "ext-late",
-					AmountMinor: amountMinor,
-					Currency:    currency,
-				}, nil)
-				repo.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.Anything).Return(true, nil)
+			name: "Order lookup error is mapped",
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
-					Return(order(models.StatusCanceled), nil).Once()
+					Return(nil, models.ErrPaymentOrderNotFound).Once()
 			},
-			expectedStatus: models.StatusCanceled,
+			expectedErr: paymentsusecase.ErrNotFound,
 		},
 		{
-			name: "Complete attempt error is mapped",
+			name: "Unsupported provider is rejected",
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status: paymentprovider.ChargeSucceeded,
-				}, nil)
-				repo.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.Anything).
-					Return(false, models.ErrForbiddenUpdate)
-			},
-			expectedErr: paymentsusecase.ErrForbidden,
-		},
-		{
-			name: "Failed charge fails attempt and returns final order status",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status:        paymentprovider.ChargeFailed,
-					FailureReason: "insufficient funds",
-				}, nil)
-				repo.EXPECT().FailAttempt(mock.Anything, orderID, attemptID, "insufficient funds").Return(nil)
-				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
-					Return(order(models.StatusFailed), nil).Once()
-			},
-			expectedStatus: models.StatusFailed,
-		},
-		{
-			name: "Not found charge fails attempt with a default reason",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status: paymentprovider.ChargeNotFound,
-				}, nil)
-				repo.EXPECT().FailAttempt(
-					mock.Anything,
-					orderID,
-					attemptID,
-					"payment attempt not found by provider",
-				).Return(nil)
-				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
-					Return(order(models.StatusFailed), nil).Once()
-			},
-			expectedStatus: models.StatusFailed,
-		},
-		{
-			name: "Fail attempt error is mapped",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status:        paymentprovider.ChargeFailed,
-					FailureReason: "insufficient funds",
-				}, nil)
-				repo.EXPECT().FailAttempt(mock.Anything, orderID, attemptID, "insufficient funds").
-					Return(models.ErrPaymentAttemptValidation)
+				current := order(models.StatusPending)
+				current.Provider = "other"
+				repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 			},
 			expectedErr: paymentsusecase.ErrValidation,
 		},
 		{
-			name: "Unknown charge status reloads current order",
+			name: "Payment start error is mapped",
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).
-					Return(paymentprovider.ChargeResult{Status: "pending"}, nil)
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).Return(nil, false, repoErr).Once()
+			},
+			expectedErr: repoErr,
+		},
+		{
+			name: "Expired pending order is not charged",
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).
+					Return(order(models.StatusPending), false, nil).Once()
+			},
+			expectedStatus: models.StatusPending,
+		},
+		{
+			name: "Provider charge error leaves order processing",
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
+					Return(paymentprovider.ChargeResult{}, chargeErr).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).
+					Return(order(models.StatusProcessing), true, nil).Once()
+			},
+			expectedStatus: models.StatusProcessing,
+			expectedErr:    chargeErr,
+		},
+		{
+			name:       "Explicit save method choice reaches provider",
+			saveMethod: true,
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).
+					Return(paymentprovider.ChargeResult{
+						Status:      paymentprovider.ChargePending,
+						ExternalID:  "provider-payment-1",
+						AmountMinor: amountMinor,
+						Currency:    currency,
+					}, nil).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).
+					Return(order(models.StatusProcessing), true, nil).Once()
+				repo.EXPECT().RecordPendingPayment(
+					mock.Anything, orderID, "provider-payment-1", string(paymentprovider.ChargePending),
+				).Return(nil).Once()
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), nil).Once()
 			},
 			expectedStatus: models.StatusProcessing,
 		},
 		{
-			name: "Final order reload error is mapped",
+			name: "Successful charge completes payment and returns final order state",
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
-				repo.EXPECT().StartAttempt(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil)
-				provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
-					Status: paymentprovider.ChargeSucceeded,
-				}, nil)
-				repo.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.Anything).Return(false, nil)
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+					Status:      paymentprovider.ChargeSucceeded,
+					ExternalID:  "provider-payment-2",
+					AmountMinor: amountMinor,
+					Currency:    currency,
+					CompletedAt: completedAt,
+				}, nil).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).
+					Return(order(models.StatusProcessing), true, nil).Once()
+				repo.EXPECT().CompleteSuccessfulPayment(mock.Anything, mock.MatchedBy(func(payment dto.PaymentToComplete) bool {
+					return payment.OrderID == orderID &&
+						payment.ProviderPaymentID == "provider-payment-2" &&
+						payment.ChargedAmountMinor == amountMinor &&
+						payment.ChargedCurrency == currency &&
+						payment.ProviderStatus == string(paymentprovider.ChargeSucceeded) &&
+						payment.CompletedAt.Equal(completedAt)
+				})).Return(false, nil).Once()
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
-					Return(nil, models.ErrPaymentOrderNotFound).Once()
+					Return(order(models.StatusPaid), nil).Once()
 			},
-			expectedErr: paymentsusecase.ErrNotFound,
+			expectedStatus: models.StatusPaid,
+		},
+		{
+			name: "Failed charge fails order and returns final status",
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+					Status:        paymentprovider.ChargeFailed,
+					FailureReason: "insufficient funds",
+				}, nil).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).
+					Return(order(models.StatusProcessing), true, nil).Once()
+				repo.EXPECT().FailPayment(
+					mock.Anything, orderID, string(paymentprovider.ChargeFailed), "insufficient funds",
+				).Return(nil).Once()
+				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
+					Return(order(models.StatusFailed), nil).Once()
+			},
+			expectedStatus: models.StatusFailed,
+		},
+		{
+			name: "Provider failure reason defaults when missing",
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
+					Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).
+					Return(order(models.StatusProcessing), true, nil).Once()
+				repo.EXPECT().FailPayment(
+					mock.Anything, orderID, string(paymentprovider.ChargeNotFound), "payment not found by provider",
+				).Return(nil).Once()
+				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
+					Return(order(models.StatusFailed), nil).Once()
+			},
+			expectedStatus: models.StatusFailed,
+		},
+		{
+			name: "Unknown provider status is returned as error",
+			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				expectPendingOrder(repo, models.StatusPending)
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
+					Return(paymentprovider.ChargeResult{Status: "unknown"}, nil).Once()
+				repo.EXPECT().StartPayment(mock.Anything, orderID).
+					Return(order(models.StatusProcessing), true, nil).Once()
+			},
+			expectedStatus: models.PaymentOrderStatus(""),
+			expectedErr:    errors.New(`unknown provider charge status "unknown"`),
 		},
 	}
 
@@ -294,11 +241,15 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			tt.mockBehavior(repo, provider)
 
 			uc := newPaymentUsecase(t, repo, provider)
-			status, err := uc.Pay(context.Background(), orderID, false)
+			status, err := uc.Pay(context.Background(), orderID, tt.saveMethod)
 
 			require.Equal(t, string(tt.expectedStatus), status)
 			if tt.expectedErr != nil {
-				require.ErrorIs(t, err, tt.expectedErr)
+				if tt.name == "Unknown provider status is returned as error" {
+					require.EqualError(t, err, tt.expectedErr.Error())
+				} else {
+					require.ErrorIs(t, err, tt.expectedErr)
+				}
 				return
 			}
 			require.NoError(t, err)
@@ -306,18 +257,25 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 	}
 }
 
-func TestPaymentUsecase_ReconcileNotFoundAttempt(t *testing.T) {
+func TestPaymentUsecase_ReconcileProcessingOrders(t *testing.T) {
 	repo := mock_payments_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, provider)
 
-	repo.EXPECT().GetProcessingAttempts(mock.Anything, 25).
-		Return([]dto.AttemptToReconcile{{ID: attemptID, OrderID: orderID}}, nil)
-	provider.EXPECT().GetPaymentStatus(mock.Anything, attemptID).
-		Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil)
-	repo.EXPECT().FailAttempt(mock.Anything, orderID, attemptID, "payment attempt not found by provider").Return(nil)
+	repo.EXPECT().GetProcessingOrders(mock.Anything, 25).
+		Return([]dto.PaymentOrderToReconcile{{
+			OrderID:           orderID,
+			Provider:          models.PaymentProviderMock,
+			ProviderPaymentID: "external-payment",
+		}}, nil).Once()
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+	provider.EXPECT().GetPaymentStatus(mock.Anything, "external-payment").
+		Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil).Once()
+	repo.EXPECT().FailPayment(
+		mock.Anything, orderID, string(paymentprovider.ChargeNotFound), "payment not found by provider",
+	).Return(nil).Once()
 
-	reconciled, err := uc.ReconcileProcessingAttempts(context.Background(), 25)
+	reconciled, err := uc.ReconcileProcessingOrders(context.Background(), 25)
 
 	require.NoError(t, err)
 	require.Equal(t, 1, reconciled)
@@ -325,47 +283,26 @@ func TestPaymentUsecase_ReconcileNotFoundAttempt(t *testing.T) {
 
 func TestPaymentUsecase_CancelExpiredOrders(t *testing.T) {
 	const limit = 25
-	const processingAttemptTimeout = 10 * time.Minute
+	const processingTimeout = 10 * time.Minute
 
 	repo := mock_payments_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
-	repo.EXPECT().CancelExpiredOrders(mock.Anything, limit, processingAttemptTimeout).Return(3, nil)
+	repo.EXPECT().CancelExpiredOrders(mock.Anything, limit, processingTimeout).Return(3, nil).Once()
 	uc := newPaymentUsecase(t, repo, provider)
 
-	count, err := uc.CancelExpiredOrders(context.Background(), limit, processingAttemptTimeout)
+	count, err := uc.CancelExpiredOrders(context.Background(), limit, processingTimeout)
 
 	require.NoError(t, err)
 	require.Equal(t, 3, count)
 }
 
-func TestPaymentUsecase_Pay_RepoErrorMapping(t *testing.T) {
-	unmapped := errors.New("db down")
+func TestPaymentUsecase_Pay_RejectsEmptyOrderID(t *testing.T) {
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	provider := mock_pkg_payment_provider.NewMockProvider(t)
+	uc := newPaymentUsecase(t, repo, provider)
 
-	tests := []struct {
-		name     string
-		repoErr  error
-		expected error
-	}{
-		{name: "Order not found", repoErr: models.ErrPaymentOrderNotFound, expected: paymentsusecase.ErrNotFound},
-		{name: "Attempt not found", repoErr: models.ErrPaymentAttemptNotFound, expected: paymentsusecase.ErrNotFound},
-		{name: "Forbidden update", repoErr: models.ErrForbiddenUpdate, expected: paymentsusecase.ErrForbidden},
-		{name: "Order validation", repoErr: models.ErrPaymentOrderValidation, expected: paymentsusecase.ErrValidation},
-		{name: "Attempt validation", repoErr: models.ErrPaymentAttemptValidation, expected: paymentsusecase.ErrValidation},
-		{name: "Unmapped error passes through", repoErr: unmapped, expected: unmapped},
-	}
+	status, err := uc.Pay(context.Background(), uuid.Nil, false)
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repo := mock_payments_usecase.NewMockPaymentRepository(t)
-			provider := mock_pkg_payment_provider.NewMockProvider(t)
-			repo.EXPECT().StartAttempt(mock.Anything, orderID).
-				Return(nil, nil, false, tt.repoErr)
-
-			uc := newPaymentUsecase(t, repo, provider)
-			status, err := uc.Pay(context.Background(), orderID, false)
-
-			require.ErrorIs(t, err, tt.expected)
-			require.Empty(t, status)
-		})
-	}
+	require.Empty(t, status)
+	require.ErrorIs(t, err, paymentsusecase.ErrValidation)
 }

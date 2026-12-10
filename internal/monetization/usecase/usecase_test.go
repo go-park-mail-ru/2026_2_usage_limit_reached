@@ -45,6 +45,7 @@ var (
 		Message:     &donationMessage,
 		AmountMinor: 50000,
 		Currency:    "RUB",
+		Provider:    models.PaymentProviderMock,
 	}
 )
 
@@ -57,6 +58,8 @@ func paymentOrder(status paymentmodels.PaymentOrderStatus) *paymentmodels.Paymen
 		ExpectedAmountMinor: 50000,
 		Currency:            "RUB",
 		Status:              status,
+		Provider:            paymentmodels.PaymentProviderMock,
+		ProviderStatus:      paymentmodels.ProviderStatusCreated,
 	}
 }
 
@@ -119,17 +122,22 @@ func equalOptionalString(a, b *string) bool {
 func expectDonationPrefix(
 	repo *mock_monetization_usecase.MockMonetizationRepository,
 	identity *mock_monetization_usecase.MockIdentityClient,
+	provider *mock_pkg_payment_provider.MockProvider,
 ) []*mock.Call {
+	providerCall := provider.EXPECT().
+		Name().
+		Return(paymentmodels.PaymentProviderMock).Call.Once()
 	identityCall := identity.EXPECT().
 		GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).
 		Return(map[uuid.UUID]*identitycontracts.UserInfo{
 			donationAuthorID: authorInfo(),
-		}, nil).Call
+		}, nil).Call.Once()
 
 	createDonationCall := repo.On("CreateDonationWithPayment", mock.Anything, createPaymentRequestMatcher()).
-		Return(donationRecord(), paymentOrder(paymentmodels.StatusPending), nil)
+		Return(donationRecord(), paymentOrder(paymentmodels.StatusPending), nil).Once()
 
 	return []*mock.Call{
+		providerCall,
 		identityCall,
 		createDonationCall,
 	}
@@ -140,46 +148,43 @@ func expectPaymentResult(
 	provider *mock_pkg_payment_provider.MockProvider,
 	status string,
 ) []*mock.Call {
+	getOrder := repo.EXPECT().GetOrderByID(mock.Anything, donationOrderID).
+		Return(paymentOrder(paymentmodels.StatusPending), nil).Call.Once()
+	providerName := provider.EXPECT().Name().Return(paymentmodels.PaymentProviderMock).Call.Once()
 	switch status {
 	case "paid":
-		repoStart := repo.EXPECT().StartAttempt(mock.Anything, donationOrderID).
-			Return(paymentOrder(paymentmodels.StatusProcessing), &paymentmodels.PaymentAttempt{
-				ID: attemptID, PaymentOrderID: donationOrderID, Status: paymentmodels.AttemptStatusProcessing,
-			}, true, nil).Call
+		repoStart := repo.EXPECT().StartPayment(mock.Anything, donationOrderID).
+			Return(paymentOrder(paymentmodels.StatusProcessing), true, nil).Call.Once()
 		charge := provider.EXPECT().Charge(mock.Anything, paymentprovider.ChargeRequest{
-			AttemptID: attemptID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
+			PaymentOrderID: donationOrderID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
 		}).Return(paymentprovider.ChargeResult{
 			Status: paymentprovider.ChargeSucceeded, ExternalID: "tx-1",
-			AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
-		}, nil).Call
-		complete := repo.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.Anything).Return(false, nil).Call
+			AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency, CompletedAt: donationTime,
+		}, nil).Call.Once()
+		complete := repo.EXPECT().CompleteSuccessfulPayment(mock.Anything, mock.Anything).Return(false, nil).Call.Once()
 		final := repo.EXPECT().GetOrderByID(mock.Anything, donationOrderID).
-			Return(paymentOrder(paymentmodels.StatusPaid), nil).Call
-		return []*mock.Call{repoStart, charge, complete, final}
+			Return(paymentOrder(paymentmodels.StatusPaid), nil).Call.Once()
+		return []*mock.Call{getOrder, providerName, repoStart, charge, complete, final}
 	case "failed":
-		repoStart := repo.EXPECT().StartAttempt(mock.Anything, donationOrderID).
-			Return(paymentOrder(paymentmodels.StatusProcessing), &paymentmodels.PaymentAttempt{
-				ID: attemptID, PaymentOrderID: donationOrderID, Status: paymentmodels.AttemptStatusProcessing,
-			}, true, nil).Call
+		repoStart := repo.EXPECT().StartPayment(mock.Anything, donationOrderID).
+			Return(paymentOrder(paymentmodels.StatusProcessing), true, nil).Call.Once()
 		charge := provider.EXPECT().Charge(mock.Anything, paymentprovider.ChargeRequest{
-			AttemptID: attemptID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
+			PaymentOrderID: donationOrderID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
 		}).Return(paymentprovider.ChargeResult{
 			Status:        paymentprovider.ChargeFailed,
 			FailureReason: "insufficient funds",
-		}, nil).Call
+		}, nil).Call.Once()
 
 		fail := repo.EXPECT().
-			FailAttempt(mock.Anything, donationOrderID, attemptID, "insufficient funds").
-			Return(nil).Call
+			FailPayment(mock.Anything, donationOrderID, string(paymentprovider.ChargeFailed), "insufficient funds").
+			Return(nil).Call.Once()
 		final := repo.EXPECT().GetOrderByID(mock.Anything, donationOrderID).
-			Return(paymentOrder(paymentmodels.StatusFailed), nil).Call
-		return []*mock.Call{repoStart, charge, fail, final}
+			Return(paymentOrder(paymentmodels.StatusFailed), nil).Call.Once()
+		return []*mock.Call{getOrder, providerName, repoStart, charge, fail, final}
 	default:
-		repoStart := repo.EXPECT().StartAttempt(mock.Anything, donationOrderID).
-			Return(paymentOrder(paymentmodels.StatusProcessing), &paymentmodels.PaymentAttempt{
-				ID: attemptID, PaymentOrderID: donationOrderID, Status: paymentmodels.AttemptStatusProcessing,
-			}, false, nil).Call
-		return []*mock.Call{repoStart}
+		repoStart := repo.EXPECT().StartPayment(mock.Anything, donationOrderID).
+			Return(paymentOrder(paymentmodels.StatusProcessing), false, nil).Call.Once()
+		return []*mock.Call{getOrder, providerName, repoStart}
 	}
 }
 
@@ -229,7 +234,7 @@ func TestMonetizationUsecase_Donate_PaymentStatuses(t *testing.T) {
 
 			uc, repo, PaymentRepository, provider, identity := newUsecase(t)
 
-			calls := expectDonationPrefix(repo, identity)
+			calls := expectDonationPrefix(repo, identity, provider)
 			calls = append(calls, expectPaymentResult(PaymentRepository, provider, tt.payStatus)...)
 
 			mock.InOrder(calls...)
@@ -307,8 +312,9 @@ func TestMonetizationUsecase_Donate_InvalidRequest(t *testing.T) {
 func TestMonetizationUsecase_Donate_AuthorNotFound(t *testing.T) {
 	t.Parallel()
 
-	uc, _, _, _, identity := newUsecase(t)
+	uc, _, _, provider, identity := newUsecase(t)
 
+	provider.EXPECT().Name().Return(paymentmodels.PaymentProviderMock).Once()
 	identity.EXPECT().
 		GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).
 		Return(map[uuid.UUID]*identitycontracts.UserInfo{}, nil)
@@ -322,8 +328,9 @@ func TestMonetizationUsecase_Donate_AuthorNotFound(t *testing.T) {
 func TestMonetizationUsecase_Donate_IdentityError(t *testing.T) {
 	t.Parallel()
 
-	uc, _, _, _, identity := newUsecase(t)
+	uc, _, _, provider, identity := newUsecase(t)
 
+	provider.EXPECT().Name().Return(paymentmodels.PaymentProviderMock).Once()
 	identity.EXPECT().
 		GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).
 		Return(nil, technicalErr)
@@ -337,8 +344,9 @@ func TestMonetizationUsecase_Donate_IdentityError(t *testing.T) {
 func TestMonetizationUsecase_Donate_CreatePaymentError(t *testing.T) {
 	t.Parallel()
 
-	uc, repo, _, _, identity := newUsecase(t)
+	uc, repo, _, provider, identity := newUsecase(t)
 
+	provider.EXPECT().Name().Return(paymentmodels.PaymentProviderMock).Once()
 	identity.EXPECT().
 		GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).
 		Return(map[uuid.UUID]*identitycontracts.UserInfo{
@@ -367,8 +375,9 @@ func TestMonetizationUsecase_Donate_InvalidPaymentOrder(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			uc, repo, _, _, identity := newUsecase(t)
+			uc, repo, _, provider, identity := newUsecase(t)
 
+			provider.EXPECT().Name().Return(paymentmodels.PaymentProviderMock).Once()
 			identity.EXPECT().
 				GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).
 				Return(map[uuid.UUID]*identitycontracts.UserInfo{
@@ -425,8 +434,9 @@ func TestMonetizationUsecase_Donate_RepositoryErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			uc, repo, _, _, identity := newUsecase(t)
+			uc, repo, _, provider, identity := newUsecase(t)
 
+			providerCall := provider.EXPECT().Name().Return(paymentmodels.PaymentProviderMock).Call
 			identityCall := identity.EXPECT().
 				GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).
 				Return(map[uuid.UUID]*identitycontracts.UserInfo{
@@ -436,7 +446,7 @@ func TestMonetizationUsecase_Donate_RepositoryErrors(t *testing.T) {
 			createDonationCall := repo.On("CreateDonationWithPayment", mock.Anything, createPaymentRequestMatcher()).
 				Return(nil, nil, tt.repoErr)
 
-			mock.InOrder(identityCall, createDonationCall)
+			mock.InOrder(providerCall, identityCall, createDonationCall)
 
 			got, err := uc.Donate(context.Background(), donationPayerID, donationReq)
 
@@ -451,13 +461,16 @@ func TestMonetizationUsecase_Donate_PaymentError(t *testing.T) {
 
 	uc, repo, PaymentRepository, provider, identity := newUsecase(t)
 
-	calls := expectDonationPrefix(repo, identity)
-	calls = append(calls, PaymentRepository.EXPECT().StartAttempt(mock.Anything, donationOrderID).
-		Return(paymentOrder(paymentmodels.StatusProcessing), &paymentmodels.PaymentAttempt{
-			ID: attemptID, PaymentOrderID: donationOrderID,
-			Status: paymentmodels.AttemptStatusProcessing,
-		}, true, nil).Call)
-	provider.EXPECT().Charge(mock.Anything, mock.Anything).Return(paymentprovider.ChargeResult{}, technicalErr)
+	calls := expectDonationPrefix(repo, identity, provider)
+	calls = append(calls,
+		PaymentRepository.EXPECT().GetOrderByID(mock.Anything, donationOrderID).
+			Return(paymentOrder(paymentmodels.StatusPending), nil).Call,
+		provider.EXPECT().Name().Return(paymentmodels.PaymentProviderMock).Call,
+		PaymentRepository.EXPECT().StartPayment(mock.Anything, donationOrderID).
+			Return(paymentOrder(paymentmodels.StatusProcessing), true, nil).Call,
+		provider.EXPECT().Charge(mock.Anything, mock.Anything).
+			Return(paymentprovider.ChargeResult{}, technicalErr).Call,
+	)
 
 	mock.InOrder(calls...)
 

@@ -511,23 +511,23 @@ func (_c *MockMonetizationUsecase_GetSentDonations_Call) RunAndReturn(run func(c
 }
 
 // GetSubscriptionOptions provides a mock function for the type MockMonetizationUsecase
-func (_mock *MockMonetizationUsecase) GetSubscriptionOptions(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionOptionsPage, error) {
+func (_mock *MockMonetizationUsecase) GetSubscriptionOptions(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error) {
 	ret := _mock.Called(ctx, readerID, authorID, postID, cursor, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetSubscriptionOptions")
 	}
 
-	var r0 *dto.SubscriptionOptionsPage
+	var r0 *dto.SubscriptionTierPage
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) (*dto.SubscriptionOptionsPage, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) (*dto.SubscriptionTierPage, error)); ok {
 		return returnFunc(ctx, readerID, authorID, postID, cursor, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) *dto.SubscriptionOptionsPage); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) *dto.SubscriptionTierPage); ok {
 		r0 = returnFunc(ctx, readerID, authorID, postID, cursor, limit)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*dto.SubscriptionOptionsPage)
+			r0 = ret.Get(0).(*dto.SubscriptionTierPage)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, *dto.SubscriptionTierCursor, int) error); ok {
@@ -592,12 +592,12 @@ func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) Return(subscriptionOptionsPage *dto.SubscriptionOptionsPage, err error) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
-	_c.Call.Return(subscriptionOptionsPage, err)
+func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) Return(subscriptionTierPage *dto.SubscriptionTierPage, err error) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
+	_c.Call.Return(subscriptionTierPage, err)
 	return _c
 }
 
-func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) RunAndReturn(run func(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionOptionsPage, error)) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
+func (_c *MockMonetizationUsecase_GetSubscriptionOptions_Call) RunAndReturn(run func(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error)) *MockMonetizationUsecase_GetSubscriptionOptions_Call {
 	_c.Call.Return(run)
 	return _c
 }

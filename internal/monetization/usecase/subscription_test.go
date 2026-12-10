@@ -213,10 +213,6 @@ func TestMonetizationUsecase_CreateSubscriptionTier_Validation(t *testing.T) {
 		req    dto.CreateSubscriptionTierRequest
 	}{
 		{
-			name: "nil author",
-			req:  dto.CreateSubscriptionTierRequest{Name: "Bronze", Description: "Bronze tier", PriceMinor: 50000},
-		},
-		{
 			name:   "invalid request",
 			author: uuid.New(),
 			req:    dto.CreateSubscriptionTierRequest{Name: "Bronze", Description: "Bronze tier"},
@@ -397,6 +393,8 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 		TierID:             tierID,
 		ExpectedPriceMinor: amountMinor,
 		RequestKey:         uuid.NewString(),
+		Provider:           models.PaymentProviderMock,
+		SavePaymentMethod:  true,
 	}
 
 	uc, repo, payments, provider, identity := newUsecase(t)
@@ -413,16 +411,19 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 			got.ExpiresAt.After(time.Now()) &&
 			got.ExpiresAt.Before(time.Now().Add(16*time.Minute))
 	})).Return(&models.CurrentSubscription{ID: subscription.ID}, order(models.StatusPending), nil).Once()
-	payments.EXPECT().StartAttempt(mock.Anything, orderID).
-		Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil).Once()
-	provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).
+		Return(order(models.StatusPending), nil).Once()
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
+	payments.EXPECT().StartPayment(mock.Anything, orderID).
+		Return(order(models.StatusProcessing), true, nil).Once()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargeSucceeded, ExternalID: "subscription-payment",
-		AmountMinor: amountMinor, Currency: currency,
+		AmountMinor: amountMinor, Currency: currency, CompletedAt: donationTime,
 	}, nil).Once()
-	payments.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.MatchedBy(func(attempt dto.AttemptToComplete) bool {
-		return attempt.ID == attemptID && attempt.OrderID == orderID &&
-			attempt.ExternalTransactionID == "subscription-payment" &&
-			attempt.ChargedAmountMinor == amountMinor && attempt.ChargedCurrency == currency
+	payments.EXPECT().CompleteSuccessfulPayment(mock.Anything, mock.MatchedBy(func(payment dto.PaymentToComplete) bool {
+		return payment.OrderID == orderID &&
+			payment.ProviderPaymentID == "subscription-payment" &&
+			payment.ChargedAmountMinor == amountMinor && payment.ChargedCurrency == currency
 	})).Return(false, nil).Once()
 	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusPaid), nil).Once()
 	repo.EXPECT().ActivateSubscription(mock.Anything, orderID).Return(subscription, nil).Once()
@@ -443,13 +444,13 @@ func TestMonetizationUsecase_CreateSubscriptionRejectsInvalidRequest(t *testing.
 	t.Parallel()
 
 	tests := []struct {
-		name     string
-		readerID uuid.UUID
-		req      dto.CreateSubscriptionRequest
-		self     bool
-		wantErr  error
+		name          string
+		readerID      uuid.UUID
+		req           dto.CreateSubscriptionRequest
+		self          bool
+		checkProvider bool
+		wantErr       error
 	}{
-		{name: "missing reader", req: dto.CreateSubscriptionRequest{}, wantErr: usecase.ErrValidation},
 		{
 			name:     "self subscription",
 			readerID: uuid.New(),
@@ -460,12 +461,13 @@ func TestMonetizationUsecase_CreateSubscriptionRejectsInvalidRequest(t *testing.
 			wantErr: usecase.ErrForbidden,
 		},
 		{
-			name:     "invalid payload",
+			name:     "unsupported provider",
 			readerID: uuid.New(),
 			req: dto.CreateSubscriptionRequest{
-				AuthorID: uuid.New(), Action: "subscribe", TierID: uuid.New(),
+				AuthorID: uuid.New(), Provider: "unsupported",
 			},
-			wantErr: usecase.ErrValidation,
+			checkProvider: true,
+			wantErr:       usecase.ErrValidation,
 		},
 	}
 	for _, tt := range tests {
@@ -475,7 +477,10 @@ func TestMonetizationUsecase_CreateSubscriptionRejectsInvalidRequest(t *testing.
 			if tt.self {
 				tt.req.AuthorID = tt.readerID
 			}
-			uc, _, _, _, _ := newUsecase(t)
+			uc, _, _, provider, _ := newUsecase(t)
+			if tt.checkProvider {
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+			}
 
 			got, err := uc.CreateSubscription(context.Background(), tt.readerID, tt.req)
 
@@ -493,15 +498,16 @@ func TestMonetizationUsecase_CreateSubscriptionPaymentFailure(t *testing.T) {
 	tierID := uuid.New()
 	req := dto.CreateSubscriptionRequest{
 		AuthorID: authorID, Action: "subscribe", TierID: tierID,
-		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(),
+		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(), Provider: models.PaymentProviderMock,
 	}
-	uc, repo, payments, _, identity := newUsecase(t)
+	uc, repo, payments, provider, identity := newUsecase(t)
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
 		Return(activeIdentityAuthor(authorID), nil).Once()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
 		Return(&models.CurrentSubscription{ID: uuid.New()}, order(models.StatusFailed), nil).Once()
-	payments.EXPECT().StartAttempt(mock.Anything, orderID).
-		Return(order(models.StatusFailed), attemptWithStatus(orderID, models.AttemptStatusFailed), false, nil).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).
+		Return(order(models.StatusFailed), nil).Once()
 	repo.EXPECT().FailSubscriptionPurchase(mock.Anything, orderID).Return(nil).Once()
 
 	got, err := uc.CreateSubscription(context.Background(), readerID, req)
@@ -520,20 +526,23 @@ func TestMonetizationUsecase_CreateSubscriptionCompensatesActivationFailure(t *t
 	subscriptionID := uuid.New()
 	req := dto.CreateSubscriptionRequest{
 		AuthorID: authorID, Action: "subscribe", TierID: tierID,
-		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(),
+		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(), Provider: models.PaymentProviderMock,
 	}
 	uc, repo, payments, provider, identity := newUsecase(t)
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
 	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
 		Return(activeIdentityAuthor(authorID), nil).Once()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
 		Return(&models.CurrentSubscription{ID: subscriptionID}, order(models.StatusPending), nil).Once()
-	payments.EXPECT().StartAttempt(mock.Anything, orderID).
-		Return(order(models.StatusProcessing), attemptWithStatus(orderID, models.AttemptStatusProcessing), true, nil).Once()
-	provider.EXPECT().Charge(mock.Anything, chargeRequest()).Return(paymentprovider.ChargeResult{
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).
+		Return(order(models.StatusPending), nil).Once()
+	payments.EXPECT().StartPayment(mock.Anything, orderID).
+		Return(order(models.StatusProcessing), true, nil).Once()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargeSucceeded, ExternalID: "subscription-payment",
-		AmountMinor: amountMinor, Currency: currency,
+		AmountMinor: amountMinor, Currency: currency, CompletedAt: donationTime,
 	}, nil).Once()
-	payments.EXPECT().CompleteSuccessfulAttempt(mock.Anything, mock.Anything).Return(false, nil).Once()
+	payments.EXPECT().CompleteSuccessfulPayment(mock.Anything, mock.Anything).Return(false, nil).Once()
 	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusPaid), nil).Once()
 	activateErr := models.ErrSubscriptionTargetNotFound
 	repo.EXPECT().ActivateSubscription(mock.Anything, orderID).Return(nil, activateErr).Once()

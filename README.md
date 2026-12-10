@@ -22,7 +22,7 @@ cp .env.example .env
 cp configs/s3.example.json configs/s3.json
 ```
 
-В `configs/s3.json` замените `CHANGE_ME_S3_ACCESS_KEY` и `CHANGE_ME_S3_SECRET_KEY` значениями `S3_ACCESS_KEY` и `S3_SECRET_KEY`. Файл `configs/s3.json` игнорируется Git и не должен попадать в коммиты.
+Файл `configs/s3.json` игнорируется Git и не должен попадать в коммиты.
 
 При занятом порте 8081 задайте другой в `.env`, например `IDENTITY_HTTP_PORT=28081`. Для команд ниже загрузите значения в текущую оболочку командой `. ./.env`.
 
@@ -35,6 +35,16 @@ docker compose up --build -d
 `db_migrate` применяет миграции от имени администратора `POSTGRES_USER`, затем `db_grants` запускает `database/admin/roles.sql`. `MIGRATE_DATABASE_URL` должен содержать именно `POSTGRES_USER` и его пароль; пароль в URL нужно percent-encode. Приложения и `post-search-backfill` ждут успешного завершения `db_grants`.
 
 `docker compose` сам читает `.env` для подстановки переменных Compose. Для запуска `make backfill-search-text` непосредственно на хосте переменные нужно также экспортировать в окружение процесса: `POSTGRES_HOST` (адрес отдельной БД, доступной с хоста), `POSTGRES_PORT`, `POSTGRES_USER=content_app`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_SSLMODE`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `JWT_SECRET` и `CSRF_SECRET`. Backfill загружает и валидирует общий content-конфиг, поэтому требует S3/JWT/CSRF параметры даже без прямого обращения к этим сервисам. Compose не публикует порт PostgreSQL на хост; для этой БД запускайте backfill в профиле: `docker compose --profile backfill run --rm post-search-backfill`.
+
+## Тестовые данные разработки
+
+После настройки `.env` и `configs/s3.json` запустите:
+
+```sh
+make seed
+```
+
+Команда поднимает только PostgreSQL и SeaweedFS, применяет миграции и роли, загружает аватарки из `seed/avatars` в используемый приложением бакет `media`, затем добавляет SQL-данные одной транзакцией и запускает backfill для `post.search_text`. Seed предназначен только для dev-БД без этих пользователей; он отказывается запускаться повторно, если seed уже присутствует. Данные не удаляются. Чтобы повторно загрузить только аватарки, используйте `make seed-avatars` — загрузка объектов идемпотентна. Seed-аккаунты используют тестовый пароль `Password123!`; не используйте его вне локальной разработки.
 
 ## Сервисные роли PostgreSQL
 

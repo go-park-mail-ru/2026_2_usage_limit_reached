@@ -10,7 +10,7 @@ export PATH := $(GOBIN):$(PATH)
 
 PROTO_FILES := $(shell find $(PROTO_ROOT) -name '*.proto' | sed 's|^$(PROTO_ROOT)/||' | sort)
 
-.PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content backfill-search-text
+.PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content backfill-search-text seed
 
 # Генерирует Go-код в pkg/proto.
 # protoc должен быть установлен отдельно; плагины ставятся make tools.
@@ -50,3 +50,5 @@ backfill-search-text:
 swagger-monetization:
 	@mkdir -p docs/monetization
 	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions
+
+include seed/Makefile.seed.mk

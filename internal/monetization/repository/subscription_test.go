@@ -967,6 +967,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment(t *testing.T) {
 		subscriptionTierCurrency,
 		req.Provider,
 		(*uuid.UUID)(nil),
+		req.SavePaymentMethod,
 		req.ExpiresAt,
 	).WillReturnRows(pgxmock.NewRows(repoTestOrderColumns).AddRow(
 		repoTestOrderID,
@@ -985,6 +986,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		req.SavePaymentMethod,
 		nil,
 		req.ExpiresAt,
 		nil,
@@ -1096,6 +1098,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 		subscriptionTierCurrency,
 		req.Provider,
 		(*uuid.UUID)(nil),
+		req.SavePaymentMethod,
 		req.ExpiresAt,
 	).WillReturnError(pgx.ErrNoRows)
 	pool.ExpectQuery("FROM payment_order").WithArgs(req.ReaderID, req.RequestKey).
@@ -1116,6 +1119,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 			nil,
 			ptr(repoTestTime),
 			nil,
+			req.SavePaymentMethod,
 			nil,
 			req.ExpiresAt,
 			ptr(repoTestTime),

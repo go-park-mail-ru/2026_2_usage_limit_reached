@@ -59,20 +59,21 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 		return nil, errors.New("create donation: repository returned incomplete transaction result")
 	}
 
-	paymentStatus, err := uc.Pay(ctx, donation.PaymentOrderID, false)
+	payment, err := uc.Pay(ctx, donation.PaymentOrderID)
 	if err != nil {
 		return nil, fmt.Errorf("pay donation: %w", err)
 	}
 
 	return &dto.SentDonation{
-		PaymentOrderID: donation.PaymentOrderID,
-		Message:        donation.Message,
-		IsAnonymous:    donation.IsAnonymous,
-		AmountMinor:    order.ExpectedAmountMinor,
-		Currency:       order.Currency,
-		Status:         paymentStatus,
-		CreatedAt:      donation.CreatedAt,
-		Author:         toDonationUserInfo(author),
+		PaymentOrderID:  donation.PaymentOrderID,
+		Message:         donation.Message,
+		IsAnonymous:     donation.IsAnonymous,
+		AmountMinor:     order.ExpectedAmountMinor,
+		Currency:        order.Currency,
+		Status:          payment.Status,
+		ConfirmationURL: payment.ConfirmationURL,
+		CreatedAt:       donation.CreatedAt,
+		Author:          toDonationUserInfo(author),
 	}, nil
 }
 

@@ -33,7 +33,7 @@ const repoTestProcessingTimeout = 10 * time.Minute
 var repoTestOrderColumns = []string{
 	"id", "payer_id", "request_key", "purpose", "origin", "expected_amount_minor", "currency", "status",
 	"provider", "provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency",
-	"failure_reason", "completed_at", "confirmation_url", "payment_method_id", "expires_at", "paid_at",
+	"failure_reason", "completed_at", "confirmation_url", "save_payment_method", "payment_method_id", "expires_at", "paid_at",
 	"canceled_at", "created_at", "updated_at",
 }
 
@@ -98,6 +98,7 @@ func repoOrderRow(id uuid.UUID, status models.PaymentOrderStatus) *pgxmock.Rows 
 		nil,
 		nil,
 		nil,
+		false,
 		nil,
 		nil,
 		nil,
@@ -125,6 +126,7 @@ func repoOrderRowForRequest(req dto.CreateDonationWithPayment, expiresAt *time.T
 		nil,
 		nil,
 		nil,
+		false,
 		req.PaymentMethodID,
 		expiresAt,
 		nil,
@@ -163,7 +165,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_Atomic(t *testing.T) {
 	repoExpectBegin(pool)
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
-		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.ExpiresAt,
+		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), false, req.ExpiresAt,
 	).WillReturnRows(repoOrderRowForRequest(req, req.ExpiresAt))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
@@ -194,7 +196,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_RollsBackOnDonationFai
 	repoExpectBegin(pool)
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
-		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), (*time.Time)(nil),
+		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), false, (*time.Time)(nil),
 	).WillReturnRows(repoOrderRowForRequest(req, nil))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
@@ -222,7 +224,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_IdempotentRetry(t *tes
 	repoExpectBegin(pool)
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
-		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), (*time.Time)(nil),
+		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), false, (*time.Time)(nil),
 	).WillReturnError(pgx.ErrNoRows)
 	pool.ExpectQuery("FROM payment_order").WithArgs(req.DonorID, req.RequestKey).
 		WillReturnRows(repoOrderRowForRequest(req, nil))
@@ -274,12 +276,12 @@ func TestMonetizationRepository_GetOrdersByIDs(t *testing.T) {
 		AddRow(
 			repoTestOrderID, repoTestPayerID, "request-one", models.PurposeDonation, models.OriginManual,
 			int64(15000), "RUB", models.StatusPending, models.PaymentProviderMock, nil,
-			models.ProviderStatusCreated, nil, nil, nil, nil, nil, nil, nil, nil, nil, repoTestTime, repoTestTime,
+			models.ProviderStatusCreated, nil, nil, nil, nil, nil, false, nil, nil, nil, nil, repoTestTime, repoTestTime,
 		).
 		AddRow(
 			repoTestSecondOrderID, repoTestPayerID, "request-two", models.PurposeDonation, models.OriginManual,
 			int64(25000), "RUB", models.StatusProcessing, models.PaymentProviderMock, nil,
-			models.ProviderStatusCreated, nil, nil, nil, nil, nil, nil, nil, nil, nil, repoTestTime, repoTestTime,
+			models.ProviderStatusCreated, nil, nil, nil, nil, nil, false, nil, nil, nil, nil, repoTestTime, repoTestTime,
 		)
 	pool.ExpectQuery("WHERE id = ANY").WithArgs(expectedIDs).WillReturnRows(rows)
 
@@ -421,4 +423,84 @@ func TestUniqueUUIDs(t *testing.T) {
 		uniqueUUIDs([]uuid.UUID{repoTestOrderID, repoTestSecondOrderID, repoTestOrderID}),
 	)
 	require.Empty(t, uniqueUUIDs(nil))
+}
+
+func TestMonetizationRepository_RecordPendingPayment(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		status         models.PaymentOrderStatus
+		providerStatus models.PaymentProviderStatus
+		externalID     *string
+		conflict       bool
+	}{
+		{name: "save redirect", status: models.StatusProcessing, providerStatus: models.ProviderStatusCreated},
+		{name: "repeat same payment", status: models.StatusProcessing, providerStatus: "pending", externalID: ptr(repoTestExternalID)},
+		{name: "paid cannot be overwritten", status: models.StatusPaid, providerStatus: models.ProviderStatusSucceeded, externalID: ptr(repoTestExternalID), conflict: true},
+		{name: "different external payment rejected", status: models.StatusProcessing, providerStatus: "pending", externalID: ptr("other-id"), conflict: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, pool := newPaymentRepositoryTest(t)
+			repoExpectBegin(pool)
+			pool.ExpectQuery("SELECT status, provider_status, provider_payment_id").WithArgs(repoTestOrderID).
+				WillReturnRows(pgxmock.NewRows([]string{"status", "provider_status", "provider_payment_id"}).AddRow(tt.status, tt.providerStatus, tt.externalID))
+			link := "https://example.test/confirm"
+			if tt.conflict {
+				repoExpectRollback(pool)
+			} else {
+				pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID, repoTestExternalID, "pending", &link).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				repoExpectCommit(pool)
+			}
+			err := repo.RecordPendingPayment(context.Background(), repoTestOrderID, repoTestExternalID, "pending", &link)
+			if tt.conflict {
+				require.ErrorIs(t, err, models.ErrPaymentOperationConflict)
+			} else {
+				require.NoError(t, err)
+			}
+			require.NoError(t, pool.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestMonetizationRepository_StartPayment_RetryUncertainCreation(t *testing.T) {
+	repo, pool := newPaymentRepositoryTest(t)
+	repoExpectBegin(pool)
+	pool.ExpectQuery("FROM payment_order").WithArgs(repoTestOrderID).WillReturnRows(repoOrderRow(repoTestOrderID, models.StatusProcessing))
+	repoExpectCommit(pool)
+	order, started, err := repo.StartPayment(context.Background(), repoTestOrderID)
+	require.NoError(t, err)
+	require.True(t, started)
+	require.Equal(t, models.StatusProcessing, order.Status)
+	require.Nil(t, order.ProviderPaymentID)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestMonetizationRepository_CompleteSuccessfulPayment_AmountMismatch(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		amount   int64
+		currency string
+	}{
+		{name: "amount mismatch", amount: 14999, currency: "RUB"},
+		{name: "currency mismatch", amount: 15000, currency: "USD"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, pool := newPaymentRepositoryTest(t)
+			repoExpectBegin(pool)
+			pool.ExpectQuery("SELECT\\s+status, purpose, payer_id, provider").WithArgs(repoTestOrderID).
+				WillReturnRows(pgxmock.NewRows([]string{
+					"status", "purpose", "payer_id", "provider", "expected_amount_minor", "currency",
+					"provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency", "completed_at",
+				}).AddRow(models.StatusProcessing, models.PurposeDonation, repoTestPayerID, models.PaymentProviderMock, int64(15000), "RUB", nil, models.ProviderStatusCreated, nil, nil, nil))
+			pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID, repoTestExternalID, "succeeded", tt.amount, tt.currency, repoTestTime).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+			pool.ExpectExec("UPDATE payment_order SET status = 'failed'").WithArgs(repoTestOrderID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+			pool.ExpectExec("INSERT INTO refund").WithArgs(repoTestOrderID, reasonAmountMismatch).WillReturnResult(pgxmock.NewResult("INSERT", 1))
+			repoExpectCommit(pool)
+			refund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{
+				OrderID: repoTestOrderID, ProviderPaymentID: repoTestExternalID, ProviderStatus: "succeeded", ChargedAmountMinor: tt.amount, ChargedCurrency: tt.currency, CompletedAt: repoTestTime,
+			})
+			require.NoError(t, err)
+			require.True(t, refund)
+			require.NoError(t, pool.ExpectationsWereMet())
+		})
+	}
 }

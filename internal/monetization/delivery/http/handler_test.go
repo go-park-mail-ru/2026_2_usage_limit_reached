@@ -749,12 +749,12 @@ func TestSubscriptionHandler_CreateSubscription(t *testing.T) {
 			body += `}`
 
 			router, uc := newRouter(t)
-			uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, req).Return(result, nil)
+			uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, req).Return(&dto.SubscriptionPurchaseResult{CurrentSubscription: result}, nil)
 			target := "/authors/" + subscriptionAuthorID.String() + "/subscriptions"
 			rec := serve(router, newRequest(http.MethodPost, target, body, &subscriptionReaderID))
 
 			require.Equal(t, tt.wantStatus, rec.Code)
-			require.Equal(t, dto.CreateSubscriptionResponse{CurrentSubscription: *result},
+			require.Equal(t, dto.CreateSubscriptionResponse{CurrentSubscription: result},
 				testutils.DecodeJSON[dto.CreateSubscriptionResponse](t, rec))
 		})
 	}
@@ -837,4 +837,62 @@ func TestSubscriptionHandler_CreateSubscription_NilResult(t *testing.T) {
 	rec := serve(router, newRequest(http.MethodPost, target, body, &subscriptionReaderID))
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
+}
+
+func TestDonationHandler_SendDonation_Redirect(t *testing.T) {
+	router, uc := newRouter(t)
+	link := "https://example.test/confirm"
+	uc.EXPECT().Donate(mock.Anything, donationPayerID, donateReq).
+		Return(&dto.SentDonation{PaymentOrderID: donationOrderID, Status: "processing", ConfirmationURL: &link}, nil).Once()
+	rec := serve(router, newRequest(http.MethodPost, donateTarget, donateJSON, &donationPayerID))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"id":"`+donationOrderID.String()+`","status":"processing","confirmation_url":"`+link+`"}`, rec.Body.String())
+}
+
+func TestSubscriptionHandler_CreateSubscription_Redirect(t *testing.T) {
+	router, uc := newRouter(t)
+	link := "https://example.test/confirm"
+	uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, subscribeReq).
+		Return(&dto.SubscriptionPurchaseResult{PaymentOrderID: donationOrderID, Status: "processing", ConfirmationURL: &link}, nil).Once()
+	body := `{"action":"subscribe","tier_id":"` + subscriptionTierID.String() + `","expected_price_minor":50000,"request_key":"` + subscriptionKey + `"}`
+	rec := serve(router, newRequest(http.MethodPost, "/authors/"+subscriptionAuthorID.String()+"/subscriptions", body, &subscriptionReaderID))
+	require.Equal(t, http.StatusCreated, rec.Code)
+	require.JSONEq(t, `{"payment_order_id":"`+donationOrderID.String()+`","status":"processing","confirmation_url":"`+link+`"}`, rec.Body.String())
+}
+
+func TestPaymentHandler_GetPayment(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		userID     *uuid.UUID
+		pathID     string
+		result     *dto.PaymentResult
+		ucErr      error
+		wantStatus int
+	}{
+		{name: "processing", userID: &donationPayerID, pathID: donationOrderID.String(), result: &dto.PaymentResult{PaymentOrderID: donationOrderID, Status: "processing", ConfirmationURL: func() *string { value := "https://example.test/confirm"; return &value }()}, wantStatus: http.StatusOK},
+		{name: "paid", userID: &donationPayerID, pathID: donationOrderID.String(), result: &dto.PaymentResult{PaymentOrderID: donationOrderID, Status: "paid"}, wantStatus: http.StatusOK},
+		{name: "unauthenticated", pathID: donationOrderID.String(), wantStatus: http.StatusUnauthorized},
+		{name: "invalid id", userID: &donationPayerID, pathID: "invalid", wantStatus: http.StatusBadRequest},
+		{name: "empty uuid", userID: &donationPayerID, pathID: uuid.Nil.String(), ucErr: donationusecase.ErrValidation, wantStatus: http.StatusBadRequest},
+		{name: "missing or foreign order", userID: &donationPayerID, pathID: donationOrderID.String(), ucErr: donationusecase.ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "repository failure", userID: &donationPayerID, pathID: donationOrderID.String(), ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "empty result", userID: &donationPayerID, pathID: donationOrderID.String(), wantStatus: http.StatusInternalServerError},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			router, uc := newRouter(t)
+			parsedID, err := uuid.Parse(tt.pathID)
+			if tt.userID != nil && err == nil {
+				uc.EXPECT().GetPayment(mock.Anything, *tt.userID, parsedID).Return(tt.result, tt.ucErr).Once()
+			}
+			rec := serve(router, newRequest(http.MethodGet, "/payments/"+tt.pathID+"?status=paid", "", tt.userID))
+			require.Equal(t, tt.wantStatus, rec.Code)
+			require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+			if tt.wantStatus == http.StatusOK {
+				require.Equal(t, tt.result, testutils.DecodeJSON[*dto.PaymentResult](t, rec))
+				if tt.result.Status == "paid" {
+					require.NotContains(t, rec.Body.String(), "confirmation_url")
+				}
+			}
+		})
+	}
 }

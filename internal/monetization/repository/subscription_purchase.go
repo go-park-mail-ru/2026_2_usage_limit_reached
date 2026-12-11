@@ -53,6 +53,7 @@ func (r *MonetizationRepository) CreateSubscriptionWithPayment(ctx context.Conte
 			Currency:            subscriptionTierCurrency,
 			Provider:            req.Provider,
 			PaymentMethodID:     req.PaymentMethodID,
+			SavePaymentMethod:   req.SavePaymentMethod,
 			ExpiresAt:           req.ExpiresAt,
 		})
 		if err != nil {
@@ -297,6 +298,7 @@ func getExistingSubscriptionPurchase(ctx context.Context, tx pgx.Tx, order *mode
 		order.ExpectedAmountMinor != req.ExpectedPriceMinor ||
 		order.Currency != subscriptionTierCurrency ||
 		order.Provider != req.Provider ||
+		order.SavePaymentMethod != req.SavePaymentMethod ||
 		!equalOptionalPtr(order.PaymentMethodID, req.PaymentMethodID) {
 		return nil, models.ErrIdempotencyKeyReused
 	}

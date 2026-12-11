@@ -18,7 +18,7 @@ type PaymentRepository interface {
 	GetOrderByID(ctx context.Context, id uuid.UUID) (*models.PaymentOrder, error)
 	StartPayment(ctx context.Context, orderID uuid.UUID) (*models.PaymentOrder, bool, error)
 	CompleteSuccessfulPayment(ctx context.Context, payment dto.PaymentToComplete) (bool, error)
-	RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID, providerStatus string) error
+	RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID, providerStatus string, confirmationURL *string) error
 	FailPayment(ctx context.Context, orderID uuid.UUID, providerStatus, reason string) error
 	GetProcessingOrders(ctx context.Context, limit int) ([]dto.PaymentOrderToReconcile, error)
 	CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)
@@ -44,50 +44,97 @@ func (uc *MonetizationUsecase) GetPayments(ctx context.Context, orderIDs []uuid.
 	return payments, nil
 }
 
-func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID, savePaymentMethod bool) (string, error) {
+func (uc *MonetizationUsecase) GetPayment(ctx context.Context, payerID, orderID uuid.UUID) (*dto.PaymentResult, error) {
+	if payerID == uuid.Nil || orderID == uuid.Nil {
+		return nil, ErrValidation
+	}
+
+	order, err := uc.paymentRepo.GetOrderByID(ctx, orderID)
+	if err != nil {
+		return nil, mapRepoError("get payment order for user", err)
+	}
+	if order == nil {
+		return nil, errors.New("get payment order for user: repository returned empty order")
+	}
+	if order.PayerID != payerID {
+		return nil, ErrNotFound
+	}
+
+	return paymentResultFromOrder(order), nil
+}
+
+const providerIdempotencyRetention = 24 * time.Hour
+
+func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (*dto.PaymentResult, error) {
 	if orderID == uuid.Nil {
-		return "", ErrValidation
+		return nil, ErrValidation
 	}
 
 	currentOrder, err := uc.paymentRepo.GetOrderByID(ctx, orderID)
 	if err != nil {
-		return "", mapRepoError("get payment order before starting payment", err)
+		return nil, mapRepoError("get payment order before starting payment", err)
 	}
 	if currentOrder == nil {
-		return "", errors.New("get payment order before starting payment: repository returned empty order")
+		return nil, errors.New("get payment order before starting payment: repository returned empty order")
 	}
-	if currentOrder.Status != models.StatusPending {
-		return string(currentOrder.Status), nil
+	if isPaymentInitiationClosed(currentOrder.Status) {
+		return paymentResultFromOrder(currentOrder), nil
 	}
 	if currentOrder.Provider != uc.paymentProvider.Name() {
-		return "", ErrValidation
+		return nil, ErrValidation
+	}
+
+	if currentOrder.Status == models.StatusProcessing && currentOrder.ProviderPaymentID != nil {
+		if currentOrder.ConfirmationURL != nil && *currentOrder.ConfirmationURL != "" {
+			return paymentResultFromOrder(currentOrder), nil
+		}
+
+		res, err := uc.paymentProvider.GetPaymentStatus(ctx, *currentOrder.ProviderPaymentID)
+		if err != nil {
+			return paymentResultFromOrder(currentOrder), fmt.Errorf("get payment status before retry: %w", err)
+		}
+		if err := uc.applyChargeResult(ctx, orderID, res); err != nil {
+			return uc.resultAfterChargeConflict(ctx, orderID, res, err)
+		}
+		return uc.getPaymentResult(ctx, orderID)
+	}
+
+	if currentOrder.Status == models.StatusProcessing &&
+		time.Since(currentOrder.CreatedAt) >= providerIdempotencyRetention {
+		return paymentResultFromOrder(currentOrder), errors.New("payment creation idempotency window expired: reconciliation required")
+	}
+	if currentOrder.Status != models.StatusPending && currentOrder.Status != models.StatusProcessing {
+		return paymentResultFromOrder(currentOrder), nil
 	}
 
 	var providerMethodID *string
 	if currentOrder.PaymentMethodID != nil {
 		method, err := uc.repo.GetPaymentMethodByIDForUser(ctx, currentOrder.PayerID, *currentOrder.PaymentMethodID)
 		if err != nil {
-			return "", mapRepoError("get payment method before starting payment", err)
+			return nil, mapRepoError("get payment method before starting payment", err)
 		}
 		if method == nil {
-			return "", errors.New("get payment method before starting payment: repository returned empty method")
+			return nil, errors.New("get payment method before starting payment: repository returned empty method")
 		}
 		if method.Provider != currentOrder.Provider {
-			return "", ErrValidation
+			return nil, ErrValidation
 		}
 		providerMethodID = &method.ProviderMethodID
 	}
 
 	order, started, err := uc.paymentRepo.StartPayment(ctx, orderID)
 	if err != nil {
-		return "", mapRepoError("start payment", err)
+		return nil, mapRepoError("start payment", err)
 	}
 	if order == nil {
-		return "", errors.New("start payment: repository returned empty order")
+		return nil, errors.New("start payment: repository returned empty order")
 	}
 
 	if !started {
-		return string(order.Status), nil
+		if order.Status == models.StatusProcessing && order.ProviderPaymentID != nil {
+			return uc.Pay(ctx, orderID) // защита от конкурентной оплаты
+		}
+		return paymentResultFromOrder(order), nil
 	}
 
 	res, err := uc.paymentProvider.Charge(ctx, paymentProvider.ChargeRequest{
@@ -95,25 +142,66 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID, saveP
 		AmountMinor:       order.ExpectedAmountMinor,
 		Currency:          order.Currency,
 		ProviderMethodID:  providerMethodID,
-		SavePaymentMethod: savePaymentMethod,
+		SavePaymentMethod: order.SavePaymentMethod,
 	})
 	if err != nil {
-		return string(order.Status), fmt.Errorf("charge: %w", err)
+		return paymentResultFromOrder(order), fmt.Errorf("charge: %w", err)
 	}
 
 	if err := uc.applyChargeResult(ctx, orderID, res); err != nil {
-		return "", err
+		return uc.resultAfterChargeConflict(ctx, orderID, res, err)
 	}
 
+	return uc.getPaymentResult(ctx, orderID)
+}
+
+func (uc *MonetizationUsecase) resultAfterChargeConflict(ctx context.Context, orderID uuid.UUID, res paymentProvider.ChargeResult, chargeErr error) (*dto.PaymentResult, error) {
+	latest, err := uc.paymentRepo.GetOrderByID(ctx, orderID)
+	if err != nil {
+		return nil, errors.Join(chargeErr, mapRepoError("get order after payment result conflict", err))
+	}
+	if latest == nil {
+		return nil, errors.Join(chargeErr, errors.New("get order after payment result conflict: repository returned empty order"))
+	}
+
+	if errors.Is(chargeErr, ErrConflict) &&
+		res.Status == paymentProvider.ChargePending &&
+		latest.Status == models.StatusPaid &&
+		latest.ProviderStatus == models.ProviderStatusSucceeded &&
+		latest.ProviderPaymentID != nil && *latest.ProviderPaymentID == res.ExternalID { // запрещаем перезапись успешного результата
+		return paymentResultFromOrder(latest), nil
+	}
+	return paymentResultFromOrder(latest), chargeErr
+}
+
+func (uc *MonetizationUsecase) getPaymentResult(ctx context.Context, orderID uuid.UUID) (*dto.PaymentResult, error) {
 	final, err := uc.paymentRepo.GetOrderByID(ctx, orderID)
 	if err != nil {
-		return "", mapRepoError("get final order", err)
+		return nil, mapRepoError("get final order", err)
 	}
 	if final == nil {
-		return "", errors.New("get final order: repository returned empty order")
+		return nil, errors.New("get final order: repository returned empty order")
 	}
 
-	return string(final.Status), nil
+	return paymentResultFromOrder(final), nil
+}
+
+func paymentResultFromOrder(order *models.PaymentOrder) *dto.PaymentResult {
+	confirmationURL := order.ConfirmationURL
+	if isPaymentInitiationClosed(order.Status) {
+		confirmationURL = nil
+	}
+	return &dto.PaymentResult{
+		PaymentOrderID:  order.ID,
+		Status:          string(order.Status),
+		ConfirmationURL: confirmationURL,
+	}
+}
+
+func isPaymentInitiationClosed(status models.PaymentOrderStatus) bool {
+	return status == models.StatusPaid ||
+		status == models.StatusCanceled ||
+		status == models.StatusFailed
 }
 
 func (uc *MonetizationUsecase) ReconcileProcessingOrders(ctx context.Context, limit int) (int, error) {
@@ -172,9 +260,18 @@ func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit in
 }
 
 func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uuid.UUID, res paymentProvider.ChargeResult) error {
+	providerStatus := res.ProviderStatus
+	if providerStatus == "" {
+		providerStatus = string(res.Status)
+	}
+
 	switch res.Status {
 	case paymentProvider.ChargePending:
-		if err := uc.paymentRepo.RecordPendingPayment(ctx, orderID, res.ExternalID, string(res.Status)); err != nil {
+		var confirmationURL *string
+		if res.ConfirmationURL != "" {
+			confirmationURL = &res.ConfirmationURL
+		}
+		if err := uc.paymentRepo.RecordPendingPayment(ctx, orderID, res.ExternalID, providerStatus, confirmationURL); err != nil {
 			return mapRepoError("record pending payment", err)
 		}
 		return nil
@@ -199,7 +296,7 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 			ProviderPaymentID:  res.ExternalID,
 			ChargedAmountMinor: res.AmountMinor,
 			ChargedCurrency:    res.Currency,
-			ProviderStatus:     string(res.Status),
+			ProviderStatus:     providerStatus,
 			CompletedAt:        res.CompletedAt,
 			PaymentMethod:      paymentMethod,
 		})
@@ -208,6 +305,11 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 		}
 
 	case paymentProvider.ChargeFailed, paymentProvider.ChargeNotFound:
+		if res.ExternalID != "" {
+			if err := uc.paymentRepo.RecordPendingPayment(ctx, orderID, res.ExternalID, providerStatus, nil); err != nil {
+				return mapRepoError("record rejected payment", err)
+			}
+		}
 		reason := strings.TrimSpace(res.FailureReason)
 		if reason == "" {
 			if res.Status == paymentProvider.ChargeNotFound {
@@ -217,7 +319,7 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 			}
 		}
 
-		if err := uc.paymentRepo.FailPayment(ctx, orderID, string(res.Status), reason); err != nil {
+		if err := uc.paymentRepo.FailPayment(ctx, orderID, providerStatus, reason); err != nil {
 			return mapRepoError("fail payment", err)
 		}
 

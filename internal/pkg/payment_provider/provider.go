@@ -2,10 +2,83 @@ package paymentprovider
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+const (
+	DefaultYooKassaAPIURL  = "https://api.yookassa.ru/v3"
+	DefaultYooKassaTimeout = 30 * time.Second
+)
+
+type ProvidersConfig struct {
+	Active   string         `mapstructure:"active"`
+	YooKassa YooKassaConfig `mapstructure:"yookassa"`
+}
+
+type YooKassaConfig struct {
+	APIURL    string        `mapstructure:"api_url"`
+	ReturnURL string        `mapstructure:"return_url"`
+	Timeout   time.Duration `mapstructure:"timeout"`
+	ShopID    string        `mapstructure:"shop_id"`
+	SecretKey string        `mapstructure:"secret_key"`
+}
+
+func DefaultConfig() ProvidersConfig {
+	return ProvidersConfig{
+		Active: "mock",
+		YooKassa: YooKassaConfig{
+			APIURL:  DefaultYooKassaAPIURL,
+			Timeout: DefaultYooKassaTimeout,
+		},
+	}
+}
+
+func (c ProvidersConfig) Validate() error {
+	switch c.Active {
+	case "", "mock":
+		return nil
+	case "yookassa":
+		return c.YooKassa.Validate()
+	default:
+		return fmt.Errorf("monetization providers: active provider must be one of mock or yookassa, got %q", c.Active)
+	}
+}
+
+func (c YooKassaConfig) Validate() error {
+	var errs []error
+
+	if c.ShopID == "" {
+		errs = append(errs, errors.New("yookassa: shop_id must not be empty"))
+	}
+	if c.SecretKey == "" {
+		errs = append(errs, errors.New("yookassa: secret_key must not be empty"))
+	}
+	if c.ReturnURL == "" {
+		errs = append(errs, errors.New("yookassa: return_url must not be empty"))
+	} else {
+		u, err := url.Parse(c.ReturnURL)
+		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			errs = append(errs, fmt.Errorf("yookassa: return_url must be an absolute HTTP(S) URL, got %q", c.ReturnURL))
+		}
+	}
+	if c.APIURL == "" {
+		c.APIURL = DefaultYooKassaAPIURL
+	}
+	u, err := url.Parse(c.APIURL)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		errs = append(errs, fmt.Errorf("yookassa: api_url must be an absolute HTTP(S) URL, got %q", c.APIURL))
+	}
+	if c.Timeout <= 0 {
+		errs = append(errs, fmt.Errorf("yookassa: timeout must be positive, got %s", c.Timeout))
+	}
+
+	return errors.Join(errs...)
+}
 
 type ChargeStatus string
 
@@ -25,13 +98,15 @@ type ChargeRequest struct {
 }
 
 type ChargeResult struct {
-	Status        ChargeStatus
-	ExternalID    string
-	AmountMinor   int64
-	Currency      string
-	FailureReason string
-	CompletedAt   time.Time
-	PaymentMethod *SavedPaymentMethod
+	Status          ChargeStatus
+	ProviderStatus  string
+	ExternalID      string
+	AmountMinor     int64
+	Currency        string
+	FailureReason   string
+	ConfirmationURL string
+	CompletedAt     time.Time
+	PaymentMethod   *SavedPaymentMethod
 }
 
 type SavedPaymentMethod struct {

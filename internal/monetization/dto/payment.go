@@ -22,6 +22,19 @@ type PaymentOrderToReconcile struct {
 	ProviderPaymentID string
 }
 
+type PaymentResult struct {
+	PaymentOrderID  uuid.UUID `json:"payment_order_id"`
+	Status          string    `json:"status"`
+	ConfirmationURL *string   `json:"confirmation_url,omitempty"`
+}
+
+type SubscriptionPurchaseResult struct {
+	PaymentOrderID      uuid.UUID
+	Status              string
+	ConfirmationURL     *string
+	CurrentSubscription *CurrentSubscription
+}
+
 type PaymentMethodInfo struct {
 	Saved            bool
 	ProviderMethodID string
@@ -66,6 +79,7 @@ type CreateSubscriptionWithPayment struct {
 	RequestKey             string
 	Provider               string
 	PaymentMethodID        *uuid.UUID
+	SavePaymentMethod      bool
 	ExpiresAt              *time.Time
 }
 
@@ -78,5 +92,6 @@ type CreatePaymentOrder struct {
 	Currency            string
 	Provider            string
 	PaymentMethodID     *uuid.UUID
+	SavePaymentMethod   bool
 	ExpiresAt           *time.Time
 }

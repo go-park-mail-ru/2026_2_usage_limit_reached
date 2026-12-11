@@ -14,7 +14,9 @@ import (
 	monetizationrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/repository"
 	monetizationuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
 	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
-	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	providermock "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock"
+	yookassaprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/yookassa"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -64,10 +66,15 @@ func Run(configPath string) error {
 	defer identityConn.Close()
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
 
+	paymentProvider, err := newPaymentProvider(cfg.Monetization.Providers)
+	if err != nil {
+		return fmt.Errorf("payment provider initialization error: %w", err)
+	}
+
 	monetizationUc := monetizationuc.New(
 		monetizationRepo,
 		monetizationRepo,
-		paymentprovider.NewMockProvider(),
+		paymentProvider,
 		identityClient,
 		valid,
 	)
@@ -89,6 +96,7 @@ func Run(configPath string) error {
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
 	httprouter.RegisterRoutes(public, private, httprouter.Router{
+		Payment:      monetizationhttp.NewPaymentHandler(monetizationUc, appLogger),
 		Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
 		Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
 	})
@@ -145,4 +153,19 @@ func Run(configPath string) error {
 	})
 
 	return g.Wait()
+}
+
+func newPaymentProvider(cfg paymentprovider.ProvidersConfig) (paymentprovider.Provider, error) {
+	switch cfg.Active {
+	case "", "mock":
+		return providermock.NewMockProvider(), nil
+	case "yookassa":
+		client, err := yookassaprovider.NewClient(cfg.YooKassa)
+		if err != nil {
+			return nil, fmt.Errorf("initialize YooKassa client: %w", err)
+		}
+		return yookassaprovider.NewProvider(client, cfg.YooKassa.ReturnURL), nil
+	default:
+		return nil, fmt.Errorf("unsupported active payment provider %q", cfg.Active)
+	}
 }

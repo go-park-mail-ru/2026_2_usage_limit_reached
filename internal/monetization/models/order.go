@@ -64,6 +64,7 @@ type PaymentOrder struct {
 	FailureReason       *string
 	CompletedAt         *time.Time
 	ConfirmationURL     *string
+	SavePaymentMethod   bool
 	PaymentMethodID     *uuid.UUID
 	ExpiresAt           *time.Time
 	PaidAt              *time.Time

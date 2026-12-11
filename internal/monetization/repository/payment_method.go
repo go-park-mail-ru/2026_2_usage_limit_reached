@@ -105,7 +105,7 @@ func (r *MonetizationRepository) GetPaymentMethodByIDForUser(ctx context.Context
 			card_first6, card_last4, card_type, card_expiry_month, card_expiry_year,
 			is_default, disabled_at, created_at, updated_at
 		FROM payment_method
-		WHERE id = $1 AND user_id = $2 AND disabled_at IS NULL
+		WHERE id = $1 AND user_id = $2
 	`
 
 	r.logger.DebugContext(ctx, "executing query",

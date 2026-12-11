@@ -184,7 +184,10 @@ func (r UpdateSubscriptionTierRequest) Normalize() UpdateSubscriptionTierRequest
 }
 
 type CreateSubscriptionResponse struct {
-	CurrentSubscription CurrentSubscription `json:"current_subscription"`
+	PaymentOrderID      uuid.UUID            `json:"payment_order_id"`
+	Status              string               `json:"status"`
+	ConfirmationURL     *string              `json:"confirmation_url,omitempty"`
+	CurrentSubscription *CurrentSubscription `json:"current_subscription,omitempty"`
 }
 
 type AccessQuery struct {

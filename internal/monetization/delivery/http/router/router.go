@@ -20,19 +20,22 @@ type SubscriptionHandler interface {
 	CreateSubscription(w http.ResponseWriter, r *http.Request)
 }
 
+type PaymentHandler interface {
+	GetPayment(w http.ResponseWriter, r *http.Request)
+}
+
 type Router struct {
+	Payment      PaymentHandler
 	Donation     DonationHandler
 	Subscription SubscriptionHandler
 }
 
 func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
+	private.HandleFunc("/payments/{payment_order_id}", deps.Payment.GetPayment).Methods(http.MethodGet, http.MethodOptions)
+
 	private.HandleFunc("/authors/{author_id}/donations", deps.Donation.SendDonation).Methods(http.MethodPost, http.MethodOptions)
 	private.HandleFunc("/profile/me/donations/sent", deps.Donation.GetMySentDonations).Methods(http.MethodGet, http.MethodOptions)
 	private.HandleFunc("/profile/me/donations/received", deps.Donation.GetMyReceivedDonations).Methods(http.MethodGet, http.MethodOptions)
-
-	if deps.Subscription == nil {
-		return
-	}
 
 	public.HandleFunc("/authors/{author_id}/subscription-options", deps.Subscription.GetSubscriptionOptions).Methods(http.MethodGet, http.MethodOptions)
 	private.HandleFunc("/profile/me/tiers", deps.Subscription.GetMySubscriptionTiers).Methods(http.MethodGet, http.MethodOptions)

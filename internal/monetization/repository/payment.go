@@ -24,25 +24,26 @@ func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePayme
 	const query = `
 		INSERT INTO payment_order (
 			payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-			provider, payment_method_id, expires_at
+			provider, payment_method_id, save_payment_method, expires_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9)
+		VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10)
 		ON CONFLICT (payer_id, request_key) DO NOTHING
 		RETURNING
 			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
 			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
+			failure_reason, completed_at, confirmation_url, save_payment_method, payment_method_id,
 			expires_at, paid_at, canceled_at, created_at, updated_at
 	`
 	err := tx.QueryRow(ctx, query,
 		req.PayerID, req.RequestKey, req.Purpose, req.Origin,
-		req.ExpectedAmountMinor, req.Currency, req.Provider, req.PaymentMethodID, req.ExpiresAt,
+		req.ExpectedAmountMinor, req.Currency, req.Provider, req.PaymentMethodID,
+		req.SavePaymentMethod, req.ExpiresAt,
 	).Scan(
 		&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
 		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
 		&order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
 		&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
-		&order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
+		&order.SavePaymentMethod, &order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
 		&order.CreatedAt, &order.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -72,7 +73,7 @@ func getExistingPaymentOrder(ctx context.Context, tx pgx.Tx, payerID uuid.UUID, 
 		SELECT
 			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
 			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
+			failure_reason, completed_at, confirmation_url, save_payment_method, payment_method_id,
 			expires_at, paid_at, canceled_at, created_at, updated_at
 		FROM payment_order
 		WHERE payer_id = $1 AND request_key = $2
@@ -85,7 +86,7 @@ func getExistingPaymentOrder(ctx context.Context, tx pgx.Tx, payerID uuid.UUID, 
 		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
 		&order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
 		&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
-		&order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
+		&order.SavePaymentMethod, &order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
 		&order.CreatedAt, &order.UpdatedAt,
 	)
 	if err != nil {
@@ -137,7 +138,7 @@ func (r *MonetizationRepository) StartPayment(ctx context.Context, orderID uuid.
 			SELECT
 				id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
 				provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-				failure_reason, completed_at, confirmation_url, payment_method_id,
+				failure_reason, completed_at, confirmation_url, save_payment_method, payment_method_id,
 				expires_at, paid_at, canceled_at, created_at, updated_at
 			FROM payment_order
 			WHERE id = $1
@@ -161,6 +162,7 @@ func (r *MonetizationRepository) StartPayment(ctx context.Context, orderID uuid.
 			&order.FailureReason,
 			&order.CompletedAt,
 			&order.ConfirmationURL,
+			&order.SavePaymentMethod,
 			&order.PaymentMethodID,
 			&order.ExpiresAt,
 			&order.PaidAt,
@@ -175,6 +177,10 @@ func (r *MonetizationRepository) StartPayment(ctx context.Context, orderID uuid.
 			return fmt.Errorf("lock payment order: %w", err)
 		}
 
+		if order.Status == models.StatusProcessing && order.ProviderPaymentID == nil {
+			started = true
+			return nil
+		}
 		if order.Status != models.StatusPending ||
 			order.ProviderStatus != models.ProviderStatusCreated ||
 			order.ProviderPaymentID != nil {
@@ -247,6 +253,7 @@ func (r *MonetizationRepository) GetOrdersByIDs(ctx context.Context, orderIDs []
 			failure_reason,
 			completed_at,
 			confirmation_url,
+			save_payment_method,
 			payment_method_id,
 			expires_at,
 			paid_at,
@@ -284,6 +291,7 @@ func (r *MonetizationRepository) GetOrdersByIDs(ctx context.Context, orderIDs []
 			&order.FailureReason,
 			&order.CompletedAt,
 			&order.ConfirmationURL,
+			&order.SavePaymentMethod,
 			&order.PaymentMethodID,
 			&order.ExpiresAt,
 			&order.PaidAt,
@@ -317,7 +325,7 @@ func (r *MonetizationRepository) GetOrderByID(ctx context.Context, id uuid.UUID)
 		SELECT
 			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
 			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
+			failure_reason, completed_at, confirmation_url, save_payment_method, payment_method_id,
 			expires_at, paid_at, canceled_at, created_at, updated_at
 		FROM payment_order WHERE id = $1
 	`
@@ -345,6 +353,7 @@ func (r *MonetizationRepository) GetOrderByID(ctx context.Context, id uuid.UUID)
 		&order.FailureReason,
 		&order.CompletedAt,
 		&order.ConfirmationURL,
+		&order.SavePaymentMethod,
 		&order.PaymentMethodID,
 		&order.ExpiresAt,
 		&order.PaidAt,
@@ -619,7 +628,7 @@ func (r *MonetizationRepository) makeRefund(ctx context.Context, tx pgx.Tx, orde
 	return nil
 }
 
-func (r *MonetizationRepository) RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID, providerStatus string) error {
+func (r *MonetizationRepository) RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID, providerStatus string, confirmationURL *string) error {
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		const lockOrder = `
 			SELECT status, provider_status, provider_payment_id
@@ -641,8 +650,7 @@ func (r *MonetizationRepository) RecordPendingPayment(ctx context.Context, order
 
 		if (currentProviderStatus == models.ProviderStatusSucceeded || orderStatus == models.StatusPaid) ||
 			(currentPaymentID != nil && *currentPaymentID != providerPaymentID) ||
-			(orderStatus != models.StatusProcessing && orderStatus != models.StatusCanceled) ||
-			(currentPaymentID != nil && currentProviderStatus == models.PaymentProviderStatus(providerStatus)) {
+			(orderStatus != models.StatusProcessing && orderStatus != models.StatusCanceled) {
 			return models.ErrPaymentOperationConflict
 		}
 
@@ -650,12 +658,13 @@ func (r *MonetizationRepository) RecordPendingPayment(ctx context.Context, order
 			UPDATE payment_order
 			SET provider_payment_id = $2,
 				provider_status = $3,
-				failure_reason = NULL
+				failure_reason = NULL,
+				confirmation_url = COALESCE($4, confirmation_url)
 			WHERE id = $1
 				AND provider_status <> 'succeeded'
 				AND (provider_payment_id IS NULL OR provider_payment_id = $2)
 		`
-		result, err := tx.Exec(ctx, updatePendingPayment, orderID, providerPaymentID, providerStatus)
+		result, err := tx.Exec(ctx, updatePendingPayment, orderID, providerPaymentID, providerStatus, confirmationURL)
 		if err != nil {
 			parsed := postgres.ParseError(err)
 			if errors.Is(parsed, postgres.ErrUniqViolation) {

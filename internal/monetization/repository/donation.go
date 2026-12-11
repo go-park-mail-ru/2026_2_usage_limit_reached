@@ -42,6 +42,7 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 			Currency:            req.Currency,
 			Provider:            req.Provider,
 			PaymentMethodID:     req.PaymentMethodID,
+			SavePaymentMethod:   false,
 			ExpiresAt:           req.ExpiresAt,
 		})
 		if err != nil {
@@ -127,6 +128,7 @@ func validateExistingDonationOrder(order *models.PaymentOrder, req dto.CreateDon
 		order.ExpectedAmountMinor != req.AmountMinor ||
 		order.Currency != req.Currency ||
 		order.Provider != req.Provider ||
+		order.SavePaymentMethod ||
 		!equalOptionalPtr(order.PaymentMethodID, req.PaymentMethodID) {
 		return models.ErrIdempotencyKeyReused
 	}

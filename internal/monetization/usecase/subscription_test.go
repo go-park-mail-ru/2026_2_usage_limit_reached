@@ -415,7 +415,7 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 		Return(order(models.StatusPending), nil).Once()
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
 	payments.EXPECT().StartPayment(mock.Anything, orderID).
-		Return(order(models.StatusProcessing), true, nil).Once()
+		Return(func() *models.PaymentOrder { o := order(models.StatusProcessing); o.SavePaymentMethod = true; return o }(), true, nil).Once()
 	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargeSucceeded, ExternalID: "subscription-payment",
 		AmountMinor: amountMinor, Currency: currency, CompletedAt: donationTime,
@@ -437,7 +437,7 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 			ID: tierID, Name: "Bronze", Status: dto.TierStatusOpen,
 		},
 		PriceMinor: amountMinor, Currency: currency, PeriodEndsAt: subscription.PeriodEndsAt,
-	}, got)
+	}, got.CurrentSubscription)
 }
 
 func TestMonetizationUsecase_CreateSubscriptionRejectsInvalidRequest(t *testing.T) {
@@ -673,4 +673,33 @@ func TestMonetizationUsecase_ValidateTiers(t *testing.T) {
 		{TierID: tierIDs[1], BelongsToAuthor: true, Status: dto.TierStatusArchived},
 		{TierID: tierIDs[2]},
 	}, got)
+}
+
+func TestMonetizationUsecase_CreateSubscription_Redirect(t *testing.T) {
+	readerID, authorID, tierID := uuid.New(), uuid.New(), uuid.New()
+	req := dto.CreateSubscriptionRequest{
+		AuthorID: authorID, Action: "subscribe", TierID: tierID, ExpectedPriceMinor: amountMinor,
+		RequestKey: uuid.NewString(), Provider: models.PaymentProviderMock,
+	}
+	uc, repo, payments, provider, identity := newUsecase(t)
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).Return(activeIdentityAuthor(authorID), nil).Once()
+	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
+		Return(&models.CurrentSubscription{ID: uuid.New()}, order(models.StatusPending), nil).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusPending), nil).Once()
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
+	payments.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Once()
+	externalID, link := "subscription-redirect", "https://example.test/confirm"
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+		Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link,
+	}, nil).Once()
+	payments.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).Return(nil).Once()
+	final := order(models.StatusProcessing)
+	final.ProviderPaymentID, final.ConfirmationURL = &externalID, &link
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(final, nil).Once()
+	result, err := uc.CreateSubscription(context.Background(), readerID, req)
+	require.NoError(t, err)
+	require.Equal(t, orderID, result.PaymentOrderID)
+	require.Equal(t, "processing", result.Status)
+	require.Equal(t, &link, result.ConfirmationURL)
+	require.Nil(t, result.CurrentSubscription)
 }

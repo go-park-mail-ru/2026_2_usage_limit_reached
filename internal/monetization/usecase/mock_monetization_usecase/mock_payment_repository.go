@@ -462,16 +462,16 @@ func (_c *MockPaymentRepository_GetProcessingOrders_Call) RunAndReturn(run func(
 }
 
 // RecordPendingPayment provides a mock function for the type MockPaymentRepository
-func (_mock *MockPaymentRepository) RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID string, providerStatus string) error {
-	ret := _mock.Called(ctx, orderID, providerPaymentID, providerStatus)
+func (_mock *MockPaymentRepository) RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID string, providerStatus string, confirmationURL *string) error {
+	ret := _mock.Called(ctx, orderID, providerPaymentID, providerStatus, confirmationURL)
 
 	if len(ret) == 0 {
 		panic("no return value specified for RecordPendingPayment")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string) error); ok {
-		r0 = returnFunc(ctx, orderID, providerPaymentID, providerStatus)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string, *string) error); ok {
+		r0 = returnFunc(ctx, orderID, providerPaymentID, providerStatus, confirmationURL)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -488,11 +488,12 @@ type MockPaymentRepository_RecordPendingPayment_Call struct {
 //   - orderID uuid.UUID
 //   - providerPaymentID string
 //   - providerStatus string
-func (_e *MockPaymentRepository_Expecter) RecordPendingPayment(ctx any, orderID any, providerPaymentID any, providerStatus any) *MockPaymentRepository_RecordPendingPayment_Call {
-	return &MockPaymentRepository_RecordPendingPayment_Call{Call: _e.mock.On("RecordPendingPayment", ctx, orderID, providerPaymentID, providerStatus)}
+//   - confirmationURL *string
+func (_e *MockPaymentRepository_Expecter) RecordPendingPayment(ctx any, orderID any, providerPaymentID any, providerStatus any, confirmationURL any) *MockPaymentRepository_RecordPendingPayment_Call {
+	return &MockPaymentRepository_RecordPendingPayment_Call{Call: _e.mock.On("RecordPendingPayment", ctx, orderID, providerPaymentID, providerStatus, confirmationURL)}
 }
 
-func (_c *MockPaymentRepository_RecordPendingPayment_Call) Run(run func(ctx context.Context, orderID uuid.UUID, providerPaymentID string, providerStatus string)) *MockPaymentRepository_RecordPendingPayment_Call {
+func (_c *MockPaymentRepository_RecordPendingPayment_Call) Run(run func(ctx context.Context, orderID uuid.UUID, providerPaymentID string, providerStatus string, confirmationURL *string)) *MockPaymentRepository_RecordPendingPayment_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -510,11 +511,16 @@ func (_c *MockPaymentRepository_RecordPendingPayment_Call) Run(run func(ctx cont
 		if args[3] != nil {
 			arg3 = args[3].(string)
 		}
+		var arg4 *string
+		if args[4] != nil {
+			arg4 = args[4].(*string)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -525,7 +531,7 @@ func (_c *MockPaymentRepository_RecordPendingPayment_Call) Return(err error) *Mo
 	return _c
 }
 
-func (_c *MockPaymentRepository_RecordPendingPayment_Call) RunAndReturn(run func(ctx context.Context, orderID uuid.UUID, providerPaymentID string, providerStatus string) error) *MockPaymentRepository_RecordPendingPayment_Call {
+func (_c *MockPaymentRepository_RecordPendingPayment_Call) RunAndReturn(run func(ctx context.Context, orderID uuid.UUID, providerPaymentID string, providerStatus string, confirmationURL *string) error) *MockPaymentRepository_RecordPendingPayment_Call {
 	_c.Call.Return(run)
 	return _c
 }

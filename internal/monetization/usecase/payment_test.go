@@ -3,6 +3,7 @@ package usecase_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -147,9 +148,9 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 						Currency:    currency,
 					}, nil).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), true, nil).Once()
+					Return(func() *models.PaymentOrder { o := order(models.StatusProcessing); o.SavePaymentMethod = true; return o }(), true, nil).Once()
 				repo.EXPECT().RecordPendingPayment(
-					mock.Anything, orderID, "provider-payment-1", string(paymentprovider.ChargePending),
+					mock.Anything, orderID, "provider-payment-1", string(paymentprovider.ChargePending), (*string)(nil),
 				).Return(nil).Once()
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), nil).Once()
@@ -228,8 +229,9 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 					Return(paymentprovider.ChargeResult{Status: "unknown"}, nil).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), true, nil).Once()
+				repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusProcessing), nil).Once()
 			},
-			expectedStatus: models.PaymentOrderStatus(""),
+			expectedStatus: models.StatusProcessing,
 			expectedErr:    errors.New(`unknown provider charge status "unknown"`),
 		},
 	}
@@ -241,12 +243,17 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			tt.mockBehavior(repo, provider)
 
 			uc := newPaymentUsecase(t, repo, provider)
-			status, err := uc.Pay(context.Background(), orderID, tt.saveMethod)
+			status, err := uc.Pay(context.Background(), orderID)
 
-			require.Equal(t, string(tt.expectedStatus), status)
+			if tt.expectedStatus == "" {
+				require.Nil(t, status)
+			} else {
+				require.NotNil(t, status)
+				require.Equal(t, string(tt.expectedStatus), status.Status)
+			}
 			if tt.expectedErr != nil {
 				if tt.name == "Unknown provider status is returned as error" {
-					require.EqualError(t, err, tt.expectedErr.Error())
+					require.ErrorContains(t, err, tt.expectedErr.Error())
 				} else {
 					require.ErrorIs(t, err, tt.expectedErr)
 				}
@@ -301,8 +308,303 @@ func TestPaymentUsecase_Pay_RejectsEmptyOrderID(t *testing.T) {
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, provider)
 
-	status, err := uc.Pay(context.Background(), uuid.Nil, false)
+	status, err := uc.Pay(context.Background(), uuid.Nil)
 
 	require.Empty(t, status)
 	require.ErrorIs(t, err, paymentsusecase.ErrValidation)
+}
+
+func TestPaymentUsecase_Pay_Retry(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		status     models.PaymentOrderStatus
+		externalID bool
+		link       bool
+		old        bool
+		fetch      bool
+		charge     bool
+		wantErr    bool
+	}{
+		{name: "processing returns saved redirect", status: models.StatusProcessing, externalID: true, link: true},
+		{name: "processing fetches missing redirect", status: models.StatusProcessing, externalID: true, fetch: true},
+		{name: "uncertain creation repeats same request", status: models.StatusProcessing, charge: true},
+		{name: "expired idempotency window requires reconciliation", status: models.StatusProcessing, old: true, wantErr: true},
+		{name: "paid never charges", status: models.StatusPaid, externalID: true, link: true},
+		{name: "canceled never charges", status: models.StatusCanceled, externalID: true},
+		{name: "failed never charges", status: models.StatusFailed},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			provider := mock_pkg_payment_provider.NewMockProvider(t)
+			current := order(tt.status)
+			current.CreatedAt = time.Now()
+			current.SavePaymentMethod = true
+			externalID, link := "external-retry", "https://example.test/confirm"
+			if tt.externalID {
+				current.ProviderPaymentID = &externalID
+			}
+			if tt.link {
+				current.ConfirmationURL = &link
+			}
+			if tt.old {
+				current.CreatedAt = time.Now().Add(-25 * time.Hour)
+			}
+			repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
+			if tt.status == models.StatusProcessing {
+				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+			}
+			response := paymentprovider.ChargeResult{
+				Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID,
+				ConfirmationURL: link, AmountMinor: amountMinor, Currency: currency,
+			}
+			if tt.fetch {
+				provider.EXPECT().GetPaymentStatus(mock.Anything, externalID).Return(response, nil).Once()
+			}
+			if tt.charge {
+				repo.EXPECT().StartPayment(mock.Anything, orderID).Return(current, true, nil).Once()
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(response, nil).Once()
+			}
+			if tt.fetch || tt.charge {
+				repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).Return(nil).Once()
+				final := *current
+				final.ProviderPaymentID, final.ConfirmationURL = &externalID, &link
+				repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(&final, nil).Once()
+			}
+			got, err := newPaymentUsecase(t, repo, provider).Pay(context.Background(), orderID)
+			if tt.wantErr {
+				require.ErrorContains(t, err, "reconciliation required")
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, orderID, got.PaymentOrderID)
+			require.Equal(t, string(tt.status), got.Status)
+			if tt.status == models.StatusProcessing && !tt.wantErr {
+				require.Equal(t, &link, got.ConfirmationURL)
+			} else {
+				require.Nil(t, got.ConfirmationURL)
+			}
+		})
+	}
+}
+
+func TestPaymentUsecase_Pay_ConcurrentCompletion(t *testing.T) {
+	for _, tt := range []struct {
+		name             string
+		recordErr        error
+		latestStatus     models.PaymentOrderStatus
+		providerStatus   models.PaymentProviderStatus
+		differentPayment bool
+		succeededResult  bool
+		wantErr          bool
+	}{
+		{name: "webhook completed before create response", recordErr: models.ErrPaymentOperationConflict, latestStatus: models.StatusPaid, providerStatus: models.ProviderStatusSucceeded},
+		{name: "failed remains eligible for late success", recordErr: models.ErrPaymentOperationConflict, latestStatus: models.StatusFailed, wantErr: true},
+		{name: "local cancellation does not confirm provider result", recordErr: models.ErrPaymentOperationConflict, latestStatus: models.StatusCanceled, wantErr: true},
+		{name: "paid requires provider confirmation", recordErr: models.ErrPaymentOperationConflict, latestStatus: models.StatusPaid, wantErr: true},
+		{name: "another payment cannot resolve conflict", recordErr: models.ErrPaymentOperationConflict, latestStatus: models.StatusPaid, providerStatus: models.ProviderStatusSucceeded, differentPayment: true, wantErr: true},
+		{name: "conflicting successful result is not hidden", recordErr: models.ErrPaymentOperationConflict, latestStatus: models.StatusPaid, providerStatus: models.ProviderStatusSucceeded, succeededResult: true, wantErr: true},
+		{name: "database error is not hidden", recordErr: errors.New("database unavailable"), latestStatus: models.StatusProcessing, wantErr: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			provider := mock_pkg_payment_provider.NewMockProvider(t)
+			expectPendingOrder(repo, models.StatusPending)
+			provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+			repo.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Once()
+			externalID, link := "external-race", "https://example.test/confirm"
+			response := paymentprovider.ChargeResult{
+				Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link,
+			}
+			if tt.succeededResult {
+				response.Status = paymentprovider.ChargeSucceeded
+				response.ProviderStatus = "succeeded"
+				repo.EXPECT().CompleteSuccessfulPayment(mock.Anything, mock.Anything).Return(false, tt.recordErr).Once()
+			} else {
+				repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).Return(tt.recordErr).Once()
+			}
+			provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(response, nil).Once()
+			latest := order(tt.latestStatus)
+			latest.ProviderPaymentID = &externalID
+			latest.ProviderStatus = tt.providerStatus
+			if tt.differentPayment {
+				otherID := "another-payment"
+				latest.ProviderPaymentID = &otherID
+			}
+			repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(latest, nil).Once()
+			got, err := newPaymentUsecase(t, repo, provider).Pay(context.Background(), orderID)
+			if tt.wantErr {
+				require.ErrorIs(t, err, tt.recordErr)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, string(tt.latestStatus), got.Status)
+		})
+	}
+}
+
+func TestPaymentUsecase_Pay_RejectedPaymentKeepsExternalID(t *testing.T) {
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	provider := mock_pkg_payment_provider.NewMockProvider(t)
+	expectPendingOrder(repo, models.StatusPending)
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Once()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+		Status: paymentprovider.ChargeFailed, ProviderStatus: "canceled", ExternalID: "rejected-id", FailureReason: "canceled_by_user",
+	}, nil).Once()
+	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, "rejected-id", "canceled", (*string)(nil)).Return(nil).Once()
+	repo.EXPECT().FailPayment(mock.Anything, orderID, "canceled", "canceled_by_user").Return(nil).Once()
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusFailed), nil).Once()
+	got, err := newPaymentUsecase(t, repo, provider).Pay(context.Background(), orderID)
+	require.NoError(t, err)
+	require.Equal(t, "failed", got.Status)
+}
+
+func TestPaymentUsecase_Pay_ConcurrentRequests(t *testing.T) {
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	provider := mock_pkg_payment_provider.NewMockProvider(t)
+	uc := newPaymentUsecase(t, repo, provider)
+	var mu sync.Mutex
+	current := *order(models.StatusPending)
+	arrivals := 0
+	ready := make(chan struct{})
+	externalID, link := "concurrent-payment", "https://example.test/confirm"
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).RunAndReturn(func(context.Context, uuid.UUID) (*models.PaymentOrder, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		snapshot := current
+		return &snapshot, nil
+	}).Times(4)
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
+	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Twice()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).RunAndReturn(func(ctx context.Context, req paymentprovider.ChargeRequest) (paymentprovider.ChargeResult, error) {
+		mu.Lock()
+		arrivals++
+		if arrivals == 2 {
+			close(ready)
+		}
+		mu.Unlock()
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			return paymentprovider.ChargeResult{}, ctx.Err()
+		}
+		return paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link}, nil
+	}).Twice()
+	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).RunAndReturn(func(context.Context, uuid.UUID, string, string, *string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		current.Status, current.ProviderPaymentID, current.ConfirmationURL = models.StatusProcessing, &externalID, &link
+		return nil
+	}).Twice()
+	type outcome struct {
+		result dto.PaymentResult
+		err    error
+	}
+	results := make(chan outcome, 2)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	for range 2 {
+		go func() { result, err := uc.Pay(ctx, orderID); results <- outcome{*result, err} }()
+	}
+	for range 2 {
+		got := <-results
+		require.NoError(t, got.err)
+		require.Equal(t, "processing", got.result.Status)
+		require.Equal(t, &link, got.result.ConfirmationURL)
+	}
+}
+
+func TestPaymentUsecase_Pay_RetryAfterTransportError(t *testing.T) {
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	provider := mock_pkg_payment_provider.NewMockProvider(t)
+	uc := newPaymentUsecase(t, repo, provider)
+	initial, processing := order(models.StatusPending), order(models.StatusProcessing)
+	initial.SavePaymentMethod, processing.SavePaymentMethod = true, true
+	initial.CreatedAt, processing.CreatedAt = time.Now(), time.Now()
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(initial, nil).Once()
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(processing, nil).Once()
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
+	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(processing, true, nil).Twice()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
+	externalID, link := "retried-payment", "https://example.test/confirm"
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{
+		Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link,
+	}, nil).Once()
+	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).Return(nil).Once()
+	final := *processing
+	final.ProviderPaymentID, final.ConfirmationURL = &externalID, &link
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(&final, nil).Once()
+	first, err := uc.Pay(context.Background(), orderID)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Equal(t, "processing", first.Status)
+	second, err := uc.Pay(context.Background(), orderID)
+	require.NoError(t, err)
+	require.Equal(t, &link, second.ConfirmationURL)
+}
+
+func TestPaymentUsecase_GetPayment(t *testing.T) {
+	payerID := uuid.New()
+	for _, tt := range []struct {
+		name       string
+		status     models.PaymentOrderStatus
+		foreign    bool
+		emptyOrder bool
+		repoErr    error
+		wantErr    error
+	}{
+		{name: "pending is not confirmed by return", status: models.StatusPending},
+		{name: "processing retains confirmation URL", status: models.StatusProcessing},
+		{name: "paid omits confirmation URL", status: models.StatusPaid},
+		{name: "failed omits confirmation URL", status: models.StatusFailed},
+		{name: "canceled omits confirmation URL", status: models.StatusCanceled},
+		{name: "another user's order is hidden", status: models.StatusProcessing, foreign: true, wantErr: paymentsusecase.ErrNotFound},
+		{name: "missing order", repoErr: models.ErrPaymentOrderNotFound, wantErr: paymentsusecase.ErrNotFound},
+		{name: "repository error", repoErr: context.DeadlineExceeded, wantErr: context.DeadlineExceeded},
+		{name: "empty repository result", emptyOrder: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			provider := mock_pkg_payment_provider.NewMockProvider(t)
+			current := order(tt.status)
+			current.PayerID = payerID
+			link := "https://example.test/confirm"
+			current.ConfirmationURL = &link
+			if tt.foreign {
+				current.PayerID = uuid.New()
+			}
+			if tt.emptyOrder || tt.repoErr != nil {
+				current = nil
+			}
+			repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, tt.repoErr).Once()
+			got, err := newPaymentUsecase(t, repo, provider).GetPayment(context.Background(), payerID, orderID)
+			if tt.emptyOrder {
+				require.ErrorContains(t, err, "empty order")
+				require.Nil(t, got)
+				return
+			}
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				require.Nil(t, got)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, orderID, got.PaymentOrderID)
+			require.Equal(t, string(tt.status), got.Status)
+			if tt.status == models.StatusPending || tt.status == models.StatusProcessing {
+				require.Equal(t, &link, got.ConfirmationURL)
+			} else {
+				require.Nil(t, got.ConfirmationURL)
+			}
+		})
+	}
+}
+
+func TestPaymentUsecase_GetPayment_EmptyIDs(t *testing.T) {
+	for _, ids := range [][2]uuid.UUID{{uuid.Nil, orderID}, {uuid.New(), uuid.Nil}} {
+		repo := mock_payments_usecase.NewMockPaymentRepository(t)
+		provider := mock_pkg_payment_provider.NewMockProvider(t)
+		got, err := newPaymentUsecase(t, repo, provider).GetPayment(context.Background(), ids[0], ids[1])
+		require.ErrorIs(t, err, paymentsusecase.ErrValidation)
+		require.Nil(t, got)
+	}
 }

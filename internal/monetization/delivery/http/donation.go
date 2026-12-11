@@ -32,7 +32,7 @@ type getDonationsFunc func(ctx context.Context, payerID uuid.UUID, cursor *dto.D
 
 // SendDonation отправляет донат автору
 // @Summary Отправка доната
-// @Description В одной транзакции создаёт донат и платёжный заказ, затем передаёт оплату провайдеру. Возвращает ID заказа и его актуальный статус. Повторный request_key с теми же параметрами возвращает исходный заказ; повторное использование ключа с другими параметрами приводит к конфликту.
+// @Description В одной транзакции создаёт донат и платёжный заказ, затем передаёт оплату провайдеру. Возвращает ID заказа, статус и confirmation_url для перехода к оплате, если требуется подтверждение. Повторный request_key с теми же параметрами возвращает исходный заказ; повторное использование ключа с другими параметрами приводит к конфликту.
 // @Tags donations
 // @Accept json
 // @Produce json
@@ -77,7 +77,11 @@ func (h *DonationHandler) SendDonation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response.WriteJSON(w, http.StatusOK, dto.CreateDonationResponse{PaymentOrderID: donation.PaymentOrderID, Status: donation.Status})
+	response.WriteJSON(w, http.StatusOK, dto.CreateDonationResponse{
+		PaymentOrderID:  donation.PaymentOrderID,
+		Status:          donation.Status,
+		ConfirmationURL: donation.ConfirmationURL,
+	})
 }
 
 // GetMySentDonations возвращает список донатов, отправленных текущим пользователем

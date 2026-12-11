@@ -164,7 +164,7 @@ func (uc *MonetizationUsecase) GetSubscriptionOptions(ctx context.Context, reade
 	return result, nil
 }
 
-func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.CurrentSubscription, error) {
+func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.SubscriptionPurchaseResult, error) {
 	if readerID == req.AuthorID {
 		return nil, mapRepoError("create subscription", models.ErrSelfSubscription)
 	}
@@ -188,6 +188,7 @@ func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID 
 		RequestKey:             req.RequestKey,
 		Provider:               req.Provider,
 		PaymentMethodID:        req.PaymentMethodID,
+		SavePaymentMethod:      req.SavePaymentMethod,
 		ExpiresAt:              &expiresAt,
 	})
 	if err != nil {
@@ -197,18 +198,26 @@ func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID 
 		return nil, errors.New("create subscription: repository returned incomplete purchase")
 	}
 
-	paymentStatus, err := uc.Pay(ctx, order.ID, req.SavePaymentMethod)
+	payment, err := uc.Pay(ctx, order.ID)
 	if err != nil {
 		return nil, fmt.Errorf("pay subscription: %w", err)
 	}
-	if paymentStatus != paymentStatusPaid {
-		if paymentStatus == string(models.StatusFailed) || paymentStatus == string(models.StatusCanceled) {
+	result := &dto.SubscriptionPurchaseResult{
+		PaymentOrderID:  payment.PaymentOrderID,
+		Status:          payment.Status,
+		ConfirmationURL: payment.ConfirmationURL,
+	}
+	if payment.Status != paymentStatusPaid {
+		if payment.Status == string(models.StatusFailed) || payment.Status == string(models.StatusCanceled) {
 			if err := uc.repo.FailSubscriptionPurchase(ctx, order.ID); err != nil {
 				return nil, mapRepoError("fail subscription purchase", err)
 			}
 			return nil, mapRepoError("subscription payment failed", models.ErrSubscriptionPaymentFailed)
 		}
-		return nil, fmt.Errorf("subscription payment did not complete: %s", paymentStatus)
+		if payment.Status == string(models.StatusPending) || payment.Status == string(models.StatusProcessing) {
+			return result, nil
+		}
+		return nil, fmt.Errorf("subscription payment did not complete: %s", payment.Status)
 	}
 
 	preparedSubscription := subscription
@@ -236,7 +245,7 @@ func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID 
 		return nil, uc.compensatePaidSubscription(ctx, subscription.ID, order.ID, "author_unavailable", err)
 	}
 
-	return &dto.CurrentSubscription{
+	result.CurrentSubscription = &dto.CurrentSubscription{
 		ID: subscription.ID,
 		Tier: dto.SubscriptionTierReference{
 			ID:     subscription.TierID,
@@ -246,7 +255,8 @@ func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID 
 		PriceMinor:   subscription.PriceMinor,
 		Currency:     subscription.Currency,
 		PeriodEndsAt: subscription.PeriodEndsAt,
-	}, nil
+	}
+	return result, nil
 }
 
 func (uc *MonetizationUsecase) compensatePaidSubscription(ctx context.Context, subscriptionID, orderID uuid.UUID, reason string, cause error) error {

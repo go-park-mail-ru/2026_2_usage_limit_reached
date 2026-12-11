@@ -7,6 +7,7 @@ import (
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -32,9 +33,10 @@ type Config struct {
 }
 
 type ServiceConfig struct {
-	HTTP             httpserver.HTTPConfig   `mapstructure:"http"`
-	GRPC             grpcserver.GRPCConfig   `mapstructure:"grpc"`
-	ExpirationWorker expirationworker.Config `mapstructure:"expiration_worker"`
+	HTTP             httpserver.HTTPConfig           `mapstructure:"http"`
+	GRPC             grpcserver.GRPCConfig           `mapstructure:"grpc"`
+	ExpirationWorker expirationworker.Config         `mapstructure:"expiration_worker"`
+	Providers        paymentprovider.ProvidersConfig `mapstructure:"providers"`
 }
 
 func DefaultConfig() Config {
@@ -49,6 +51,7 @@ func DefaultConfig() Config {
 			HTTP:             httpCfg,
 			GRPC:             grpcserver.DefaultConfig(),
 			ExpirationWorker: expirationworker.DefaultConfig(),
+			Providers:        paymentprovider.DefaultConfig(),
 		},
 		Identity:   identityclient.DefaultConfig(),
 		Postgres:   postgres.DefaultConfig(),
@@ -65,6 +68,7 @@ func (c Config) Validate() error {
 		c.Monetization.HTTP.Validate(),
 		c.Monetization.GRPC.Validate(),
 		c.Monetization.ExpirationWorker.Validate(),
+		c.Monetization.Providers.Validate(),
 		c.Identity.Validate(),
 		c.Postgres.Validate(),
 		c.Log.Validate(),

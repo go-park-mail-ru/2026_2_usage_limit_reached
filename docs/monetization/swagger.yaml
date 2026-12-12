@@ -10,20 +10,17 @@ components:
           type: boolean
         message:
           type: string
-        payment_method_id:
-          description: PaymentMethodID — необязательный ID активного сохранённого
-            способа оплаты плательщика у указанного Provider
-          type: string
         provider:
           type: string
         request_key:
           type: string
+        save_payment_method:
+          type: boolean
       type: object
     dto.CreateDonationResponse:
       properties:
         confirmation_url:
           type: string
-          format: uri
         id:
           type: string
         status:
@@ -38,10 +35,6 @@ components:
         expected_price_minor:
           type: integer
         expected_subscription_id:
-          type: string
-        payment_method_id:
-          description: PaymentMethodID — необязательный ID активного сохранённого
-            способа оплаты плательщика у указанного Provider
           type: string
         post_id:
           type: string
@@ -60,30 +53,13 @@ components:
       properties:
         confirmation_url:
           type: string
-          format: uri
         current_subscription:
           $ref: '#/components/schemas/dto.CurrentSubscription'
         payment_order_id:
           type: string
-          format: uuid
         status:
           type: string
       type: object
-    dto.PaymentResult:
-      type: object
-      required:
-      - payment_order_id
-      - status
-      properties:
-        payment_order_id:
-          type: string
-          format: uuid
-        status:
-          type: string
-          enum: [pending, processing, paid, failed, canceled]
-        confirmation_url:
-          type: string
-          format: uri
     dto.CreateSubscriptionTierRequest:
       properties:
         description:
@@ -201,6 +177,20 @@ components:
         status:
           type: string
       type: object
+    dto.YooKassaWebhook:
+      properties:
+        event:
+          type: string
+        object:
+          $ref: '#/components/schemas/dto.YooKassaWebhookObject'
+        type:
+          type: string
+      type: object
+    dto.YooKassaWebhookObject:
+      properties:
+        id:
+          type: string
+      type: object
     response.ErrorResponse:
       properties:
         error:
@@ -221,66 +211,13 @@ info:
   version: "1.0"
 openapi: 3.1.0
 paths:
-  /payments/{payment_order_id}:
-    get:
-      summary: Состояние своего платёжного заказа
-      description: Возвращает сохранённое сервером состояние заказа текущего пользователя.
-        Не создаёт платёж и не считает возврат пользователя подтверждением оплаты.
-        Чужой заказ не раскрывается и возвращает 404.
-      tags:
-      - payments
-      security:
-      - CookieAuth: []
-      parameters:
-      - name: payment_order_id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: Сохранённое состояние заказа
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-                const: private, no-store
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/dto.PaymentResult'
-        "400":
-          description: Некорректный ID заказа
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-        "401":
-          description: Требуется авторизация
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-        "404":
-          description: Заказ не найден
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
-        "500":
-          description: Внутренняя ошибка сервера
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/response.ErrorResponse'
   /authors/{author_id}/donations:
     post:
       description: В одной транзакции создаёт донат и платёжный заказ, затем передаёт
-        оплату провайдеру. Возвращает ID заказа, статус и confirmation_url для перехода к оплате.
-        Повторный
-        request_key с теми же параметрами возвращает исходный заказ; повторное использование
-        ключа с другими параметрами приводит к конфликту.
+        оплату провайдеру. Возвращает ID заказа, статус и confirmation_url для перехода
+        к оплате, если требуется подтверждение. Повторный request_key с теми же параметрами
+        возвращает исходный заказ; повторное использование ключа с другими параметрами
+        приводит к конфликту.
       parameters:
       - description: ID автора
         in: path
@@ -404,14 +341,14 @@ paths:
   /authors/{author_id}/subscriptions:
     post:
       description: Создаёт подписку или повышает её уровень, создаёт платёжный заказ
-        и передаёт оплату провайдеру. Возвращает payment_order_id, status и необязательные
-        confirmation_url и current_subscription. payment_method_id позволяет явно выбрать активный
-        сохранённый способ оплаты пользователя; автоматически сохранённый способ не
-        выбирается. save_payment_method=true просит провайдера сохранить использованный
-        способ оплаты. Привязка к заказу и подписке выполняется только после успешной
-        оплаты и подтверждения провайдера, что способ сохранён. Повторный request_key
-        с теми же параметрами возвращает исходный результат; повторное использование
-        ключа с другими параметрами приводит к конфликту.
+        и передаёт оплату провайдеру. Возвращает payment_order_id и статус; для redirect-оплаты
+        также confirmation_url. current_subscription присутствует только после успешной
+        оплаты. Выбор способа оплаты выполняется на странице ЮKassa через Умный платёж.
+        save_payment_method=true просит провайдера сохранить использованный способ
+        оплаты. Привязка к заказу и подписке выполняется только после успешной оплаты
+        и подтверждения провайдера, что способ сохранён. Повторный request_key с теми
+        же параметрами возвращает исходный результат; повторное использование ключа
+        с другими параметрами приводит к конфликту.
       parameters:
       - description: ID автора
         in: path
@@ -762,3 +699,51 @@ paths:
       summary: Изменение или архивация уровня подписки
       tags:
       - subscriptions
+  /webhooks/yookassa:
+    post:
+      description: Принимает payment.succeeded и payment.canceled без пользовательской
+        сессии и CSRF-токена. Проверяет актуальный платёж через API ЮKassa. Возвращает
+        HTTP 200 без тела после commit или для уже обработанного события; ошибки не
+        подтверждают доставку уведомления.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.YooKassaWebhook'
+              description: 'Уведомление ЮKassa: type=notification, event=payment.succeeded
+                или payment.canceled, object.id — ID платежа провайдера'
+              summary: webhook
+        description: 'Уведомление ЮKassa: type=notification, event=payment.succeeded
+          или payment.canceled, object.id — ID платежа провайдера'
+        required: true
+      responses:
+        "200":
+          description: Уведомление обработано или уже было обработано; тело ответа
+            отсутствует
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректное уведомление или результат проверки платежа
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Заказ или связанный объект не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Конфликт события с подтверждённым состоянием платежа
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Ошибка API провайдера, зависимого сервиса или БД
+      summary: Обработка уведомлений ЮKassa
+      tags:
+      - payments

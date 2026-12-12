@@ -11,14 +11,14 @@ import (
 )
 
 type CreateDonationRequest struct {
-	AuthorID        uuid.UUID  `json:"-"`
-	RequestKey      string     `json:"request_key"`
-	Message         *string    `json:"message"`
-	IsAnonymous     bool       `json:"is_anonymous"`
-	AmountMinor     int64      `json:"amount_minor"`
-	Currency        string     `json:"currency"`
-	Provider        string     `json:"provider"`
-	PaymentMethodID *uuid.UUID `json:"payment_method_id"` // PaymentMethodID — необязательный ID активного сохранённого способа оплаты плательщика у указанного Provider
+	SavePaymentMethod bool      `json:"save_payment_method"`
+	AuthorID          uuid.UUID `json:"-"`
+	RequestKey        string    `json:"request_key"`
+	Message           *string   `json:"message"`
+	IsAnonymous       bool      `json:"is_anonymous"`
+	AmountMinor       int64     `json:"amount_minor"`
+	Currency          string    `json:"currency"`
+	Provider          string    `json:"provider"`
 }
 
 func (r CreateDonationRequest) Validate(v *validator.Validator) error {

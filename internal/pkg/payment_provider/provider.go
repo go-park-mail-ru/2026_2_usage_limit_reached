@@ -80,13 +80,22 @@ func (c YooKassaConfig) Validate() error {
 	return errors.Join(errs...)
 }
 
+const (
+	StatusPending           = "pending"
+	StatusSucceeded         = "succeeded"
+	StatusCanceled          = "canceled"
+	StatusNotFound          = "not_found"
+	WebhookPaymentSucceeded = "payment." + StatusSucceeded
+	WebhookPaymentCanceled  = "payment." + StatusCanceled
+)
+
 type ChargeStatus string
 
 const (
-	ChargePending   ChargeStatus = "pending"
-	ChargeSucceeded ChargeStatus = "succeeded"
-	ChargeFailed    ChargeStatus = "failed"
-	ChargeNotFound  ChargeStatus = "not_found"
+	ChargePending   ChargeStatus = StatusPending
+	ChargeSucceeded ChargeStatus = StatusSucceeded
+	ChargeCanceled  ChargeStatus = StatusCanceled
+	ChargeNotFound  ChargeStatus = StatusNotFound
 )
 
 type ChargeRequest struct {
@@ -98,6 +107,7 @@ type ChargeRequest struct {
 }
 
 type ChargeResult struct {
+	PaymentOrderID  uuid.UUID
 	Status          ChargeStatus
 	ProviderStatus  string
 	ExternalID      string

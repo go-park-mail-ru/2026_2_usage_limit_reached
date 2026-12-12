@@ -50,6 +50,63 @@ func (_m *MockPaymentRepository) EXPECT() *MockPaymentRepository_Expecter {
 	return &MockPaymentRepository_Expecter{mock: &_m.Mock}
 }
 
+// ApplyPaymentWebhook provides a mock function for the type MockPaymentRepository
+func (_mock *MockPaymentRepository) ApplyPaymentWebhook(ctx context.Context, event dto.VerifiedPaymentWebhook) error {
+	ret := _mock.Called(ctx, event)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApplyPaymentWebhook")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.VerifiedPaymentWebhook) error); ok {
+		r0 = returnFunc(ctx, event)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockPaymentRepository_ApplyPaymentWebhook_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApplyPaymentWebhook'
+type MockPaymentRepository_ApplyPaymentWebhook_Call struct {
+	*mock.Call
+}
+
+// ApplyPaymentWebhook is a helper method to define mock.On call
+//   - ctx context.Context
+//   - event dto.VerifiedPaymentWebhook
+func (_e *MockPaymentRepository_Expecter) ApplyPaymentWebhook(ctx any, event any) *MockPaymentRepository_ApplyPaymentWebhook_Call {
+	return &MockPaymentRepository_ApplyPaymentWebhook_Call{Call: _e.mock.On("ApplyPaymentWebhook", ctx, event)}
+}
+
+func (_c *MockPaymentRepository_ApplyPaymentWebhook_Call) Run(run func(ctx context.Context, event dto.VerifiedPaymentWebhook)) *MockPaymentRepository_ApplyPaymentWebhook_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.VerifiedPaymentWebhook
+		if args[1] != nil {
+			arg1 = args[1].(dto.VerifiedPaymentWebhook)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPaymentRepository_ApplyPaymentWebhook_Call) Return(err error) *MockPaymentRepository_ApplyPaymentWebhook_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockPaymentRepository_ApplyPaymentWebhook_Call) RunAndReturn(run func(ctx context.Context, event dto.VerifiedPaymentWebhook) error) *MockPaymentRepository_ApplyPaymentWebhook_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CancelExpiredOrders provides a mock function for the type MockPaymentRepository
 func (_mock *MockPaymentRepository) CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error) {
 	ret := _mock.Called(ctx, limit, processingTimeout)

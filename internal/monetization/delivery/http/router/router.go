@@ -43,3 +43,11 @@ func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
 	private.HandleFunc("/profile/me/tiers/{id}", deps.Subscription.UpdateSubscriptionTier).Methods(http.MethodPatch, http.MethodOptions)
 	private.HandleFunc("/authors/{author_id}/subscriptions", deps.Subscription.CreateSubscription).Methods(http.MethodPost, http.MethodOptions)
 }
+
+type WebhookHandler interface {
+	HandleYooKassaWebhook(w http.ResponseWriter, r *http.Request)
+}
+
+func RegisterWebhookRoutes(root *mux.Router, handler WebhookHandler) {
+	root.HandleFunc("/webhooks/yookassa", handler.HandleYooKassaWebhook).Methods(http.MethodPost)
+}

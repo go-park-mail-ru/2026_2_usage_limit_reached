@@ -401,7 +401,7 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
 		Return(activeIdentityAuthor(authorID), nil).Twice()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.MatchedBy(func(got dto.CreateSubscriptionWithPayment) bool {
-		return got.ReaderID == readerID &&
+		return got.PaymentMethodID == nil && got.ReaderID == readerID &&
 			got.AuthorID == authorID &&
 			got.Action == req.Action &&
 			got.TierID == tierID &&
@@ -702,4 +702,65 @@ func TestMonetizationUsecase_CreateSubscription_Redirect(t *testing.T) {
 	require.Equal(t, "processing", result.Status)
 	require.Equal(t, &link, result.ConfirmationURL)
 	require.Nil(t, result.CurrentSubscription)
+}
+
+func TestMonetizationUsecase_RenewSubscriptions(t *testing.T) {
+	for _, tt := range []struct {
+		name              string
+		status            models.PaymentOrderStatus
+		paid              bool
+		activationFailure bool
+		inactiveAuthor    bool
+	}{
+		{name: "successful period activates subscription", status: models.StatusPaid},
+		{name: "paid renewal recovers after restart", paid: true},
+		{name: "pending payment leaves subscription unchanged", status: models.StatusPending},
+		{name: "failed payment uses existing failure handling", status: models.StatusFailed},
+		{name: "canceled payment uses existing failure handling", status: models.StatusCanceled},
+		{name: "activation failure compensates payment", paid: true, activationFailure: true},
+		{name: "inactive author is not charged", status: models.StatusPending, inactiveAuthor: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			uc, repo, payments, provider, identity := newUsecase(t)
+			subscriptionID, authorID := uuid.New(), uuid.New()
+			provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+			repo.EXPECT().CreateSubscriptionRenewalOrders(mock.Anything, models.PaymentProviderMock, 10).Return([]dto.SubscriptionRenewal{{OrderID: orderID, SubscriptionID: subscriptionID, AuthorID: authorID, Paid: tt.paid}}, nil).Once()
+			if !tt.paid {
+				if tt.inactiveAuthor {
+					identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).Return(nil, nil).Once()
+				} else {
+					identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).Return(activeIdentityAuthor(authorID), nil).Once()
+					payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(tt.status), nil).Once()
+					if tt.status == models.StatusPending {
+						provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+						payments.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusPending), false, nil).Once()
+					}
+				}
+			}
+			if tt.paid || tt.status == models.StatusPaid {
+				if tt.activationFailure {
+					repo.EXPECT().ActivateSubscription(mock.Anything, orderID).Return(nil, models.ErrSubscriptionChanged).Once()
+					repo.EXPECT().CancelSubscription(mock.Anything, subscriptionID).Return(nil).Once()
+					payments.EXPECT().RefundPaidOrder(mock.Anything, orderID, "subscription_activation_failed").Return(nil).Once()
+				} else {
+					repo.EXPECT().ActivateSubscription(mock.Anything, orderID).Return(&models.CurrentSubscription{ID: subscriptionID}, nil).Once()
+					identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).Return(activeIdentityAuthor(authorID), nil).Once()
+				}
+			} else if tt.status == models.StatusFailed || tt.status == models.StatusCanceled {
+				repo.EXPECT().FailSubscriptionPurchase(mock.Anything, orderID).Return(nil).Once()
+			}
+			count, err := uc.RenewSubscriptions(context.Background(), 10)
+			if tt.activationFailure || tt.inactiveAuthor {
+				require.Error(t, err)
+				require.Zero(t, count)
+			} else {
+				require.NoError(t, err)
+				if tt.paid || tt.status == models.StatusPaid {
+					require.Equal(t, 1, count)
+				} else {
+					require.Zero(t, count)
+				}
+			}
+		})
+	}
 }

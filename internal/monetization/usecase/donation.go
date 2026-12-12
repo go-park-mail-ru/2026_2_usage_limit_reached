@@ -41,16 +41,16 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 
 	expiresAt := time.Now().Add(15 * time.Minute)
 	donation, order, err := uc.repo.CreateDonationWithPayment(ctx, dto.CreateDonationWithPayment{
-		DonorID:         donorID,
-		AuthorID:        donationReq.AuthorID,
-		RequestKey:      donationReq.RequestKey,
-		Message:         donationReq.Message,
-		IsAnonymous:     donationReq.IsAnonymous,
-		Provider:        donationReq.Provider,
-		AmountMinor:     donationReq.AmountMinor,
-		Currency:        donationReq.Currency,
-		PaymentMethodID: donationReq.PaymentMethodID,
-		ExpiresAt:       &expiresAt,
+		DonorID:           donorID,
+		AuthorID:          donationReq.AuthorID,
+		RequestKey:        donationReq.RequestKey,
+		Message:           donationReq.Message,
+		IsAnonymous:       donationReq.IsAnonymous,
+		Provider:          donationReq.Provider,
+		AmountMinor:       donationReq.AmountMinor,
+		Currency:          donationReq.Currency,
+		SavePaymentMethod: donationReq.SavePaymentMethod,
+		ExpiresAt:         &expiresAt,
 	})
 	if err != nil {
 		return nil, mapRepoError("create donation", err)

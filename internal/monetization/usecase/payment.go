@@ -14,6 +14,7 @@ import (
 )
 
 type PaymentRepository interface {
+	ApplyPaymentWebhook(ctx context.Context, event dto.VerifiedPaymentWebhook) error
 	GetOrdersByIDs(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]*models.PaymentOrder, error)
 	GetOrderByID(ctx context.Context, id uuid.UUID) (*models.PaymentOrder, error)
 	StartPayment(ctx context.Context, orderID uuid.UUID) (*models.PaymentOrder, bool, error)
@@ -107,6 +108,9 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (*dto
 		return paymentResultFromOrder(currentOrder), nil
 	}
 
+	if currentOrder.Origin == models.OriginAutoRenewal && currentOrder.PaymentMethodID == nil {
+		return nil, ErrValidation
+	}
 	var providerMethodID *string
 	if currentOrder.PaymentMethodID != nil {
 		method, err := uc.repo.GetPaymentMethodByIDForUser(ctx, currentOrder.PayerID, *currentOrder.PaymentMethodID)
@@ -115,6 +119,12 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (*dto
 		}
 		if method == nil {
 			return nil, errors.New("get payment method before starting payment: repository returned empty method")
+		}
+		if method.UserID != currentOrder.PayerID {
+			return nil, ErrNotFound
+		}
+		if method.DisabledAt != nil || strings.TrimSpace(method.ProviderMethodID) == "" {
+			return nil, ErrValidation
 		}
 		if method.Provider != currentOrder.Provider {
 			return nil, ErrValidation
@@ -277,34 +287,12 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 		return nil
 
 	case paymentProvider.ChargeSucceeded:
-		var paymentMethod *dto.PaymentMethodInfo
-		if res.PaymentMethod != nil {
-			paymentMethod = &dto.PaymentMethodInfo{
-				Saved:            res.PaymentMethod.Saved,
-				ProviderMethodID: res.PaymentMethod.ID,
-				MethodType:       res.PaymentMethod.Type,
-				Title:            res.PaymentMethod.Title,
-				CardFirst6:       res.PaymentMethod.CardFirst6,
-				CardLast4:        res.PaymentMethod.CardLast4,
-				CardType:         res.PaymentMethod.CardType,
-				CardExpiryMonth:  res.PaymentMethod.CardExpiryMonth,
-				CardExpiryYear:   res.PaymentMethod.CardExpiryYear,
-			}
-		}
-		_, err := uc.paymentRepo.CompleteSuccessfulPayment(ctx, dto.PaymentToComplete{
-			OrderID:            orderID,
-			ProviderPaymentID:  res.ExternalID,
-			ChargedAmountMinor: res.AmountMinor,
-			ChargedCurrency:    res.Currency,
-			ProviderStatus:     providerStatus,
-			CompletedAt:        res.CompletedAt,
-			PaymentMethod:      paymentMethod,
-		})
+		_, err := uc.paymentRepo.CompleteSuccessfulPayment(ctx, paymentToComplete(orderID, res, providerStatus))
 		if err != nil {
 			return mapRepoError("complete payment", err)
 		}
 
-	case paymentProvider.ChargeFailed, paymentProvider.ChargeNotFound:
+	case paymentProvider.ChargeCanceled, paymentProvider.ChargeNotFound:
 		if res.ExternalID != "" {
 			if err := uc.paymentRepo.RecordPendingPayment(ctx, orderID, res.ExternalID, providerStatus, nil); err != nil {
 				return mapRepoError("record rejected payment", err)
@@ -328,4 +316,30 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 	}
 
 	return nil
+}
+
+func paymentToComplete(orderID uuid.UUID, res paymentProvider.ChargeResult, providerStatus string) dto.PaymentToComplete {
+	var paymentMethod *dto.PaymentMethodInfo
+	if res.PaymentMethod != nil {
+		paymentMethod = &dto.PaymentMethodInfo{
+			Saved:            res.PaymentMethod.Saved,
+			ProviderMethodID: res.PaymentMethod.ID,
+			MethodType:       res.PaymentMethod.Type,
+			Title:            res.PaymentMethod.Title,
+			CardFirst6:       res.PaymentMethod.CardFirst6,
+			CardLast4:        res.PaymentMethod.CardLast4,
+			CardType:         res.PaymentMethod.CardType,
+			CardExpiryMonth:  res.PaymentMethod.CardExpiryMonth,
+			CardExpiryYear:   res.PaymentMethod.CardExpiryYear,
+		}
+	}
+	return dto.PaymentToComplete{
+		OrderID:            orderID,
+		ProviderPaymentID:  res.ExternalID,
+		ChargedAmountMinor: res.AmountMinor,
+		ChargedCurrency:    res.Currency,
+		ProviderStatus:     providerStatus,
+		CompletedAt:        res.CompletedAt,
+		PaymentMethod:      paymentMethod,
+	}
 }

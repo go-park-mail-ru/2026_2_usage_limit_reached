@@ -988,6 +988,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment(t *testing.T) {
 		nil,
 		req.SavePaymentMethod,
 		nil,
+		nil,
 		req.ExpiresAt,
 		nil,
 		nil,
@@ -1074,6 +1075,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 	postID := uuid.New()
 	expiresAt := repoTestTime.AddDate(0, 0, 1)
 	req := dto.CreateSubscriptionWithPayment{
+		SavePaymentMethod:      true,
 		ReaderID:               repoTestPayerID,
 		AuthorID:               repoTestAuthorID,
 		Action:                 "upgrade",
@@ -1121,6 +1123,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 			nil,
 			req.SavePaymentMethod,
 			nil,
+			ptr(uuid.New()),
 			req.ExpiresAt,
 			ptr(repoTestTime),
 			nil,
@@ -1160,6 +1163,8 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 
+const laterActivePeriodQuery = `FROM subscription_period sp JOIN payment_order po ON po.id = sp.payment_order_id WHERE sp.subscription_id = \$1 AND sp.period_start > \$2 AND po.status = 'paid' AND sp.revoked_at IS NULL AND sp.activation_processed_at IS NOT NULL`
+
 func TestMonetizationRepository_ActivateSubscription(t *testing.T) {
 	t.Parallel()
 
@@ -1167,6 +1172,7 @@ func TestMonetizationRepository_ActivateSubscription(t *testing.T) {
 	subscriptionID := uuid.New()
 	tierID := uuid.New()
 	planID := uuid.New()
+	methodID := uuid.New()
 	periodEndsAt := repoTestTime.AddDate(0, 0, billingPlanIntervalCount30)
 	current := &models.CurrentSubscription{
 		ID:           subscriptionID,
@@ -1179,13 +1185,13 @@ func TestMonetizationRepository_ActivateSubscription(t *testing.T) {
 	}
 
 	repoExpectBegin(pool)
-	pool.ExpectQuery("FROM payment_order po").WithArgs(repoTestOrderID).
+	pool.ExpectQuery(`FROM payment_order po.*COALESCE\(po.payment_method_id, po.saved_payment_method_id\)`).WithArgs(repoTestOrderID).
 		WillReturnRows(pgxmock.NewRows([]string{
 			"order_status", "payment_method_id", "subscription_id", "billing_plan_id", "period_start", "subscription_status",
-			"tier_id", "tier_name", "tier_status", "expected_amount_minor", "currency", "period_end",
+			"tier_id", "tier_name", "tier_status", "expected_amount_minor", "currency", "period_end", "activation_processed_at",
 		}).AddRow(
 			models.StatusPaid,
-			nil,
+			&methodID,
 			subscriptionID,
 			planID,
 			repoTestTime,
@@ -1196,14 +1202,15 @@ func TestMonetizationRepository_ActivateSubscription(t *testing.T) {
 			current.PriceMinor,
 			current.Currency,
 			periodEndsAt,
+			nil,
 		))
-	pool.ExpectQuery("SELECT EXISTS").WithArgs(subscriptionID, repoTestTime).
+	pool.ExpectQuery(laterActivePeriodQuery).WithArgs(subscriptionID, repoTestTime).
 		WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(false))
 	pool.ExpectExec("UPDATE subscription_period").WithArgs(subscriptionID, repoTestOrderID).
 		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	pool.ExpectExec("UPDATE subscription_period").WithArgs(repoTestOrderID).
 		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
-	pool.ExpectExec("UPDATE subscription").WithArgs(subscriptionID, planID, (*uuid.UUID)(nil)).
+	pool.ExpectExec("UPDATE subscription").WithArgs(subscriptionID, planID, &methodID).
 		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	repoExpectCommit(pool)
 
@@ -1236,7 +1243,7 @@ func TestMonetizationRepository_ActivateSubscription_DoesNotReactivateSuperseded
 	pool.ExpectQuery("FROM payment_order po").WithArgs(repoTestOrderID).
 		WillReturnRows(pgxmock.NewRows([]string{
 			"order_status", "payment_method_id", "subscription_id", "billing_plan_id", "period_start", "subscription_status",
-			"tier_id", "tier_name", "tier_status", "expected_amount_minor", "currency", "period_end",
+			"tier_id", "tier_name", "tier_status", "expected_amount_minor", "currency", "period_end", "activation_processed_at",
 		}).AddRow(
 			models.StatusPaid,
 			nil,
@@ -1250,9 +1257,11 @@ func TestMonetizationRepository_ActivateSubscription_DoesNotReactivateSuperseded
 			current.PriceMinor,
 			current.Currency,
 			periodEndsAt,
+			nil,
 		))
-	pool.ExpectQuery("SELECT EXISTS").WithArgs(subscriptionID, repoTestTime).
+	pool.ExpectQuery(laterActivePeriodQuery).WithArgs(subscriptionID, repoTestTime).
 		WillReturnRows(pgxmock.NewRows([]string{"exists"}).AddRow(true))
+	pool.ExpectExec(`UPDATE subscription_period SET revoked_at = COALESCE\(revoked_at, now\(\)\), activation_processed_at = COALESCE\(activation_processed_at, now\(\)\)`).WithArgs(repoTestOrderID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	repoExpectCommit(pool)
 
 	got, err := repo.ActivateSubscription(context.Background(), repoTestOrderID)
@@ -1361,4 +1370,19 @@ func TestMonetizationRepository_CancelSubscription(t *testing.T) {
 
 		require.ErrorIs(t, err, models.ErrSubscriptionTargetNotFound)
 	})
+}
+
+func TestMonetizationRepository_ActivateSubscription_AlreadyProcessed(t *testing.T) {
+	repo, pool := newPaymentRepositoryTest(t)
+	subscriptionID, tierID, methodID, planID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	end := repoTestTime.AddDate(0, 0, 30)
+	repoExpectBegin(pool)
+	pool.ExpectQuery("FROM payment_order po").WithArgs(repoTestOrderID).WillReturnRows(pgxmock.NewRows([]string{
+		"order_status", "payment_method_id", "subscription_id", "billing_plan_id", "period_start", "subscription_status", "tier_id", "tier_name", "tier_status", "amount", "currency", "period_end", "activation_processed_at",
+	}).AddRow(models.StatusPaid, &methodID, subscriptionID, planID, repoTestTime, "canceled", tierID, "Bronze", "open", int64(15000), "RUB", end, ptr(repoTestTime)))
+	repoExpectCommit(pool)
+	current, err := repo.ActivateSubscription(context.Background(), repoTestOrderID)
+	require.NoError(t, err)
+	require.Equal(t, subscriptionID, current.ID)
+	require.NoError(t, pool.ExpectationsWereMet())
 }

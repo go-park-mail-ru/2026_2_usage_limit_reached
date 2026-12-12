@@ -13,10 +13,10 @@ import (
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http/router"
 	monetizationrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/repository"
 	monetizationuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
-	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	providermock "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock"
 	yookassaprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/yookassa"
+	paymentworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -89,6 +89,8 @@ func Run(configPath string) error {
 	metricsCollector.UseHTTP(router)
 	router.Use(middleware.CORSMiddleware(cfg.CORS))
 
+	httprouter.RegisterWebhookRoutes(router, monetizationhttp.NewYooKassaWebhookHandler(monetizationUc, valid, appLogger))
+
 	public := router.NewRoute().Subrouter()
 	public.Use(middleware.OptionalAuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
@@ -148,7 +150,7 @@ func Run(configPath string) error {
 	})
 
 	g.Go(func() error {
-		expirationworker.RunExpirationWorker(gctx, monetizationUc, cfg.Monetization.ExpirationWorker, appLogger)
+		paymentworker.RunPaymentWorker(gctx, monetizationUc, cfg.Monetization.PaymentWorker, appLogger)
 		return nil
 	})
 

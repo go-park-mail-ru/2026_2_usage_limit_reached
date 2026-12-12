@@ -125,6 +125,7 @@ func (r *MonetizationRepository) CreateSubscriptionWithPayment(ctx context.Conte
 				const reuseSubscription = `
 					UPDATE subscription
 					SET billing_plan_id = $2,
+                        payment_method_id = NULL,
 						status = 'pending',
 						cancellation_requested_at = NULL,
 						ended_at = NULL
@@ -450,123 +451,9 @@ func equalOptionalUUID(stored uuid.UUID, requested *uuid.UUID) bool {
 func (r *MonetizationRepository) ActivateSubscription(ctx context.Context, paymentOrderID uuid.UUID) (*models.CurrentSubscription, error) {
 	var current *models.CurrentSubscription
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		const getPurchase = `
-			SELECT
-				po.status,
-				pm.id,
-				sp.subscription_id,
-				sp.billing_plan_id,
-				sp.period_start,
-				s.status,
-				st.id,
-				st.name,
-				CASE WHEN st.retired_at IS NULL THEN 'open' ELSE 'archived' END,
-				po.expected_amount_minor,
-				po.currency,
-				spe.period_end
-			FROM payment_order po
-			JOIN subscription_period sp ON sp.payment_order_id = po.id
-			JOIN subscription_period_with_end spe ON spe.payment_order_id = po.id
-			JOIN subscription s ON s.id = sp.subscription_id
-			JOIN billing_plan bp ON bp.id = sp.billing_plan_id
-			JOIN subscription_type st ON st.id = bp.subscription_type_id
-			LEFT JOIN payment_method pm
-				ON pm.id = po.payment_method_id
-				AND pm.user_id = po.payer_id
-				AND pm.provider = po.provider
-				AND pm.disabled_at IS NULL
-			WHERE po.id = $1 AND po.purpose = 'subscription_period'
-			FOR UPDATE OF po, s
-		`
-		var (
-			orderStatus        models.PaymentOrderStatus
-			paymentMethodID    *uuid.UUID
-			subscriptionID     uuid.UUID
-			planID             uuid.UUID
-			periodStart        time.Time
-			subscriptionStatus string
-		)
-		current = &models.CurrentSubscription{}
-		if err := tx.QueryRow(ctx, getPurchase, paymentOrderID).Scan(
-			&orderStatus,
-			&paymentMethodID,
-			&subscriptionID,
-			&planID,
-			&periodStart,
-			&subscriptionStatus,
-			&current.TierID,
-			&current.TierName,
-			&current.TierStatus,
-			&current.PriceMinor,
-			&current.Currency,
-			&current.PeriodEndsAt,
-		); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return models.ErrPaymentOrderNotFound
-			}
-			return fmt.Errorf("get subscription payment result: %w", err)
-		}
-		current.ID = subscriptionID
-		if orderStatus != models.StatusPaid {
-			return models.ErrPaymentOrderValidation
-		}
-
-		const hasLaterPeriod = `
-			SELECT EXISTS (
-				SELECT 1
-				FROM subscription_period
-				WHERE subscription_id = $1 AND period_start > $2
-			)
-		`
-		var superseded bool
-		if err := tx.QueryRow(ctx, hasLaterPeriod, subscriptionID, periodStart).Scan(&superseded); err != nil {
-			return fmt.Errorf("check later subscription periods: %w", err)
-		}
-		if superseded {
-			return nil
-		}
-		if subscriptionStatus != "pending" && subscriptionStatus != "active" {
-			return models.ErrSubscriptionChanged
-		}
-
-		const revokePreviousPeriods = `
-			UPDATE subscription_period
-			SET revoked_at = now()
-			WHERE subscription_id = $1
-				AND payment_order_id <> $2
-				AND revoked_at IS NULL
-		`
-		if _, err := tx.Exec(ctx, revokePreviousPeriods, subscriptionID, paymentOrderID); err != nil {
-			return fmt.Errorf("end previous subscription periods: %w", err)
-		}
-
-		const activatePeriod = `
-			UPDATE subscription_period
-			SET revoked_at = NULL
-			WHERE payment_order_id = $1
-		`
-		if _, err := tx.Exec(ctx, activatePeriod, paymentOrderID); err != nil {
-			return fmt.Errorf("activate subscription period: %w", err)
-		}
-
-		const activateSubscription = `
-			UPDATE subscription
-			SET billing_plan_id = $2,
-				payment_method_id = COALESCE($3, payment_method_id),
-				status = 'active',
-				cancellation_requested_at = NULL,
-				ended_at = NULL
-			WHERE id = $1 AND status IN ('pending', 'active')
-		`
-		result, err := tx.Exec(ctx, activateSubscription, subscriptionID, planID, paymentMethodID)
-		if err != nil {
-			return mapSubscriptionPurchaseConstraintError(err)
-		}
-		if result.RowsAffected() != 1 {
-			return models.ErrSubscriptionChanged
-		}
-
-		return nil
+		var txErr error
+		current, txErr = r.activateSubscription(ctx, tx, paymentOrderID)
+		return txErr
 	})
 	if err != nil {
 		return nil, mapSubscriptionPurchaseTransactionError(fmt.Errorf("activate subscription transaction: %w", err))
@@ -575,50 +462,213 @@ func (r *MonetizationRepository) ActivateSubscription(ctx context.Context, payme
 	return current, nil
 }
 
-func (r *MonetizationRepository) FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error {
-	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		const getSubscriptionID = `
-			SELECT s.id, s.status
-			FROM subscription_period sp
-			JOIN subscription s ON s.id = sp.subscription_id
-			WHERE sp.payment_order_id = $1
-			FOR UPDATE OF s
-		`
-		var (
-			subscriptionID uuid.UUID
-			status         string
-		)
-		if err := tx.QueryRow(ctx, getSubscriptionID, paymentOrderID).Scan(&subscriptionID, &status); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return models.ErrSubscriptionTargetNotFound
-			}
-			return fmt.Errorf("get failed subscription purchase: %w", err)
-		}
+func (r *MonetizationRepository) activateSubscription(ctx context.Context, tx pgx.Tx, paymentOrderID uuid.UUID) (*models.CurrentSubscription, error) {
+	var current *models.CurrentSubscription
 
-		const revokeFailedPeriod = `
+	const getPurchase = `
+		SELECT
+			po.status,
+			pm.id,
+			sp.subscription_id,
+			sp.billing_plan_id,
+			sp.period_start,
+			s.status,
+			st.id,
+			st.name,
+			CASE WHEN st.retired_at IS NULL THEN 'open' ELSE 'archived' END,
+			po.expected_amount_minor,
+			po.currency,
+			spe.period_end,
+                sp.activation_processed_at
+		FROM payment_order po
+		JOIN subscription_period sp ON sp.payment_order_id = po.id
+		JOIN subscription_period_with_end spe ON spe.payment_order_id = po.id
+		JOIN subscription s ON s.id = sp.subscription_id
+		JOIN billing_plan bp ON bp.id = sp.billing_plan_id
+		JOIN subscription_type st ON st.id = bp.subscription_type_id
+		LEFT JOIN payment_method pm
+			ON pm.id = COALESCE(po.payment_method_id, po.saved_payment_method_id)
+			AND pm.user_id = po.payer_id
+			AND pm.provider = po.provider
+			AND pm.disabled_at IS NULL
+		WHERE po.id = $1 AND po.purpose = 'subscription_period'
+		FOR UPDATE OF po, s
+	`
+	var (
+		orderStatus           models.PaymentOrderStatus
+		paymentMethodID       *uuid.UUID
+		subscriptionID        uuid.UUID
+		planID                uuid.UUID
+		periodStart           time.Time
+		subscriptionStatus    string
+		activationProcessedAt *time.Time
+	)
+	current = &models.CurrentSubscription{}
+	if err := tx.QueryRow(ctx, getPurchase, paymentOrderID).Scan(
+		&orderStatus,
+		&paymentMethodID,
+		&subscriptionID,
+		&planID,
+		&periodStart,
+		&subscriptionStatus,
+		&current.TierID,
+		&current.TierName,
+		&current.TierStatus,
+		&current.PriceMinor,
+		&current.Currency,
+		&current.PeriodEndsAt,
+		&activationProcessedAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return current, models.ErrPaymentOrderNotFound
+		}
+		return current, fmt.Errorf("get subscription payment result: %w", err)
+	}
+	current.ID = subscriptionID
+	if orderStatus != models.StatusPaid {
+		return current, models.ErrPaymentOrderValidation
+	}
+	if activationProcessedAt != nil {
+		return current, nil
+	}
+
+	const hasLaterActivePeriod = `
+		SELECT EXISTS (
+			SELECT 1
+			FROM subscription_period sp
+			JOIN payment_order po ON po.id = sp.payment_order_id
+			WHERE sp.subscription_id = $1 AND sp.period_start > $2
+				AND po.status = 'paid'
+				AND sp.revoked_at IS NULL
+				AND sp.activation_processed_at IS NOT NULL
+		)
+	`
+	var superseded bool
+	if err := tx.QueryRow(ctx, hasLaterActivePeriod, subscriptionID, periodStart).Scan(&superseded); err != nil {
+		return current, fmt.Errorf("check later active subscription periods: %w", err)
+	}
+	if superseded {
+		const finishSuperseded = `
 			UPDATE subscription_period
-			SET revoked_at = COALESCE(revoked_at, now())
+			SET revoked_at = COALESCE(revoked_at, now()),
+				activation_processed_at = COALESCE(activation_processed_at, now())
 			WHERE payment_order_id = $1
 		`
-		if _, err := tx.Exec(ctx, revokeFailedPeriod, paymentOrderID); err != nil {
-			return fmt.Errorf("revoke failed subscription period: %w", err)
+		if _, err := tx.Exec(ctx, finishSuperseded, paymentOrderID); err != nil {
+			return current, fmt.Errorf("finish superseded subscription activation: %w", err)
 		}
-
-		if status == "pending" {
-			const cancelPendingSubscription = `
-				UPDATE subscription
-				SET status = 'canceled', ended_at = now(), cancellation_requested_at = NULL
-				WHERE id = $1 AND status = 'pending'
-			`
-			if _, err := tx.Exec(ctx, cancelPendingSubscription, subscriptionID); err != nil {
-				return mapSubscriptionPurchaseConstraintError(err)
-			}
+		return current, nil
+	}
+	if current.TierStatus == dto.TierStatusArchived {
+		const archivedRenewal = `
+            SELECT po.origin = 'auto_renewal' AND po.completed_at >= st.retired_at
+            FROM payment_order po
+            JOIN subscription_period sp ON sp.payment_order_id = po.id
+            JOIN billing_plan bp ON bp.id = sp.billing_plan_id
+            JOIN subscription_type st ON st.id = bp.subscription_type_id
+            WHERE po.id = $1
+        `
+		var blocked bool
+		if err := tx.QueryRow(ctx, archivedRenewal, paymentOrderID).Scan(&blocked); err != nil {
+			return current, fmt.Errorf("check archived subscription renewal: %w", err)
 		}
+		if blocked {
+			return current, models.ErrSubscriptionChanged
+		}
+	}
+	if subscriptionStatus != "pending" && subscriptionStatus != "active" {
+		return current, models.ErrSubscriptionChanged
+	}
 
-		return nil
+	const revokePreviousPeriods = `
+		UPDATE subscription_period
+		SET revoked_at = now()
+		WHERE subscription_id = $1
+			AND payment_order_id <> $2
+			AND revoked_at IS NULL
+	`
+	if _, err := tx.Exec(ctx, revokePreviousPeriods, subscriptionID, paymentOrderID); err != nil {
+		return current, fmt.Errorf("end previous subscription periods: %w", err)
+	}
+
+	const activatePeriod = `
+		UPDATE subscription_period
+		SET revoked_at = NULL,
+                activation_processed_at = COALESCE(activation_processed_at, now())
+		WHERE payment_order_id = $1
+	`
+	if _, err := tx.Exec(ctx, activatePeriod, paymentOrderID); err != nil {
+		return current, fmt.Errorf("activate subscription period: %w", err)
+	}
+
+	const activateSubscription = `
+		UPDATE subscription
+		SET billing_plan_id = $2,
+			payment_method_id = COALESCE($3, payment_method_id),
+			status = 'active',
+			cancellation_requested_at = NULL,
+			ended_at = NULL
+		WHERE id = $1 AND status IN ('pending', 'active')
+	`
+	result, err := tx.Exec(ctx, activateSubscription, subscriptionID, planID, paymentMethodID)
+	if err != nil {
+		return current, mapSubscriptionPurchaseConstraintError(err)
+	}
+	if result.RowsAffected() != 1 {
+		return current, models.ErrSubscriptionChanged
+	}
+
+	return current, nil
+}
+
+func (r *MonetizationRepository) FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error {
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		return r.failSubscriptionPurchase(ctx, tx, paymentOrderID)
 	})
 	if err != nil {
 		return mapSubscriptionPurchaseTransactionError(fmt.Errorf("fail subscription purchase transaction: %w", err))
+	}
+
+	return nil
+}
+
+func (r *MonetizationRepository) failSubscriptionPurchase(ctx context.Context, tx pgx.Tx, paymentOrderID uuid.UUID) error {
+	const getSubscriptionID = `
+		SELECT s.id, s.status
+		FROM subscription_period sp
+		JOIN subscription s ON s.id = sp.subscription_id
+		WHERE sp.payment_order_id = $1
+		FOR UPDATE OF s
+	`
+	var (
+		subscriptionID uuid.UUID
+		status         string
+	)
+	if err := tx.QueryRow(ctx, getSubscriptionID, paymentOrderID).Scan(&subscriptionID, &status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.ErrSubscriptionTargetNotFound
+		}
+		return fmt.Errorf("get failed subscription purchase: %w", err)
+	}
+
+	const revokeFailedPeriod = `
+		UPDATE subscription_period
+		SET revoked_at = COALESCE(revoked_at, now())
+		WHERE payment_order_id = $1
+	`
+	if _, err := tx.Exec(ctx, revokeFailedPeriod, paymentOrderID); err != nil {
+		return fmt.Errorf("revoke failed subscription period: %w", err)
+	}
+
+	if status == "pending" {
+		const cancelPendingSubscription = `
+			UPDATE subscription
+			SET status = 'canceled', ended_at = now(), cancellation_requested_at = NULL
+			WHERE id = $1 AND status = 'pending'
+		`
+		if _, err := tx.Exec(ctx, cancelPendingSubscription, subscriptionID); err != nil {
+			return mapSubscriptionPurchaseConstraintError(err)
+		}
 	}
 
 	return nil
@@ -630,39 +680,44 @@ func (r *MonetizationRepository) CancelSubscription(ctx context.Context, subscri
 	}
 
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		const lockSubscription = `SELECT status FROM subscription WHERE id = $1 FOR UPDATE`
-		var status string
-		if err := tx.QueryRow(ctx, lockSubscription, subscriptionID).Scan(&status); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return models.ErrSubscriptionTargetNotFound
-			}
-			return fmt.Errorf("lock subscription to cancel: %w", err)
-		}
-
-		if status != "canceled" && status != "expired" {
-			const cancelSubscription = `
-				UPDATE subscription
-				SET status = 'canceled', ended_at = now(), cancellation_requested_at = NULL
-				WHERE id = $1
-			`
-			if _, err := tx.Exec(ctx, cancelSubscription, subscriptionID); err != nil {
-				return mapSubscriptionPurchaseConstraintError(err)
-			}
-		}
-
-		const revokePeriods = `
-			UPDATE subscription_period
-			SET revoked_at = COALESCE(revoked_at, now())
-			WHERE subscription_id = $1
-		`
-		if _, err := tx.Exec(ctx, revokePeriods, subscriptionID); err != nil {
-			return fmt.Errorf("revoke canceled subscription periods: %w", err)
-		}
-
-		return nil
+		return r.cancelSubscription(ctx, tx, subscriptionID)
 	})
 	if err != nil {
 		return mapSubscriptionPurchaseTransactionError(fmt.Errorf("cancel subscription transaction: %w", err))
+	}
+
+	return nil
+}
+
+func (r *MonetizationRepository) cancelSubscription(ctx context.Context, tx pgx.Tx, subscriptionID uuid.UUID) error {
+
+	const lockSubscription = `SELECT status FROM subscription WHERE id = $1 FOR UPDATE`
+	var status string
+	if err := tx.QueryRow(ctx, lockSubscription, subscriptionID).Scan(&status); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.ErrSubscriptionTargetNotFound
+		}
+		return fmt.Errorf("lock subscription to cancel: %w", err)
+	}
+
+	if status != "canceled" && status != "expired" {
+		const cancelSubscription = `
+			UPDATE subscription
+			SET status = 'canceled', ended_at = now(), cancellation_requested_at = NULL
+			WHERE id = $1
+		`
+		if _, err := tx.Exec(ctx, cancelSubscription, subscriptionID); err != nil {
+			return mapSubscriptionPurchaseConstraintError(err)
+		}
+	}
+
+	const revokePeriods = `
+		UPDATE subscription_period
+		SET revoked_at = COALESCE(revoked_at, now())
+		WHERE subscription_id = $1
+	`
+	if _, err := tx.Exec(ctx, revokePeriods, subscriptionID); err != nil {
+		return fmt.Errorf("revoke canceled subscription periods: %w", err)
 	}
 
 	return nil

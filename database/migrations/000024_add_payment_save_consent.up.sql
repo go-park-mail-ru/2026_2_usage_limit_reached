@@ -36,3 +36,22 @@ CREATE TRIGGER trg_payment_order_immutable
         )
     )
     EXECUTE FUNCTION reject_update();
+
+ALTER TABLE payment_order
+    ADD COLUMN saved_payment_method_id UUID,
+    ADD CONSTRAINT fk_payment_order_saved_payment_method
+        FOREIGN KEY (saved_payment_method_id) REFERENCES payment_method (id) ON DELETE RESTRICT,
+    ADD CONSTRAINT chk_payment_order_saved_payment_method_consent
+        CHECK (saved_payment_method_id IS NULL OR save_payment_method);
+
+CREATE TRIGGER trg_payment_order_method_immutable
+    BEFORE UPDATE ON payment_order
+    FOR EACH ROW
+    WHEN (
+        OLD.payment_method_id IS DISTINCT FROM NEW.payment_method_id
+        OR (
+            OLD.saved_payment_method_id IS NOT NULL
+            AND OLD.saved_payment_method_id IS DISTINCT FROM NEW.saved_payment_method_id
+        )
+    )
+    EXECUTE FUNCTION reject_update();

@@ -330,6 +330,80 @@ func (_c *MockMonetizationRepository_CreateOrUpdatePaymentMethod_Call) RunAndRet
 	return _c
 }
 
+// CreateSubscriptionRenewalOrders provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) CreateSubscriptionRenewalOrders(ctx context.Context, provider string, limit int) ([]dto.SubscriptionRenewal, error) {
+	ret := _mock.Called(ctx, provider, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateSubscriptionRenewalOrders")
+	}
+
+	var r0 []dto.SubscriptionRenewal
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) ([]dto.SubscriptionRenewal, error)); ok {
+		return returnFunc(ctx, provider, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int) []dto.SubscriptionRenewal); ok {
+		r0 = returnFunc(ctx, provider, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.SubscriptionRenewal)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int) error); ok {
+		r1 = returnFunc(ctx, provider, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateSubscriptionRenewalOrders'
+type MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call struct {
+	*mock.Call
+}
+
+// CreateSubscriptionRenewalOrders is a helper method to define mock.On call
+//   - ctx context.Context
+//   - provider string
+//   - limit int
+func (_e *MockMonetizationRepository_Expecter) CreateSubscriptionRenewalOrders(ctx any, provider any, limit any) *MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call {
+	return &MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call{Call: _e.mock.On("CreateSubscriptionRenewalOrders", ctx, provider, limit)}
+}
+
+func (_c *MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call) Run(run func(ctx context.Context, provider string, limit int)) *MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call) Return(subscriptionRenewals []dto.SubscriptionRenewal, err error) *MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call {
+	_c.Call.Return(subscriptionRenewals, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call) RunAndReturn(run func(ctx context.Context, provider string, limit int) ([]dto.SubscriptionRenewal, error)) *MockMonetizationRepository_CreateSubscriptionRenewalOrders_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateSubscriptionTier provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*models.SubscriptionTier, error) {
 	ret := _mock.Called(ctx, authorID, req)
@@ -476,69 +550,6 @@ func (_c *MockMonetizationRepository_CreateSubscriptionWithPayment_Call) Return(
 }
 
 func (_c *MockMonetizationRepository_CreateSubscriptionWithPayment_Call) RunAndReturn(run func(ctx context.Context, req dto.CreateSubscriptionWithPayment) (*models.CurrentSubscription, *models.PaymentOrder, error)) *MockMonetizationRepository_CreateSubscriptionWithPayment_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// DisablePaymentMethod provides a mock function for the type MockMonetizationRepository
-func (_mock *MockMonetizationRepository) DisablePaymentMethod(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID) error {
-	ret := _mock.Called(ctx, userID, paymentMethodID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for DisablePaymentMethod")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, userID, paymentMethodID)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockMonetizationRepository_DisablePaymentMethod_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DisablePaymentMethod'
-type MockMonetizationRepository_DisablePaymentMethod_Call struct {
-	*mock.Call
-}
-
-// DisablePaymentMethod is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - paymentMethodID uuid.UUID
-func (_e *MockMonetizationRepository_Expecter) DisablePaymentMethod(ctx any, userID any, paymentMethodID any) *MockMonetizationRepository_DisablePaymentMethod_Call {
-	return &MockMonetizationRepository_DisablePaymentMethod_Call{Call: _e.mock.On("DisablePaymentMethod", ctx, userID, paymentMethodID)}
-}
-
-func (_c *MockMonetizationRepository_DisablePaymentMethod_Call) Run(run func(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID)) *MockMonetizationRepository_DisablePaymentMethod_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockMonetizationRepository_DisablePaymentMethod_Call) Return(err error) *MockMonetizationRepository_DisablePaymentMethod_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockMonetizationRepository_DisablePaymentMethod_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID) error) *MockMonetizationRepository_DisablePaymentMethod_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1056,6 +1067,74 @@ func (_c *MockMonetizationRepository_GetSentDonations_Call) RunAndReturn(run fun
 	return _c
 }
 
+// GetSubscriptionAuthorByPayment provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetSubscriptionAuthorByPayment(ctx context.Context, orderID uuid.UUID) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, orderID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetSubscriptionAuthorByPayment")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, orderID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) uuid.UUID); ok {
+		r0 = returnFunc(ctx, orderID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, orderID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetSubscriptionAuthorByPayment'
+type MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call struct {
+	*mock.Call
+}
+
+// GetSubscriptionAuthorByPayment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - orderID uuid.UUID
+func (_e *MockMonetizationRepository_Expecter) GetSubscriptionAuthorByPayment(ctx any, orderID any) *MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call {
+	return &MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call{Call: _e.mock.On("GetSubscriptionAuthorByPayment", ctx, orderID)}
+}
+
+func (_c *MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call) Run(run func(ctx context.Context, orderID uuid.UUID)) *MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call) Return(uUID uuid.UUID, err error) *MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call) RunAndReturn(run func(ctx context.Context, orderID uuid.UUID) (uuid.UUID, error)) *MockMonetizationRepository_GetSubscriptionAuthorByPayment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetSubscriptionOptions provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) GetSubscriptionOptions(ctx context.Context, readerID uuid.UUID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) ([]*models.SubscriptionTier, *models.CurrentSubscription, error) {
 	ret := _mock.Called(ctx, readerID, authorID, postID, cursor, limit)
@@ -1368,69 +1447,6 @@ func (_c *MockMonetizationRepository_ListAccessibleTiers_Call) Return(uUIDs []uu
 }
 
 func (_c *MockMonetizationRepository_ListAccessibleTiers_Call) RunAndReturn(run func(ctx context.Context, readerID uuid.UUID) ([]uuid.UUID, error)) *MockMonetizationRepository_ListAccessibleTiers_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// SetDefaultPaymentMethod provides a mock function for the type MockMonetizationRepository
-func (_mock *MockMonetizationRepository) SetDefaultPaymentMethod(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID) error {
-	ret := _mock.Called(ctx, userID, paymentMethodID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for SetDefaultPaymentMethod")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, userID, paymentMethodID)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockMonetizationRepository_SetDefaultPaymentMethod_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetDefaultPaymentMethod'
-type MockMonetizationRepository_SetDefaultPaymentMethod_Call struct {
-	*mock.Call
-}
-
-// SetDefaultPaymentMethod is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - paymentMethodID uuid.UUID
-func (_e *MockMonetizationRepository_Expecter) SetDefaultPaymentMethod(ctx any, userID any, paymentMethodID any) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
-	return &MockMonetizationRepository_SetDefaultPaymentMethod_Call{Call: _e.mock.On("SetDefaultPaymentMethod", ctx, userID, paymentMethodID)}
-}
-
-func (_c *MockMonetizationRepository_SetDefaultPaymentMethod_Call) Run(run func(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID)) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockMonetizationRepository_SetDefaultPaymentMethod_Call) Return(err error) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockMonetizationRepository_SetDefaultPaymentMethod_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID) error) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/google/uuid"
 	"golang.org/x/text/currency"
 )
@@ -93,6 +94,12 @@ type PaymentRules struct {
 	AllowedOrigins  map[string]bool        `mapstructure:"allowed_origins"`
 }
 
+type WebhookRules struct {
+	MaxPaymentIDLen int             `mapstructure:"max_payment_id_len"`
+	AllowedTypes    map[string]bool `mapstructure:"allowed_types"`
+	AllowedEvents   map[string]bool `mapstructure:"allowed_events"`
+}
+
 type DonationRules struct {
 	MaxMessageLen int `mapstructure:"max_message_len"`
 }
@@ -108,6 +115,7 @@ type SubscriptionTierRules struct {
 }
 
 type ValidationConfig struct {
+	Webhook          WebhookRules          `mapstructure:"webhook"`
 	Username         UsernameRules         `mapstructure:"username"`
 	Nickname         NicknameRules         `mapstructure:"nickname"`
 	Bio              BioRules              `mapstructure:"bio"`
@@ -125,6 +133,11 @@ type ValidationConfig struct {
 
 func DefaultConfig() ValidationConfig {
 	return ValidationConfig{
+		Webhook: WebhookRules{
+			MaxPaymentIDLen: 64,
+			AllowedTypes:    map[string]bool{"notification": true},
+			AllowedEvents:   map[string]bool{paymentprovider.WebhookPaymentSucceeded: true, paymentprovider.WebhookPaymentCanceled: true},
+		},
 		Username: UsernameRules{
 			MinLen:       3,
 			MaxLen:       32,
@@ -199,6 +212,7 @@ func (c ValidationConfig) Validate() error {
 		name  string
 		value int64
 	}{
+		{"webhook.max_payment_id_len", int64(c.Webhook.MaxPaymentIDLen)},
 		{"username.min_len", int64(c.Username.MinLen)},
 		{"username.max_len", int64(c.Username.MaxLen)},
 		{"nickname.max_len", int64(c.Nickname.MaxLen)},
@@ -307,6 +321,13 @@ func (c ValidationConfig) Validate() error {
 	}
 	if len(c.SubscriptionTier.AllowedStatuses) == 0 {
 		errs = append(errs, errors.New("validator: subscription_tier.allowed_statuses must not be empty"))
+	}
+
+	if len(c.Webhook.AllowedTypes) == 0 {
+		errs = append(errs, errors.New("validator: webhook.allowed_types must not be empty"))
+	}
+	if len(c.Webhook.AllowedEvents) == 0 {
+		errs = append(errs, errors.New("validator: webhook.allowed_events must not be empty"))
 	}
 
 	return errors.Join(errs...)
@@ -516,4 +537,16 @@ func (v Validator) IsValidSubscriptionTierStatus(status string) bool {
 
 func (v Validator) IsValidSubscriptionAction(action string) bool {
 	return action == subscriptionActionSubscribe || action == subscriptionActionUpgrade
+}
+
+func (v Validator) IsValidWebhookType(webhookType string) bool {
+	return v.cfg.Webhook.AllowedTypes[webhookType]
+}
+
+func (v Validator) IsValidWebhookEvent(event string) bool {
+	return v.cfg.Webhook.AllowedEvents[event]
+}
+
+func (v Validator) IsValidWebhookPaymentID(paymentID string) bool {
+	return strings.TrimSpace(paymentID) != "" && len(paymentID) <= v.cfg.Webhook.MaxPaymentIDLen && !strings.ContainsAny(paymentID, `/\?#`)
 }

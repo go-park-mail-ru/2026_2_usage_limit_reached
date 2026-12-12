@@ -896,3 +896,28 @@ func TestPaymentHandler_GetPayment(t *testing.T) {
 		})
 	}
 }
+
+func TestDonationHandler_SendDonation_SaveConsent(t *testing.T) {
+	router, uc := newRouter(t)
+	req := donateReq
+	req.SavePaymentMethod = true
+	uc.EXPECT().Donate(mock.Anything, donationPayerID, req).Return(&dto.SentDonation{PaymentOrderID: donationOrderID, Status: "processing"}, nil).Once()
+	body := strings.TrimSuffix(donateJSON, "}") + `,"save_payment_method":true,"provider_method_id":"untrusted-token","payment_method_id":"` + uuid.NewString() + `"}`
+	rec := serve(router, newRequest(http.MethodPost, donateTarget, body, &donationPayerID))
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestPaymentHandler_MethodListRemoved(t *testing.T) {
+	router, _ := newRouter(t)
+	rec := serve(router, newRequest(http.MethodGet, "/profile/me/payment-methods", "", &donationPayerID))
+	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func TestSubscriptionHandler_CreateSubscription_IgnoresClientMethod(t *testing.T) {
+	router, uc := newRouter(t)
+	uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, subscribeReq).
+		Return(&dto.SubscriptionPurchaseResult{PaymentOrderID: donationOrderID, Status: "processing"}, nil).Once()
+	body := `{"action":"subscribe","tier_id":"` + subscriptionTierID.String() + `","expected_price_minor":50000,"request_key":"` + subscriptionKey + `","payment_method_id":"` + uuid.NewString() + `","provider_method_id":"untrusted-token"}`
+	rec := serve(router, newRequest(http.MethodPost, "/authors/"+subscriptionAuthorID.String()+"/subscriptions", body, &subscriptionReaderID))
+	require.Equal(t, http.StatusCreated, rec.Code)
+}

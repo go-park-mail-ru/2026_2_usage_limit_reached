@@ -10,6 +10,7 @@ import (
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
+	"github.com/google/uuid"
 )
 
 type Provider struct {
@@ -74,7 +75,7 @@ func (p *Provider) GetPaymentStatus(ctx context.Context, providerPaymentID strin
 		if errors.As(err, &apiErr) && apiErr.StatusCode == 404 {
 			return paymentprovider.ChargeResult{
 				Status:         paymentprovider.ChargeNotFound,
-				ProviderStatus: "not_found",
+				ProviderStatus: paymentprovider.StatusNotFound,
 				FailureReason:  "payment not found by YooKassa",
 			}, nil
 		}
@@ -91,7 +92,7 @@ func mapPayment(payment *Payment) (paymentprovider.ChargeResult, error) {
 	if payment.ID == "" {
 		return paymentprovider.ChargeResult{}, errors.New("yookassa provider: payment response has no id")
 	}
-	if payment.Status == "succeeded" && payment.CapturedAt == nil {
+	if payment.Status == paymentprovider.StatusSucceeded && payment.CapturedAt == nil {
 		return paymentprovider.ChargeResult{}, errors.New("yookassa provider: succeeded payment response has no captured_at")
 	}
 
@@ -107,6 +108,13 @@ func mapPayment(payment *Payment) (paymentprovider.ChargeResult, error) {
 		Currency:        payment.Amount.Currency,
 		ConfirmationURL: confirmationURL(payment),
 	}
+	if rawID, ok := payment.Metadata["payment_order_id"]; ok {
+		orderID, err := uuid.Parse(rawID)
+		if err != nil || orderID == uuid.Nil {
+			return paymentprovider.ChargeResult{}, errors.New("yookassa provider: invalid payment order metadata")
+		}
+		result.PaymentOrderID = orderID
+	}
 	if payment.CapturedAt != nil {
 		result.CompletedAt = payment.CapturedAt.UTC()
 	}
@@ -121,12 +129,12 @@ func mapPayment(payment *Payment) (paymentprovider.ChargeResult, error) {
 	}
 
 	switch payment.Status {
-	case "pending", "waiting_for_capture":
+	case paymentprovider.StatusPending:
 		result.Status = paymentprovider.ChargePending
-	case "succeeded":
+	case paymentprovider.StatusSucceeded:
 		result.Status = paymentprovider.ChargeSucceeded
-	case "canceled":
-		result.Status = paymentprovider.ChargeFailed
+	case paymentprovider.StatusCanceled:
+		result.Status = paymentprovider.ChargeCanceled
 	default:
 		result.Status = paymentprovider.ChargePending
 	}

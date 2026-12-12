@@ -190,13 +190,13 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
-					Status:        paymentprovider.ChargeFailed,
+					Status:        paymentprovider.ChargeCanceled,
 					FailureReason: "insufficient funds",
 				}, nil).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), true, nil).Once()
 				repo.EXPECT().FailPayment(
-					mock.Anything, orderID, string(paymentprovider.ChargeFailed), "insufficient funds",
+					mock.Anything, orderID, string(paymentprovider.ChargeCanceled), "insufficient funds",
 				).Return(nil).Once()
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(order(models.StatusFailed), nil).Once()
@@ -449,7 +449,7 @@ func TestPaymentUsecase_Pay_RejectedPaymentKeepsExternalID(t *testing.T) {
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Once()
 	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
-		Status: paymentprovider.ChargeFailed, ProviderStatus: "canceled", ExternalID: "rejected-id", FailureReason: "canceled_by_user",
+		Status: paymentprovider.ChargeCanceled, ProviderStatus: "canceled", ExternalID: "rejected-id", FailureReason: "canceled_by_user",
 	}, nil).Once()
 	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, "rejected-id", "canceled", (*string)(nil)).Return(nil).Once()
 	repo.EXPECT().FailPayment(mock.Anything, orderID, "canceled", "canceled_by_user").Return(nil).Once()
@@ -607,4 +607,123 @@ func TestPaymentUsecase_GetPayment_EmptyIDs(t *testing.T) {
 		require.ErrorIs(t, err, paymentsusecase.ErrValidation)
 		require.Nil(t, got)
 	}
+}
+
+func TestPaymentUsecase_Pay_SavedMethod(t *testing.T) {
+	for _, tt := range []struct {
+		name             string
+		foreign          bool
+		disabled         bool
+		providerMismatch bool
+		missing          bool
+		emptyToken       bool
+		renewal          bool
+		noMethod         bool
+		retry            bool
+	}{
+		{name: "own card without default substitution"},
+		{name: "subscription renewal uses fixed card", renewal: true},
+		{name: "uncertain renewal repeats fixed card", renewal: true, retry: true},
+		{name: "foreign card", foreign: true},
+		{name: "disabled card", disabled: true},
+		{name: "different provider", providerMismatch: true},
+		{name: "unknown method", missing: true},
+		{name: "empty provider token", emptyToken: true},
+		{name: "renewal without method cannot redirect", renewal: true, noMethod: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			uc, repo, payments, provider, _ := newUsecase(t)
+			current := order(models.StatusPending)
+			current.PayerID = uuid.New()
+			current.PaymentMethodID = ptr(uuid.New())
+			current.CreatedAt = time.Now()
+			if tt.renewal {
+				current.Origin = models.OriginAutoRenewal
+			}
+			if tt.retry {
+				current.Status = models.StatusProcessing
+			}
+			if tt.noMethod {
+				current.PaymentMethodID = nil
+			}
+			payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
+			provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+			token := "subscription-card-token"
+			method := &models.PaymentMethod{ID: uuid.New(), UserID: current.PayerID, Provider: models.PaymentProviderMock, ProviderMethodID: token, IsDefault: false}
+			if tt.foreign {
+				method.UserID = uuid.New()
+			}
+			if tt.disabled {
+				method.DisabledAt = ptr(time.Now())
+			}
+			if tt.providerMismatch {
+				method.Provider = "other"
+			}
+			if tt.emptyToken {
+				method.ProviderMethodID = ""
+			}
+			if !tt.noMethod {
+				expectation := repo.EXPECT().GetPaymentMethodByIDForUser(mock.Anything, current.PayerID, *current.PaymentMethodID)
+				if tt.missing {
+					expectation.Return(nil, models.ErrPaymentMethodNotFound).Once()
+				} else {
+					expectation.Return(method, nil).Once()
+				}
+			}
+			rejected := tt.foreign || tt.disabled || tt.providerMismatch || tt.missing || tt.emptyToken || tt.noMethod
+			if !rejected {
+				processing := *current
+				processing.Status = models.StatusProcessing
+				payments.EXPECT().StartPayment(mock.Anything, orderID).Return(&processing, true, nil).Once()
+				req := chargeRequest(false)
+				req.ProviderMethodID = &token
+				provider.EXPECT().Charge(mock.Anything, req).Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: "saved-card-payment"}, nil).Once()
+				payments.EXPECT().RecordPendingPayment(mock.Anything, orderID, "saved-card-payment", "pending", (*string)(nil)).Return(nil).Once()
+				payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(&processing, nil).Once()
+			}
+			result, err := uc.Pay(context.Background(), orderID)
+			if rejected {
+				if tt.foreign || tt.missing {
+					require.ErrorIs(t, err, paymentsusecase.ErrNotFound)
+				} else {
+					require.ErrorIs(t, err, paymentsusecase.ErrValidation)
+				}
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, "processing", result.Status)
+			}
+		})
+	}
+}
+
+func ptr[T any](value T) *T { return &value }
+
+func TestPaymentUsecase_Pay_SavedMethodRetryAfterTimeout(t *testing.T) {
+	uc, repo, payments, provider, _ := newUsecase(t)
+	userID, methodID := uuid.New(), uuid.New()
+	pending, processing := order(models.StatusPending), order(models.StatusProcessing)
+	for _, current := range []*models.PaymentOrder{pending, processing} {
+		current.PayerID = userID
+		current.PaymentMethodID = &methodID
+		current.Origin = models.OriginAutoRenewal
+		current.CreatedAt = time.Now()
+	}
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(pending, nil).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(processing, nil).Once()
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
+	token := "subscription-card"
+	repo.EXPECT().GetPaymentMethodByIDForUser(mock.Anything, userID, methodID).Return(&models.PaymentMethod{ID: methodID, UserID: userID, Provider: models.PaymentProviderMock, ProviderMethodID: token, IsDefault: false}, nil).Twice()
+	payments.EXPECT().StartPayment(mock.Anything, orderID).Return(processing, true, nil).Twice()
+	req := chargeRequest(false)
+	req.ProviderMethodID = &token
+	provider.EXPECT().Charge(mock.Anything, req).Return(paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
+	provider.EXPECT().Charge(mock.Anything, req).Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ExternalID: "renewal-payment", ProviderStatus: "pending"}, nil).Once()
+	payments.EXPECT().RecordPendingPayment(mock.Anything, orderID, "renewal-payment", "pending", (*string)(nil)).Return(nil).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(processing, nil).Once()
+	first, err := uc.Pay(context.Background(), orderID)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Equal(t, "processing", first.Status)
+	second, err := uc.Pay(context.Background(), orderID)
+	require.NoError(t, err)
+	require.Equal(t, "processing", second.Status)
 }

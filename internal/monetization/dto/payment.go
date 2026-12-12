@@ -1,8 +1,11 @@
 package dto
 
 import (
+	"errors"
+	"fmt"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/google/uuid"
 )
 
@@ -47,24 +50,18 @@ type PaymentMethodInfo struct {
 	CardExpiryYear   *int16
 }
 
-type SubscriptionPaymentMethod struct {
-	OrderID       uuid.UUID
-	UserID        uuid.UUID
-	Provider      string
-	PaymentMethod *PaymentMethodInfo
-}
-
 type CreateDonationWithPayment struct {
-	DonorID         uuid.UUID
-	AuthorID        uuid.UUID
-	RequestKey      string
-	Message         *string
-	IsAnonymous     bool
-	AmountMinor     int64
-	Currency        string
-	Provider        string
-	PaymentMethodID *uuid.UUID
-	ExpiresAt       *time.Time
+	SavePaymentMethod bool
+	DonorID           uuid.UUID
+	AuthorID          uuid.UUID
+	RequestKey        string
+	Message           *string
+	IsAnonymous       bool
+	AmountMinor       int64
+	Currency          string
+	Provider          string
+	PaymentMethodID   *uuid.UUID
+	ExpiresAt         *time.Time
 }
 
 type CreateSubscriptionWithPayment struct {
@@ -94,4 +91,47 @@ type CreatePaymentOrder struct {
 	PaymentMethodID     *uuid.UUID
 	SavePaymentMethod   bool
 	ExpiresAt           *time.Time
+}
+
+type SubscriptionRenewal struct {
+	Paid           bool
+	OrderID        uuid.UUID
+	SubscriptionID uuid.UUID
+	AuthorID       uuid.UUID
+}
+
+type VerifiedPaymentWebhook struct {
+	Provider                      string
+	EventKind                     string
+	Payment                       PaymentToComplete
+	ConfirmationURL               *string
+	FailureReason                 string
+	SubscriptionAuthorUnavailable bool
+}
+
+type YooKassaWebhook struct {
+	Type   string                `json:"type"`
+	Event  string                `json:"event"`
+	Object YooKassaWebhookObject `json:"object"`
+}
+
+type YooKassaWebhookObject struct {
+	ID string `json:"id"`
+}
+
+func (r YooKassaWebhook) Validate(v *validator.Validator) error {
+	var errs []error
+	if !v.IsValidWebhookType(r.Type) {
+		errs = append(errs, fmt.Errorf("invalid webhook type"))
+	}
+	if !v.IsValidWebhookEvent(r.Event) {
+		errs = append(errs, fmt.Errorf("invalid webhook event"))
+	}
+	if !v.IsValidWebhookPaymentID(r.Object.ID) {
+		errs = append(errs, fmt.Errorf("invalid webhook payment id"))
+	}
+	if len(errs) != 0 {
+		return errors.Join(append(errs, validator.ErrValidation)...)
+	}
+	return nil
 }

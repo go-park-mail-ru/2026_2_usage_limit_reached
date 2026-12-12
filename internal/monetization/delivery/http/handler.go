@@ -23,6 +23,7 @@ const (
 )
 
 type MonetizationUsecase interface {
+	HandleYooKassaWebhook(ctx context.Context, eventKind, paymentID string) error
 	GetPayment(ctx context.Context, payerID, orderID uuid.UUID) (*dto.PaymentResult, error)
 
 	Donate(ctx context.Context, payerID uuid.UUID, donationReq dto.CreateDonationRequest) (*dto.SentDonation, error)

@@ -33,7 +33,7 @@ const repoTestProcessingTimeout = 10 * time.Minute
 var repoTestOrderColumns = []string{
 	"id", "payer_id", "request_key", "purpose", "origin", "expected_amount_minor", "currency", "status",
 	"provider", "provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency",
-	"failure_reason", "completed_at", "confirmation_url", "save_payment_method", "payment_method_id", "expires_at", "paid_at",
+	"failure_reason", "completed_at", "confirmation_url", "save_payment_method", "payment_method_id", "saved_payment_method_id", "expires_at", "paid_at",
 	"canceled_at", "created_at", "updated_at",
 }
 
@@ -74,6 +74,7 @@ func repoExpectedOrder(req dto.CreateDonationWithPayment, expiresAt *time.Time) 
 		Provider:            req.Provider,
 		ProviderStatus:      models.ProviderStatusCreated,
 		PaymentMethodID:     req.PaymentMethodID,
+		SavePaymentMethod:   req.SavePaymentMethod,
 		ExpiresAt:           expiresAt,
 		CreatedAt:           repoTestTime,
 		UpdatedAt:           repoTestTime,
@@ -103,6 +104,7 @@ func repoOrderRow(id uuid.UUID, status models.PaymentOrderStatus) *pgxmock.Rows 
 		nil,
 		nil,
 		nil,
+		nil,
 		repoTestTime,
 		repoTestTime,
 	)
@@ -126,8 +128,9 @@ func repoOrderRowForRequest(req dto.CreateDonationWithPayment, expiresAt *time.T
 		nil,
 		nil,
 		nil,
-		false,
+		req.SavePaymentMethod,
 		req.PaymentMethodID,
+		nil,
 		expiresAt,
 		nil,
 		nil,
@@ -151,21 +154,22 @@ func TestMonetizationRepository_CreateDonationWithPayment_Atomic(t *testing.T) {
 	expiresAt := repoTestTime.Add(15 * time.Minute)
 	message := "thank you"
 	req := dto.CreateDonationWithPayment{
-		DonorID:     repoTestPayerID,
-		AuthorID:    repoTestAuthorID,
-		RequestKey:  "atomic-donation-key",
-		Message:     &message,
-		IsAnonymous: true,
-		AmountMinor: 15000,
-		Currency:    "RUB",
-		Provider:    models.PaymentProviderMock,
-		ExpiresAt:   &expiresAt,
+		SavePaymentMethod: true,
+		DonorID:           repoTestPayerID,
+		AuthorID:          repoTestAuthorID,
+		RequestKey:        "atomic-donation-key",
+		Message:           &message,
+		IsAnonymous:       true,
+		AmountMinor:       15000,
+		Currency:          "RUB",
+		Provider:          models.PaymentProviderMock,
+		ExpiresAt:         &expiresAt,
 	}
 
 	repoExpectBegin(pool)
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
-		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), false, req.ExpiresAt,
+		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, req.ExpiresAt,
 	).WillReturnRows(repoOrderRowForRequest(req, req.ExpiresAt))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
@@ -196,7 +200,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_RollsBackOnDonationFai
 	repoExpectBegin(pool)
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
-		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), false, (*time.Time)(nil),
+		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, (*time.Time)(nil),
 	).WillReturnRows(repoOrderRowForRequest(req, nil))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
@@ -224,7 +228,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_IdempotentRetry(t *tes
 	repoExpectBegin(pool)
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
-		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), false, (*time.Time)(nil),
+		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, (*time.Time)(nil),
 	).WillReturnError(pgx.ErrNoRows)
 	pool.ExpectQuery("FROM payment_order").WithArgs(req.DonorID, req.RequestKey).
 		WillReturnRows(repoOrderRowForRequest(req, nil))
@@ -274,14 +278,56 @@ func TestMonetizationRepository_GetOrdersByIDs(t *testing.T) {
 	expectedIDs := []uuid.UUID{repoTestOrderID, repoTestSecondOrderID}
 	rows := pgxmock.NewRows(repoTestOrderColumns).
 		AddRow(
-			repoTestOrderID, repoTestPayerID, "request-one", models.PurposeDonation, models.OriginManual,
-			int64(15000), "RUB", models.StatusPending, models.PaymentProviderMock, nil,
-			models.ProviderStatusCreated, nil, nil, nil, nil, nil, false, nil, nil, nil, nil, repoTestTime, repoTestTime,
+			repoTestOrderID,
+			repoTestPayerID,
+			"request-one",
+			models.PurposeDonation,
+			models.OriginManual,
+			int64(15000),
+			"RUB",
+			models.StatusPending,
+			models.PaymentProviderMock,
+			nil,
+			models.ProviderStatusCreated,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			false,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			repoTestTime,
+			repoTestTime,
 		).
 		AddRow(
-			repoTestSecondOrderID, repoTestPayerID, "request-two", models.PurposeDonation, models.OriginManual,
-			int64(25000), "RUB", models.StatusProcessing, models.PaymentProviderMock, nil,
-			models.ProviderStatusCreated, nil, nil, nil, nil, nil, false, nil, nil, nil, nil, repoTestTime, repoTestTime,
+			repoTestSecondOrderID,
+			repoTestPayerID,
+			"request-two",
+			models.PurposeDonation,
+			models.OriginManual,
+			int64(25000),
+			"RUB",
+			models.StatusProcessing,
+			models.PaymentProviderMock,
+			nil,
+			models.ProviderStatusCreated,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			false,
+			nil,
+			nil,
+			nil,
+			nil,
+			nil,
+			repoTestTime,
+			repoTestTime,
 		)
 	pool.ExpectQuery("WHERE id = ANY").WithArgs(expectedIDs).WillReturnRows(rows)
 
@@ -321,10 +367,22 @@ func TestMonetizationRepository_CompleteSuccessfulPayment(t *testing.T) {
 		WithArgs(repoTestOrderID).
 		WillReturnRows(pgxmock.NewRows([]string{
 			"status", "purpose", "payer_id", "provider", "expected_amount_minor", "currency",
-			"provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency", "completed_at",
+			"provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency", "completed_at", "save_payment_method", "payment_method_id", "saved_payment_method_id",
 		}).AddRow(
-			models.StatusProcessing, models.PurposeDonation, repoTestPayerID, models.PaymentProviderMock,
-			int64(15000), "RUB", nil, models.ProviderStatusCreated, nil, nil, nil,
+			models.StatusProcessing,
+			models.PurposeDonation,
+			repoTestPayerID,
+			models.PaymentProviderMock,
+			int64(15000),
+			"RUB",
+			nil,
+			models.ProviderStatusCreated,
+			nil,
+			nil,
+			nil,
+			false,
+			nil,
+			nil,
 		))
 	pool.ExpectExec("UPDATE payment_order").WithArgs(
 		repoTestOrderID, repoTestExternalID, string(models.ProviderStatusSucceeded), int64(15000), "RUB", completedAt,
@@ -489,8 +547,23 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_AmountMismatch(t *test
 			pool.ExpectQuery("SELECT\\s+status, purpose, payer_id, provider").WithArgs(repoTestOrderID).
 				WillReturnRows(pgxmock.NewRows([]string{
 					"status", "purpose", "payer_id", "provider", "expected_amount_minor", "currency",
-					"provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency", "completed_at",
-				}).AddRow(models.StatusProcessing, models.PurposeDonation, repoTestPayerID, models.PaymentProviderMock, int64(15000), "RUB", nil, models.ProviderStatusCreated, nil, nil, nil))
+					"provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency", "completed_at", "save_payment_method", "payment_method_id", "saved_payment_method_id",
+				}).AddRow(
+					models.StatusProcessing,
+					models.PurposeDonation,
+					repoTestPayerID,
+					models.PaymentProviderMock,
+					int64(15000),
+					"RUB",
+					nil,
+					models.ProviderStatusCreated,
+					nil,
+					nil,
+					nil,
+					false,
+					nil,
+					nil,
+				))
 			pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID, repoTestExternalID, "succeeded", tt.amount, tt.currency, repoTestTime).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 			pool.ExpectExec("UPDATE payment_order SET status = 'failed'").WithArgs(repoTestOrderID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 			pool.ExpectExec("INSERT INTO refund").WithArgs(repoTestOrderID, reasonAmountMismatch).WillReturnResult(pgxmock.NewResult("INSERT", 1))
@@ -503,4 +576,107 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_AmountMismatch(t *test
 			require.NoError(t, pool.ExpectationsWereMet())
 		})
 	}
+}
+
+func repoPaymentLockRow(order *models.PaymentOrder) *pgxmock.Rows {
+	return pgxmock.NewRows([]string{
+		"status", "purpose", "payer_id", "provider", "expected_amount_minor", "currency",
+		"provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency", "completed_at",
+		"save_payment_method", "payment_method_id", "saved_payment_method_id",
+	}).AddRow(order.Status, order.Purpose, order.PayerID, order.Provider, order.ExpectedAmountMinor, order.Currency,
+		order.ProviderPaymentID, order.ProviderStatus, order.ChargedAmountMinor, order.ChargedCurrency, order.CompletedAt,
+		order.SavePaymentMethod, order.PaymentMethodID, order.SavedPaymentMethodID)
+}
+
+var repoMethodColumns = []string{"id", "user_id", "provider", "provider_method_id", "method_type", "title", "card_first6", "card_last4", "card_type", "card_expiry_month", "card_expiry_year", "is_default", "disabled_at", "created_at", "updated_at"}
+
+func repoMethodRow(id, userID uuid.UUID, info dto.PaymentMethodInfo) *pgxmock.Rows {
+	return pgxmock.NewRows(repoMethodColumns).AddRow(id, userID, models.PaymentProviderMock, info.ProviderMethodID, info.MethodType,
+		info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear, false, nil, repoTestTime, repoTestTime)
+}
+
+func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		purpose    models.PaymentOrderPurpose
+		consent    bool
+		saved      bool
+		selected   bool
+		duplicate  bool
+		invalid    bool
+		otherOwner bool
+		wantSave   bool
+	}{
+		{name: "save after donation", purpose: models.PurposeDonation, consent: true, saved: true, wantSave: true},
+		{name: "save after subscription", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true},
+		{name: "provider saved without user consent", purpose: models.PurposeSubscriptionPeriod, saved: true},
+		{name: "provider refused to save", purpose: models.PurposeSubscriptionPeriod, consent: true},
+		{name: "repeat successful notification", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, duplicate: true},
+		{name: "selected card cannot be replaced", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, selected: true},
+		{name: "empty provider method rejected", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, invalid: true},
+		{name: "saved token belongs to another user", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, otherOwner: true, wantSave: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, pool := newPaymentRepositoryTest(t)
+			localID := uuid.New()
+			info := dto.PaymentMethodInfo{Saved: tt.saved, ProviderMethodID: "saved-provider-method", MethodType: "bank_card", Title: ptr("Card **** 1234"), CardFirst6: ptr("123456"), CardLast4: ptr("1234"), CardType: ptr("Visa"), CardExpiryMonth: ptr(int16(12)), CardExpiryYear: ptr(int16(2030))}
+			if tt.invalid {
+				info.ProviderMethodID = ""
+			}
+			order := &models.PaymentOrder{ID: repoTestOrderID, PayerID: repoTestPayerID, Purpose: tt.purpose, Provider: models.PaymentProviderMock, Status: models.StatusProcessing, ProviderStatus: models.ProviderStatusCreated, ExpectedAmountMinor: 15000, Currency: "RUB", SavePaymentMethod: tt.consent}
+			if tt.selected {
+				order.PaymentMethodID = &localID
+			}
+			if tt.duplicate {
+				order.Status = models.StatusPaid
+				order.ProviderStatus = models.ProviderStatusSucceeded
+				order.ProviderPaymentID = ptr(repoTestExternalID)
+				order.ChargedAmountMinor = ptr(int64(15000))
+				order.ChargedCurrency = ptr("RUB")
+				order.CompletedAt = ptr(repoTestTime)
+				order.SavedPaymentMethodID = &localID
+			}
+			repoExpectBegin(pool)
+			pool.ExpectQuery("SELECT\\s+status, purpose, payer_id, provider").WithArgs(repoTestOrderID).WillReturnRows(repoPaymentLockRow(order))
+			if !tt.duplicate {
+				pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID, repoTestExternalID, "succeeded", int64(15000), "RUB", repoTestTime).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+			}
+			if tt.wantSave {
+				expectation := pool.ExpectQuery(`INSERT INTO payment_method.*ON CONFLICT \(provider, provider_method_id\).*WHERE payment_method.user_id = EXCLUDED.user_id`).WithArgs(repoTestPayerID, models.PaymentProviderMock, info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear)
+				if tt.otherOwner {
+					expectation.WillReturnError(pgx.ErrNoRows)
+				} else {
+					expectation.WillReturnRows(repoMethodRow(localID, repoTestPayerID, info))
+					pool.ExpectExec("UPDATE payment_order SET saved_payment_method_id").WithArgs(repoTestOrderID, localID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				}
+			}
+			if tt.invalid || tt.otherOwner {
+				repoExpectRollback(pool)
+			} else {
+				if !tt.duplicate {
+					pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				}
+				repoExpectCommit(pool)
+			}
+			refund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{OrderID: repoTestOrderID, ProviderPaymentID: repoTestExternalID, ProviderStatus: "succeeded", ChargedAmountMinor: 15000, ChargedCurrency: "RUB", CompletedAt: repoTestTime, PaymentMethod: &info})
+			if tt.invalid {
+				require.ErrorIs(t, err, models.ErrPaymentMethodValidation)
+			} else if tt.otherOwner {
+				require.ErrorIs(t, err, models.ErrPaymentMethodConflict)
+			} else {
+				require.NoError(t, err)
+			}
+			require.False(t, refund)
+			require.NoError(t, pool.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestMonetizationRepository_DonationRetryAfterSavingMethod(t *testing.T) {
+	req := dto.CreateDonationWithPayment{DonorID: repoTestPayerID, AmountMinor: 15000, Currency: "RUB", Provider: models.PaymentProviderMock, SavePaymentMethod: true}
+	order := repoExpectedOrder(req, nil)
+	order.SavedPaymentMethodID = ptr(uuid.New())
+	require.NoError(t, validateExistingDonationOrder(order, req))
+	req.SavePaymentMethod = false
+	require.ErrorIs(t, validateExistingDonationOrder(order, req), models.ErrIdempotencyKeyReused)
 }

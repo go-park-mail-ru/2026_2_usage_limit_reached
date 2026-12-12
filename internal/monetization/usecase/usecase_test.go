@@ -171,12 +171,12 @@ func expectPaymentResult(
 		charge := provider.EXPECT().Charge(mock.Anything, paymentprovider.ChargeRequest{
 			PaymentOrderID: donationOrderID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
 		}).Return(paymentprovider.ChargeResult{
-			Status:        paymentprovider.ChargeFailed,
+			Status:        paymentprovider.ChargeCanceled,
 			FailureReason: "insufficient funds",
 		}, nil).Call.Once()
 
 		fail := repo.EXPECT().
-			FailPayment(mock.Anything, donationOrderID, string(paymentprovider.ChargeFailed), "insufficient funds").
+			FailPayment(mock.Anything, donationOrderID, string(paymentprovider.ChargeCanceled), "insufficient funds").
 			Return(nil).Call.Once()
 		final := repo.EXPECT().GetOrderByID(mock.Anything, donationOrderID).
 			Return(paymentOrder(paymentmodels.StatusFailed), nil).Call.Once()
@@ -903,4 +903,21 @@ func TestMonetizationUsecase_GetReceivedDonations_AnonymousDonor(t *testing.T) {
 	require.Len(t, got.Items, 1)
 	require.True(t, got.Items[0].IsAnonymous)
 	require.Nil(t, got.Items[0].User)
+}
+
+func TestMonetizationUsecase_Donate_SaveConsent(t *testing.T) {
+	uc, repo, payments, provider, identity := newUsecase(t)
+	req := donationReq
+	req.SavePaymentMethod = true
+	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).Return(map[uuid.UUID]*identitycontracts.UserInfo{donationAuthorID: authorInfo()}, nil).Once()
+	paid := paymentOrder(models.StatusPaid)
+	paid.SavePaymentMethod = true
+	repo.EXPECT().CreateDonationWithPayment(mock.Anything, mock.MatchedBy(func(got dto.CreateDonationWithPayment) bool {
+		return got.SavePaymentMethod && got.DonorID == donationPayerID && got.PaymentMethodID == nil
+	})).Return(donationRecord(), paid, nil).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, donationOrderID).Return(paid, nil).Once()
+	result, err := uc.Donate(context.Background(), donationPayerID, req)
+	require.NoError(t, err)
+	require.Equal(t, "paid", result.Status)
 }

@@ -1,4 +1,4 @@
-package paymentexpirationworker
+package paymentworker
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 )
 
 type PaymentWorker interface {
+	RenewSubscriptions(ctx context.Context, limit int) (int, error)
 	ReconcileProcessingOrders(ctx context.Context, limit int) (int, error)
 	CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)
 }
@@ -46,7 +47,7 @@ func (c Config) Validate() error {
 	return errors.Join(errs...)
 }
 
-func RunExpirationWorker(ctx context.Context, worker PaymentWorker, cfg Config, logger *slog.Logger) {
+func RunPaymentWorker(ctx context.Context, worker PaymentWorker, cfg Config, logger *slog.Logger) {
 	ticker := time.NewTicker(cfg.Interval)
 	defer ticker.Stop()
 
@@ -56,6 +57,13 @@ func RunExpirationWorker(ctx context.Context, worker PaymentWorker, cfg Config, 
 			logger.ErrorContext(ctx, "failed to reconcile processing payment orders", "error", err)
 		} else if reconciled > 0 {
 			logger.InfoContext(ctx, "processing payment orders reconciled", "count", reconciled)
+		}
+
+		renewed, err := worker.RenewSubscriptions(ctx, cfg.BatchSize)
+		if err != nil {
+			logger.ErrorContext(ctx, "failed to renew subscriptions", "error", err)
+		} else if renewed > 0 {
+			logger.InfoContext(ctx, "subscriptions renewed", "count", renewed)
 		}
 
 		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize, cfg.ProcessingTimeout)

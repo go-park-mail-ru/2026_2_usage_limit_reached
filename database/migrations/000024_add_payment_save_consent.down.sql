@@ -1,3 +1,10 @@
+DROP TRIGGER trg_payment_order_method_immutable ON payment_order;
+
+ALTER TABLE payment_order
+    DROP CONSTRAINT chk_payment_order_saved_payment_method_consent,
+    DROP CONSTRAINT fk_payment_order_saved_payment_method,
+    DROP COLUMN saved_payment_method_id;
+
 DROP TRIGGER trg_payment_order_immutable ON payment_order;
 
 ALTER TABLE payment_order

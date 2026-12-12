@@ -168,12 +168,12 @@ func TestMapPayment(t *testing.T) {
 		status string
 		want   paymentprovider.ChargeStatus
 	}{
-		{"pending", paymentprovider.ChargePending}, {"waiting_for_capture", paymentprovider.ChargePending},
-		{"succeeded", paymentprovider.ChargeSucceeded}, {"canceled", paymentprovider.ChargeFailed}, {"future_status", paymentprovider.ChargePending},
+		{paymentprovider.StatusPending, paymentprovider.ChargePending}, {"waiting_for_capture", paymentprovider.ChargePending},
+		{paymentprovider.StatusSucceeded, paymentprovider.ChargeSucceeded}, {paymentprovider.StatusCanceled, paymentprovider.ChargeCanceled}, {"future_status", paymentprovider.ChargePending},
 	} {
 		t.Run(tt.status, func(t *testing.T) {
 			result, err := mapPayment(&Payment{
-				ID: "payment-1", Status: tt.status, Paid: tt.status == "succeeded", Amount: Amount{Value: "250.00", Currency: "RUB"}, CapturedAt: &captured,
+				ID: "payment-1", Status: tt.status, Paid: tt.status == paymentprovider.StatusSucceeded, Amount: Amount{Value: "250.00", Currency: "RUB"}, CapturedAt: &captured,
 				CancellationDetails: &CancellationDetails{Party: "yoo_money", Reason: "insufficient_funds"},
 				PaymentMethod:       &PaymentMethod{ID: "method-1", Type: "bank_card", Saved: true, Title: "Bank card", Card: &PaymentCard{First6: "123456", Last4: "1234", CardType: "Visa", ExpiryMonth: "12", ExpiryYear: "2030"}},
 			})
@@ -256,6 +256,54 @@ func TestProviderChargeReturnURL(t *testing.T) {
 				require.Zero(t, requests.Load())
 			} else {
 				require.Equal(t, int32(2), requests.Load())
+			}
+		})
+	}
+}
+
+func TestProviderSavedMethodIdempotence(t *testing.T) {
+	var keys []string
+	var bodies []CreatePaymentRequest
+	client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var req CreatePaymentRequest
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		require.Nil(t, req.Confirmation)
+		require.Equal(t, "saved-card", req.PaymentMethodID)
+		keys = append(keys, r.Header.Get("Idempotence-Key"))
+		bodies = append(bodies, req)
+		require.NoError(t, json.NewEncoder(w).Encode(Payment{ID: "payment-" + r.Header.Get("Idempotence-Key"), Status: paymentprovider.StatusPending, Amount: Amount{Value: "250.00", Currency: "RUB"}}))
+	}, time.Second)
+	provider := NewProvider(client, "https://posty.example/payment/return")
+	first, second := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{first, first, second} {
+		_, err := provider.Charge(context.Background(), paymentprovider.ChargeRequest{PaymentOrderID: id, AmountMinor: 25000, Currency: "RUB", ProviderMethodID: stringPtr("saved-card")})
+		require.NoError(t, err)
+	}
+	require.Equal(t, []string{first.String(), first.String(), second.String()}, keys)
+	require.Equal(t, bodies[0], bodies[1])
+	require.NotEqual(t, bodies[0].Metadata["payment_order_id"], bodies[2].Metadata["payment_order_id"])
+}
+
+func TestProviderPaymentMetadata(t *testing.T) {
+	id := uuid.New()
+	for _, tt := range []struct {
+		name, value string
+		wantErr     bool
+	}{
+		{name: "verified metadata is returned", value: id.String()},
+		{name: "invalid metadata rejected", value: "not-an-order", wantErr: true},
+		{name: "empty order UUID rejected", value: uuid.Nil.String(), wantErr: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				require.NoError(t, json.NewEncoder(w).Encode(Payment{ID: "provider-payment", Status: paymentprovider.StatusPending, Amount: Amount{Value: "250.00", Currency: "RUB"}, Metadata: map[string]string{"payment_order_id": tt.value}}))
+			}, time.Second)
+			result, err := NewProvider(client, "https://example.test/return").GetPaymentStatus(context.Background(), "provider-payment")
+			if tt.wantErr {
+				require.ErrorContains(t, err, "invalid payment order metadata")
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, id, result.PaymentOrderID)
 			}
 		})
 	}

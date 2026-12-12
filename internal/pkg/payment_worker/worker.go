@@ -9,6 +9,7 @@ import (
 )
 
 type PaymentWorker interface {
+	ProcessRefunds(ctx context.Context, limit int) (int, error)
 	RenewSubscriptions(ctx context.Context, limit int) (int, error)
 	ReconcileProcessingOrders(ctx context.Context, limit int) (int, error)
 	CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)
@@ -64,6 +65,13 @@ func RunPaymentWorker(ctx context.Context, worker PaymentWorker, cfg Config, log
 			logger.ErrorContext(ctx, "failed to renew subscriptions", "error", err)
 		} else if renewed > 0 {
 			logger.InfoContext(ctx, "subscriptions renewed", "count", renewed)
+		}
+
+		refunded, err := worker.ProcessRefunds(ctx, cfg.BatchSize)
+		if err != nil {
+			logger.ErrorContext(ctx, "failed to process refunds", "error", err)
+		} else if refunded > 0 {
+			logger.InfoContext(ctx, "refunds processed", "count", refunded)
 		}
 
 		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize, cfg.ProcessingTimeout)

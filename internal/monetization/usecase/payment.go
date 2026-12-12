@@ -14,6 +14,8 @@ import (
 )
 
 type PaymentRepository interface {
+	ClaimRefunds(ctx context.Context, provider string, limit int) ([]*models.Refund, error)
+	UpdateRefund(ctx context.Context, update dto.RefundUpdate) error
 	ApplyPaymentWebhook(ctx context.Context, event dto.VerifiedPaymentWebhook) error
 	GetOrdersByIDs(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]*models.PaymentOrder, error)
 	GetOrderByID(ctx context.Context, id uuid.UUID) (*models.PaymentOrder, error)

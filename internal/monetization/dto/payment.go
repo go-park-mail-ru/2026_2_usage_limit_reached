@@ -135,3 +135,15 @@ func (r YooKassaWebhook) Validate(v *validator.Validator) error {
 	}
 	return nil
 }
+
+type RefundUpdate struct {
+	RefundID          uuid.UUID
+	Provider          string
+	ExternalRefundID  string
+	ProviderPaymentID string
+	AmountMinor       int64
+	Currency          string
+	ProviderStatus    string
+	FailureReason     string
+	Confirmed         bool
+}

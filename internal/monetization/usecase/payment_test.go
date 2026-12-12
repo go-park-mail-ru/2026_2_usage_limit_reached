@@ -871,7 +871,7 @@ func TestPaymentUsecase_ReconcileUnknownPaymentAfterRetention(t *testing.T) {
 			if tt.apiError {
 				findErr = context.DeadlineExceeded
 			}
-			finder.EXPECT().FindPayment(mock.Anything, orderID, current.CreatedAt, 100).Return(res, findErr).Once()
+			finder.EXPECT().FindPayment(mock.Anything, orderID, current.CreatedAt, 10).Return(res, findErr).Once()
 			if !tt.missing && !tt.apiError {
 				repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, res.ExternalID, res.ProviderStatus, (*string)(nil)).Return(nil).Once()
 			}

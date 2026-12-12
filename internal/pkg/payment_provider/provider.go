@@ -146,3 +146,27 @@ type Provider interface {
 type PaymentFinder interface {
 	FindPayment(ctx context.Context, orderID uuid.UUID, createdAt time.Time, limit int) (*ChargeResult, error)
 }
+
+type RefundRequest struct {
+	RefundID          uuid.UUID
+	ProviderPaymentID string
+	AmountMinor       int64
+	Currency          string
+	Reason            string
+}
+
+type RefundResult struct {
+	RefundID          uuid.UUID
+	ExternalID        string
+	ProviderPaymentID string
+	AmountMinor       int64
+	Currency          string
+	ProviderStatus    string
+	FailureReason     string
+}
+
+type RefundProvider interface {
+	CreateRefund(ctx context.Context, req RefundRequest) (*RefundResult, error)
+	GetRefundStatus(ctx context.Context, providerRefundID string) (*RefundResult, error)
+	FindRefund(ctx context.Context, req RefundRequest, startedAt time.Time, limit int) (*RefundResult, error)
+}

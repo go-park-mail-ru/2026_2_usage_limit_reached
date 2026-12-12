@@ -9,6 +9,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	"github.com/google/uuid"
 )
 
 func (uc *MonetizationUsecase) HandleYooKassaWebhook(ctx context.Context, eventKind, paymentID string) error {
@@ -28,6 +29,16 @@ func (uc *MonetizationUsecase) HandleYooKassaWebhook(ctx context.Context, eventK
 	if result.ProviderStatus != expectedStatus {
 		return ErrConflict
 	}
+	if err := validateYooKassaPayment(*result); err != nil {
+		return err
+	}
+	return uc.applyVerifiedYooKassaPayment(ctx, result)
+}
+
+func validateYooKassaPayment(result paymentprovider.ChargeResult) error {
+	if result.ExternalID == "" || result.PaymentOrderID == uuid.Nil || result.AmountMinor <= 0 || result.Currency != "RUB" {
+		return ErrValidation
+	}
 	switch result.ProviderStatus {
 	case paymentprovider.StatusSucceeded:
 		if result.Status != paymentprovider.ChargeSucceeded || result.CompletedAt.IsZero() {
@@ -41,6 +52,15 @@ func (uc *MonetizationUsecase) HandleYooKassaWebhook(ctx context.Context, eventK
 		return ErrConflict
 	}
 
+	return nil
+}
+
+func (uc *MonetizationUsecase) applyVerifiedYooKassaPayment(ctx context.Context, result *paymentprovider.ChargeResult) error {
+	eventKind := paymentprovider.WebhookPaymentSucceeded
+	if result.Status == paymentprovider.ChargeCanceled {
+		eventKind = paymentprovider.WebhookPaymentCanceled
+	}
+
 	order, err := uc.paymentRepo.GetOrderByID(ctx, result.PaymentOrderID)
 	if err != nil {
 		return mapRepoError("get webhook payment order", err)
@@ -51,14 +71,14 @@ func (uc *MonetizationUsecase) HandleYooKassaWebhook(ctx context.Context, eventK
 	if order.Provider != "yookassa" {
 		return ErrValidation
 	}
-	if order.ProviderPaymentID != nil && *order.ProviderPaymentID != paymentID {
+	if order.ProviderPaymentID != nil && *order.ProviderPaymentID != result.ExternalID {
 		return ErrConflict
 	}
 
 	verified := dto.VerifiedPaymentWebhook{
 		Provider:      "yookassa",
 		EventKind:     eventKind,
-		Payment:       paymentToComplete(result.PaymentOrderID, result, result.ProviderStatus),
+		Payment:       paymentToComplete(result.PaymentOrderID, *result, result.ProviderStatus),
 		FailureReason: result.FailureReason,
 	}
 	if result.ConfirmationURL != "" {

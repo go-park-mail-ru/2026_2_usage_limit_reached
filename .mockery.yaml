@@ -15,6 +15,7 @@ packages:
   github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider:
     interfaces:
       Provider:
+      PaymentFinder:
   github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase:
     interfaces:
       Repository:

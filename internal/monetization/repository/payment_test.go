@@ -436,7 +436,7 @@ func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {
 
 	repo, pool := newPaymentRepositoryTest(t)
 	repoExpectBegin(pool)
-	pool.ExpectQuery("SELECT po.id FROM payment_order po").
+	pool.ExpectQuery(`SELECT po.id FROM payment_order po.*po.provider <> 'yookassa' OR po.status = 'pending'.*FOR UPDATE OF po SKIP LOCKED`).
 		WithArgs(repoTestProcessingTimeout.Seconds(), 10).
 		WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(repoTestOrderID))
 	pool.ExpectQuery("SELECT status, provider_status").
@@ -454,23 +454,55 @@ func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 
+const reconciliationClaimQuery = `WITH candidates AS.*po.reconcile_after <= now\(\).*po.status = 'processing'.*po.updated_at < now\(\) - interval '1 minute'.*po.status = 'paid'.*sp.activation_processed_at IS NULL.*NOT EXISTS \(SELECT 1 FROM refund.*ORDER BY po.reconcile_after, po.id LIMIT \$1 FOR UPDATE OF po SKIP LOCKED.*UPDATE payment_order po SET reconcile_after = now\(\) \+ interval '1 minute'.*RETURNING po.id, po.provider, COALESCE\(po.provider_payment_id, ''\)`
+
 func TestMonetizationRepository_GetProcessingOrders(t *testing.T) {
-	t.Parallel()
-
-	repo, pool := newPaymentRepositoryTest(t)
-	pool.ExpectQuery("FROM payment_order").WithArgs(10).
-		WillReturnRows(pgxmock.NewRows([]string{"id", "provider", "provider_payment_id"}).
-			AddRow(repoTestOrderID, models.PaymentProviderMock, repoTestExternalID))
-
-	got, err := repo.GetProcessingOrders(context.Background(), 10)
-
-	require.NoError(t, err)
-	require.Equal(t, []dto.PaymentOrderToReconcile{{
-		OrderID:           repoTestOrderID,
-		Provider:          models.PaymentProviderMock,
-		ProviderPaymentID: repoTestExternalID,
-	}}, got)
-	require.NoError(t, pool.ExpectationsWereMet())
+	for _, tt := range []struct {
+		name                                                string
+		unknown, dbError, scanError, rowError, invalidLimit bool
+	}{
+		{name: "claims a batch before leaving the database"},
+		{name: "unknown external ID is eligible", unknown: true},
+		{name: "database failure", dbError: true},
+		{name: "malformed row", scanError: true},
+		{name: "iteration failure", rowError: true},
+		{name: "nonpositive limit is rejected", invalidLimit: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo, pool := newPaymentRepositoryTest(t)
+			limit, externalID := 10, repoTestExternalID
+			if tt.unknown {
+				externalID = ""
+			}
+			if tt.invalidLimit {
+				limit = 0
+			} else {
+				query := pool.ExpectQuery(reconciliationClaimQuery).WithArgs(limit)
+				if tt.dbError {
+					query.WillReturnError(repoTestDBErr)
+				} else {
+					rows := pgxmock.NewRows([]string{"id", "provider", "provider_payment_id"})
+					if tt.scanError {
+						rows.AddRow("invalid-uuid", "yookassa", externalID)
+					} else {
+						rows.AddRow(repoTestOrderID, "yookassa", externalID)
+					}
+					if tt.rowError {
+						rows.RowError(0, repoTestDBErr)
+					}
+					query.WillReturnRows(rows)
+				}
+			}
+			got, err := repo.GetProcessingOrders(context.Background(), limit)
+			if tt.dbError || tt.scanError || tt.rowError || tt.invalidLimit {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, []dto.PaymentOrderToReconcile{{OrderID: repoTestOrderID, Provider: "yookassa", ProviderPaymentID: externalID}}, got)
+			}
+			require.NoError(t, pool.ExpectationsWereMet())
+		})
+	}
 }
 
 func TestUniqueUUIDs(t *testing.T) {

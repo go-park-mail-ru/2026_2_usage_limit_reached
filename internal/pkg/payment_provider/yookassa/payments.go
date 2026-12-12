@@ -59,3 +59,8 @@ type CancellationDetails struct {
 	Party  string `json:"party,omitempty"`
 	Reason string `json:"reason,omitempty"`
 }
+
+type PaymentList struct {
+	Items      []Payment `json:"items"`
+	NextCursor string    `json:"next_cursor"`
+}

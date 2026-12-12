@@ -157,7 +157,7 @@ func expectPaymentResult(
 			Return(paymentOrder(paymentmodels.StatusProcessing), true, nil).Call.Once()
 		charge := provider.EXPECT().Charge(mock.Anything, paymentprovider.ChargeRequest{
 			PaymentOrderID: donationOrderID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
-		}).Return(paymentprovider.ChargeResult{
+		}).Return(&paymentprovider.ChargeResult{
 			Status: paymentprovider.ChargeSucceeded, ExternalID: "tx-1",
 			AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency, CompletedAt: donationTime,
 		}, nil).Call.Once()
@@ -170,7 +170,7 @@ func expectPaymentResult(
 			Return(paymentOrder(paymentmodels.StatusProcessing), true, nil).Call.Once()
 		charge := provider.EXPECT().Charge(mock.Anything, paymentprovider.ChargeRequest{
 			PaymentOrderID: donationOrderID, AmountMinor: donationReq.AmountMinor, Currency: donationReq.Currency,
-		}).Return(paymentprovider.ChargeResult{
+		}).Return(&paymentprovider.ChargeResult{
 			Status:        paymentprovider.ChargeCanceled,
 			FailureReason: "insufficient funds",
 		}, nil).Call.Once()
@@ -469,7 +469,7 @@ func TestMonetizationUsecase_Donate_PaymentError(t *testing.T) {
 		PaymentRepository.EXPECT().StartPayment(mock.Anything, donationOrderID).
 			Return(paymentOrder(paymentmodels.StatusProcessing), true, nil).Call,
 		provider.EXPECT().Charge(mock.Anything, mock.Anything).
-			Return(paymentprovider.ChargeResult{}, technicalErr).Call,
+			Return(&paymentprovider.ChargeResult{}, technicalErr).Call,
 	)
 
 	mock.InOrder(calls...)

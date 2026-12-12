@@ -22,7 +22,7 @@ import (
 func newPaymentUsecase(
 	t *testing.T,
 	repo *mock_payments_usecase.MockPaymentRepository,
-	provider *mock_pkg_payment_provider.MockProvider,
+	provider paymentprovider.Provider,
 ) *paymentsusecase.MonetizationUsecase {
 	return paymentsusecase.New(
 		mock_payments_usecase.NewMockMonetizationRepository(t),
@@ -127,7 +127,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
-					Return(paymentprovider.ChargeResult{}, chargeErr).Once()
+					Return(&paymentprovider.ChargeResult{}, chargeErr).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), true, nil).Once()
 			},
@@ -141,7 +141,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).
-					Return(paymentprovider.ChargeResult{
+					Return(&paymentprovider.ChargeResult{
 						Status:      paymentprovider.ChargePending,
 						ExternalID:  "provider-payment-1",
 						AmountMinor: amountMinor,
@@ -162,7 +162,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
-				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(&paymentprovider.ChargeResult{
 					Status:      paymentprovider.ChargeSucceeded,
 					ExternalID:  "provider-payment-2",
 					AmountMinor: amountMinor,
@@ -189,7 +189,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
-				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(&paymentprovider.ChargeResult{
 					Status:        paymentprovider.ChargeCanceled,
 					FailureReason: "insufficient funds",
 				}, nil).Once()
@@ -209,7 +209,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
-					Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil).Once()
+					Return(&paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), true, nil).Once()
 				repo.EXPECT().FailPayment(
@@ -226,7 +226,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
-					Return(paymentprovider.ChargeResult{Status: "unknown"}, nil).Once()
+					Return(&paymentprovider.ChargeResult{Status: "unknown"}, nil).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), true, nil).Once()
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusProcessing), nil).Once()
@@ -275,9 +275,12 @@ func TestPaymentUsecase_ReconcileProcessingOrders(t *testing.T) {
 			Provider:          models.PaymentProviderMock,
 			ProviderPaymentID: "external-payment",
 		}}, nil).Once()
+	current := order(models.StatusProcessing)
+	current.ProviderPaymentID = ptr("external-payment")
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 	provider.EXPECT().GetPaymentStatus(mock.Anything, "external-payment").
-		Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil).Once()
+		Return(&paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}, nil).Once()
 	repo.EXPECT().FailPayment(
 		mock.Anything, orderID, string(paymentprovider.ChargeNotFound), "payment not found by provider",
 	).Return(nil).Once()
@@ -353,7 +356,7 @@ func TestPaymentUsecase_Pay_Retry(t *testing.T) {
 			if tt.status == models.StatusProcessing {
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 			}
-			response := paymentprovider.ChargeResult{
+			response := &paymentprovider.ChargeResult{
 				Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID,
 				ConfirmationURL: link, AmountMinor: amountMinor, Currency: currency,
 			}
@@ -412,7 +415,7 @@ func TestPaymentUsecase_Pay_ConcurrentCompletion(t *testing.T) {
 			provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 			repo.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Once()
 			externalID, link := "external-race", "https://example.test/confirm"
-			response := paymentprovider.ChargeResult{
+			response := &paymentprovider.ChargeResult{
 				Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link,
 			}
 			if tt.succeededResult {
@@ -448,7 +451,7 @@ func TestPaymentUsecase_Pay_RejectedPaymentKeepsExternalID(t *testing.T) {
 	expectPendingOrder(repo, models.StatusPending)
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Once()
-	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(&paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargeCanceled, ProviderStatus: "canceled", ExternalID: "rejected-id", FailureReason: "canceled_by_user",
 	}, nil).Once()
 	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, "rejected-id", "canceled", (*string)(nil)).Return(nil).Once()
@@ -476,7 +479,7 @@ func TestPaymentUsecase_Pay_ConcurrentRequests(t *testing.T) {
 	}).Times(4)
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
 	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Twice()
-	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).RunAndReturn(func(ctx context.Context, req paymentprovider.ChargeRequest) (paymentprovider.ChargeResult, error) {
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).RunAndReturn(func(ctx context.Context, req paymentprovider.ChargeRequest) (*paymentprovider.ChargeResult, error) {
 		mu.Lock()
 		arrivals++
 		if arrivals == 2 {
@@ -486,9 +489,9 @@ func TestPaymentUsecase_Pay_ConcurrentRequests(t *testing.T) {
 		select {
 		case <-ready:
 		case <-ctx.Done():
-			return paymentprovider.ChargeResult{}, ctx.Err()
+			return &paymentprovider.ChargeResult{}, ctx.Err()
 		}
-		return paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link}, nil
+		return &paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link}, nil
 	}).Twice()
 	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).RunAndReturn(func(context.Context, uuid.UUID, string, string, *string) error {
 		mu.Lock()
@@ -525,9 +528,9 @@ func TestPaymentUsecase_Pay_RetryAfterTransportError(t *testing.T) {
 	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(processing, nil).Once()
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
 	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(processing, true, nil).Twice()
-	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(&paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
 	externalID, link := "retried-payment", "https://example.test/confirm"
-	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(&paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link,
 	}, nil).Once()
 	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).Return(nil).Once()
@@ -677,7 +680,7 @@ func TestPaymentUsecase_Pay_SavedMethod(t *testing.T) {
 				payments.EXPECT().StartPayment(mock.Anything, orderID).Return(&processing, true, nil).Once()
 				req := chargeRequest(false)
 				req.ProviderMethodID = &token
-				provider.EXPECT().Charge(mock.Anything, req).Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: "saved-card-payment"}, nil).Once()
+				provider.EXPECT().Charge(mock.Anything, req).Return(&paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: "saved-card-payment"}, nil).Once()
 				payments.EXPECT().RecordPendingPayment(mock.Anything, orderID, "saved-card-payment", "pending", (*string)(nil)).Return(nil).Once()
 				payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(&processing, nil).Once()
 			}
@@ -716,8 +719,8 @@ func TestPaymentUsecase_Pay_SavedMethodRetryAfterTimeout(t *testing.T) {
 	payments.EXPECT().StartPayment(mock.Anything, orderID).Return(processing, true, nil).Twice()
 	req := chargeRequest(false)
 	req.ProviderMethodID = &token
-	provider.EXPECT().Charge(mock.Anything, req).Return(paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
-	provider.EXPECT().Charge(mock.Anything, req).Return(paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ExternalID: "renewal-payment", ProviderStatus: "pending"}, nil).Once()
+	provider.EXPECT().Charge(mock.Anything, req).Return(&paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
+	provider.EXPECT().Charge(mock.Anything, req).Return(&paymentprovider.ChargeResult{Status: paymentprovider.ChargePending, ExternalID: "renewal-payment", ProviderStatus: "pending"}, nil).Once()
 	payments.EXPECT().RecordPendingPayment(mock.Anything, orderID, "renewal-payment", "pending", (*string)(nil)).Return(nil).Once()
 	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(processing, nil).Once()
 	first, err := uc.Pay(context.Background(), orderID)
@@ -726,4 +729,222 @@ func TestPaymentUsecase_Pay_SavedMethodRetryAfterTimeout(t *testing.T) {
 	second, err := uc.Pay(context.Background(), orderID)
 	require.NoError(t, err)
 	require.Equal(t, "processing", second.Status)
+}
+
+type searchableProvider struct {
+	paymentprovider.Provider
+	paymentprovider.PaymentFinder
+}
+
+func TestPaymentUsecase_ReconcileYooKassa(t *testing.T) {
+	for _, tt := range []struct {
+		name                                                                                                        string
+		status                                                                                                      string
+		pending, canceled, apiError, notFound, mismatch, wrongMetadata, applyError, alreadyClosed, paidSubscription bool
+		racePaid, closedPaid                                                                                        bool
+	}{
+		{name: "missed succeeded notification is applied atomically"},
+		{name: "canceled subscription completes cleanup", canceled: true, paidSubscription: true},
+		{name: "pending refreshes confirmation", pending: true},
+		{name: "pending cannot overwrite concurrent webhook success", pending: true, racePaid: true},
+		{name: "unknown provider state remains reconcilable", pending: true, status: "future_status"},
+		{name: "API unavailable preserves processing", apiError: true},
+		{name: "404 cannot prove failed creation", notFound: true},
+		{name: "different external ID is rejected", mismatch: true},
+		{name: "different metadata is rejected", wrongMetadata: true},
+		{name: "database failure is retried", applyError: true},
+		{name: "concurrently canceled order is skipped", alreadyClosed: true},
+		{name: "concurrently paid donation is skipped", alreadyClosed: true, closedPaid: true},
+		{name: "paid manual subscription still needs activation", paidSubscription: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			uc, repo, payments, p, identity := newUsecase(t)
+			current := order(models.StatusProcessing)
+			current.Provider, current.ProviderPaymentID = "yookassa", ptr("provider-payment")
+			if tt.alreadyClosed {
+				current.Status = models.StatusCanceled
+				if tt.closedPaid {
+					current.Status = models.StatusPaid
+				}
+			}
+			if tt.paidSubscription {
+				current.Purpose = models.PurposeSubscriptionPeriod
+				if !tt.canceled {
+					current.Status = models.StatusPaid
+				}
+			}
+			payments.EXPECT().GetProcessingOrders(mock.Anything, 10).Return([]dto.PaymentOrderToReconcile{{OrderID: orderID, Provider: "yookassa", ProviderPaymentID: "provider-payment"}}, nil).Once()
+			payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
+			p.EXPECT().Name().Return("yookassa").Once()
+			res := webhookResult(paymentprovider.StatusSucceeded)
+			res.ConfirmationURL = "https://example.test/pay"
+			if tt.pending {
+				res = webhookResult(paymentprovider.StatusPending)
+				res.ConfirmationURL = "https://example.test/pay"
+				if tt.status != "" {
+					res.ProviderStatus = tt.status
+				}
+			}
+			if tt.canceled {
+				res = webhookResult(paymentprovider.StatusCanceled)
+			}
+			if tt.mismatch {
+				res.ExternalID = "another-payment"
+			}
+			if tt.wrongMetadata {
+				res.PaymentOrderID = uuid.New()
+			}
+			if tt.notFound {
+				res = &paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}
+			}
+			if !tt.alreadyClosed {
+				if tt.apiError {
+					p.EXPECT().GetPaymentStatus(mock.Anything, "provider-payment").Return(&paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
+				} else {
+					p.EXPECT().GetPaymentStatus(mock.Anything, "provider-payment").Return(res, nil).Once()
+				}
+				if !tt.apiError && !tt.notFound && !tt.mismatch && !tt.wrongMetadata {
+					if tt.pending {
+						var recordErr error
+						if tt.racePaid {
+							recordErr = models.ErrPaymentOperationConflict
+							paid := *current
+							paid.Status, paid.ProviderStatus = models.StatusPaid, models.ProviderStatusSucceeded
+							payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(&paid, nil).Once()
+						}
+						payments.EXPECT().RecordPendingPayment(mock.Anything, orderID, res.ExternalID, res.ProviderStatus, ptr(res.ConfirmationURL)).Return(recordErr).Once()
+					} else {
+						payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
+						if tt.paidSubscription && !tt.canceled {
+							authorID := uuid.New()
+							repo.EXPECT().GetSubscriptionAuthorByPayment(mock.Anything, orderID).Return(authorID, nil).Once()
+							identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).Return(activeIdentityAuthor(authorID), nil).Once()
+						}
+						var err error
+						if tt.applyError {
+							err = errors.New("commit failed")
+						}
+						payments.EXPECT().ApplyPaymentWebhook(mock.Anything, mock.MatchedBy(func(event dto.VerifiedPaymentWebhook) bool {
+							return event.Payment.OrderID == orderID && event.Payment.ProviderPaymentID == res.ExternalID && event.Payment.ProviderStatus == res.ProviderStatus
+						})).Return(err).Once()
+					}
+				}
+			}
+			count, err := uc.ReconcileProcessingOrders(context.Background(), 10)
+			if tt.apiError || tt.notFound || tt.mismatch || tt.wrongMetadata || tt.applyError {
+				require.Error(t, err)
+				require.Zero(t, count)
+			} else {
+				require.NoError(t, err)
+				if tt.pending || tt.alreadyClosed {
+					require.Zero(t, count)
+				} else {
+					require.Equal(t, 1, count)
+				}
+			}
+		})
+	}
+}
+
+func TestPaymentUsecase_ReconcileUnknownPaymentAfterRetention(t *testing.T) {
+	for _, tt := range []struct {
+		name              string
+		missing, apiError bool
+	}{
+		{name: "read-only search restores payment ID"}, {name: "absent result does not permit a new charge", missing: true}, {name: "search error leaves processing", apiError: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			p := mock_pkg_payment_provider.NewMockProvider(t)
+			finder := mock_pkg_payment_provider.NewMockPaymentFinder(t)
+			uc := newPaymentUsecase(t, repo, searchableProvider{Provider: p, PaymentFinder: finder})
+			current := order(models.StatusProcessing)
+			current.Provider, current.CreatedAt = "yookassa", time.Now().Add(-48*time.Hour)
+			repo.EXPECT().GetProcessingOrders(mock.Anything, 10).Return([]dto.PaymentOrderToReconcile{{OrderID: orderID, Provider: "yookassa"}}, nil).Once()
+			repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
+			p.EXPECT().Name().Return("yookassa").Once()
+			res := webhookResult(paymentprovider.StatusPending)
+			var findErr error
+			if tt.missing {
+				res = &paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound}
+			}
+			if tt.apiError {
+				findErr = context.DeadlineExceeded
+			}
+			finder.EXPECT().FindPayment(mock.Anything, orderID, current.CreatedAt, 100).Return(res, findErr).Once()
+			if !tt.missing && !tt.apiError {
+				repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, res.ExternalID, res.ProviderStatus, (*string)(nil)).Return(nil).Once()
+			}
+			count, err := uc.ReconcileProcessingOrders(context.Background(), 10)
+			require.Zero(t, count)
+			if tt.missing || tt.apiError {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}
+
+func TestPaymentUsecase_ReconcileCreationTimeoutKeepsIdempotence(t *testing.T) {
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	p := mock_pkg_payment_provider.NewMockProvider(t)
+	uc := newPaymentUsecase(t, repo, p)
+	current := order(models.StatusProcessing)
+	current.Provider, current.CreatedAt, current.SavePaymentMethod = "yookassa", time.Now().Add(-time.Hour), true
+	repo.EXPECT().GetProcessingOrders(mock.Anything, 1).Return([]dto.PaymentOrderToReconcile{{OrderID: orderID, Provider: "yookassa"}}, nil).Times(2)
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Times(4)
+	p.EXPECT().Name().Return("yookassa").Times(4)
+	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(current, true, nil).Times(2)
+	p.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(&paymentprovider.ChargeResult{}, context.DeadlineExceeded).Times(2)
+	for i := 0; i < 2; i++ {
+		count, err := uc.ReconcileProcessingOrders(context.Background(), 1)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		require.Zero(t, count)
+	}
+	require.Equal(t, models.StatusProcessing, current.Status)
+	require.Nil(t, current.ProviderPaymentID)
+}
+
+func TestPaymentUsecase_ReconcileCreationRetryRestoresRedirect(t *testing.T) {
+	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	p := mock_pkg_payment_provider.NewMockProvider(t)
+	uc := newPaymentUsecase(t, repo, p)
+	current := order(models.StatusProcessing)
+	current.Provider, current.CreatedAt = "yookassa", time.Now().Add(-time.Hour)
+	final := *current
+	final.ProviderPaymentID, final.ConfirmationURL = ptr("provider-payment"), ptr("https://example.test/confirm")
+	repo.EXPECT().GetProcessingOrders(mock.Anything, 1).Return([]dto.PaymentOrderToReconcile{{OrderID: orderID, Provider: "yookassa"}}, nil).Once()
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Times(2)
+	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(&final, nil).Times(2)
+	p.EXPECT().Name().Return("yookassa").Times(2)
+	repo.EXPECT().StartPayment(mock.Anything, orderID).Return(current, true, nil).Once()
+	res := webhookResult(paymentprovider.StatusPending)
+	res.ConfirmationURL = *final.ConfirmationURL
+	p.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(res, nil).Once()
+	p.EXPECT().GetPaymentStatus(mock.Anything, "provider-payment").Return(res, nil).Once()
+	repo.EXPECT().RecordPendingPayment(mock.Anything, orderID, res.ExternalID, res.ProviderStatus, final.ConfirmationURL).Return(nil).Times(2)
+	count, err := uc.ReconcileProcessingOrders(context.Background(), 1)
+	require.NoError(t, err)
+	require.Zero(t, count)
+}
+
+func TestPaymentUsecase_ReconcileContinuesAfterTemporaryFailure(t *testing.T) {
+	uc, _, payments, p, _ := newUsecase(t)
+	secondID := uuid.New()
+	first, second := order(models.StatusProcessing), order(models.StatusProcessing)
+	first.Provider, first.ProviderPaymentID = "yookassa", ptr("first")
+	second.ID, second.Provider, second.ProviderPaymentID = secondID, "yookassa", ptr("second")
+	payments.EXPECT().GetProcessingOrders(mock.Anything, 2).Return([]dto.PaymentOrderToReconcile{{OrderID: orderID, Provider: "yookassa"}, {OrderID: secondID, Provider: "yookassa"}}, nil).Once()
+	p.EXPECT().Name().Return("yookassa").Twice()
+	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(first, nil).Once()
+	p.EXPECT().GetPaymentStatus(mock.Anything, "first").Return(&paymentprovider.ChargeResult{}, context.DeadlineExceeded).Once()
+	payments.EXPECT().GetOrderByID(mock.Anything, secondID).Return(second, nil).Times(2)
+	res := webhookResult(paymentprovider.StatusSucceeded)
+	res.PaymentOrderID, res.ExternalID = secondID, "second"
+	p.EXPECT().GetPaymentStatus(mock.Anything, "second").Return(res, nil).Once()
+	payments.EXPECT().ApplyPaymentWebhook(mock.Anything, mock.MatchedBy(func(e dto.VerifiedPaymentWebhook) bool { return e.Payment.OrderID == secondID })).Return(nil).Once()
+	count, err := uc.ReconcileProcessingOrders(context.Background(), 2)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Equal(t, 1, count)
 }

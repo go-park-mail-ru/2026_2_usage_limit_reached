@@ -16,8 +16,9 @@ const (
 )
 
 type ProvidersConfig struct {
-	Active   string         `mapstructure:"active"`
-	YooKassa YooKassaConfig `mapstructure:"yookassa"`
+	Active    string         `mapstructure:"active"`
+	YooKassa  YooKassaConfig `mapstructure:"yookassa"`
+	BatchSize int            `mapstructure:"batch_size"`
 }
 
 type YooKassaConfig struct {
@@ -30,7 +31,8 @@ type YooKassaConfig struct {
 
 func DefaultConfig() ProvidersConfig {
 	return ProvidersConfig{
-		Active: "mock",
+		Active:    "mock",
+		BatchSize: 100,
 		YooKassa: YooKassaConfig{
 			APIURL:  DefaultYooKassaAPIURL,
 			Timeout: DefaultYooKassaTimeout,
@@ -39,6 +41,10 @@ func DefaultConfig() ProvidersConfig {
 }
 
 func (c ProvidersConfig) Validate() error {
+	if c.BatchSize <= 0 {
+		return fmt.Errorf("monetization providers: batch_size must be positive, got %d", c.BatchSize)
+	}
+
 	switch c.Active {
 	case "", "mock":
 		return nil
@@ -133,6 +139,10 @@ type SavedPaymentMethod struct {
 
 type Provider interface {
 	Name() string
-	Charge(ctx context.Context, req ChargeRequest) (ChargeResult, error)
-	GetPaymentStatus(ctx context.Context, providerPaymentID string) (ChargeResult, error)
+	Charge(ctx context.Context, req ChargeRequest) (*ChargeResult, error)
+	GetPaymentStatus(ctx context.Context, providerPaymentID string) (*ChargeResult, error)
+}
+
+type PaymentFinder interface {
+	FindPayment(ctx context.Context, orderID uuid.UUID, createdAt time.Time, limit int) (*ChargeResult, error)
 }

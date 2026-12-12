@@ -416,7 +416,7 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
 	payments.EXPECT().StartPayment(mock.Anything, orderID).
 		Return(func() *models.PaymentOrder { o := order(models.StatusProcessing); o.SavePaymentMethod = true; return o }(), true, nil).Once()
-	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(&paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargeSucceeded, ExternalID: "subscription-payment",
 		AmountMinor: amountMinor, Currency: currency, CompletedAt: donationTime,
 	}, nil).Once()
@@ -538,7 +538,7 @@ func TestMonetizationUsecase_CreateSubscriptionCompensatesActivationFailure(t *t
 		Return(order(models.StatusPending), nil).Once()
 	payments.EXPECT().StartPayment(mock.Anything, orderID).
 		Return(order(models.StatusProcessing), true, nil).Once()
-	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(&paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargeSucceeded, ExternalID: "subscription-payment",
 		AmountMinor: amountMinor, Currency: currency, CompletedAt: donationTime,
 	}, nil).Once()
@@ -689,7 +689,7 @@ func TestMonetizationUsecase_CreateSubscription_Redirect(t *testing.T) {
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
 	payments.EXPECT().StartPayment(mock.Anything, orderID).Return(order(models.StatusProcessing), true, nil).Once()
 	externalID, link := "subscription-redirect", "https://example.test/confirm"
-	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
+	provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(&paymentprovider.ChargeResult{
 		Status: paymentprovider.ChargePending, ProviderStatus: "pending", ExternalID: externalID, ConfirmationURL: link,
 	}, nil).Once()
 	payments.EXPECT().RecordPendingPayment(mock.Anything, orderID, externalID, "pending", &link).Return(nil).Once()

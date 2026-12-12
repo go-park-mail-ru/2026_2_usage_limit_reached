@@ -48,22 +48,24 @@ func (_m *MockProvider) EXPECT() *MockProvider_Expecter {
 }
 
 // Charge provides a mock function for the type MockProvider
-func (_mock *MockProvider) Charge(ctx context.Context, req paymentprovider.ChargeRequest) (paymentprovider.ChargeResult, error) {
+func (_mock *MockProvider) Charge(ctx context.Context, req paymentprovider.ChargeRequest) (*paymentprovider.ChargeResult, error) {
 	ret := _mock.Called(ctx, req)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Charge")
 	}
 
-	var r0 paymentprovider.ChargeResult
+	var r0 *paymentprovider.ChargeResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, paymentprovider.ChargeRequest) (paymentprovider.ChargeResult, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, paymentprovider.ChargeRequest) (*paymentprovider.ChargeResult, error)); ok {
 		return returnFunc(ctx, req)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, paymentprovider.ChargeRequest) paymentprovider.ChargeResult); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, paymentprovider.ChargeRequest) *paymentprovider.ChargeResult); ok {
 		r0 = returnFunc(ctx, req)
 	} else {
-		r0 = ret.Get(0).(paymentprovider.ChargeResult)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*paymentprovider.ChargeResult)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, paymentprovider.ChargeRequest) error); ok {
 		r1 = returnFunc(ctx, req)
@@ -103,33 +105,35 @@ func (_c *MockProvider_Charge_Call) Run(run func(ctx context.Context, req paymen
 	return _c
 }
 
-func (_c *MockProvider_Charge_Call) Return(chargeResult paymentprovider.ChargeResult, err error) *MockProvider_Charge_Call {
+func (_c *MockProvider_Charge_Call) Return(chargeResult *paymentprovider.ChargeResult, err error) *MockProvider_Charge_Call {
 	_c.Call.Return(chargeResult, err)
 	return _c
 }
 
-func (_c *MockProvider_Charge_Call) RunAndReturn(run func(ctx context.Context, req paymentprovider.ChargeRequest) (paymentprovider.ChargeResult, error)) *MockProvider_Charge_Call {
+func (_c *MockProvider_Charge_Call) RunAndReturn(run func(ctx context.Context, req paymentprovider.ChargeRequest) (*paymentprovider.ChargeResult, error)) *MockProvider_Charge_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // GetPaymentStatus provides a mock function for the type MockProvider
-func (_mock *MockProvider) GetPaymentStatus(ctx context.Context, providerPaymentID string) (paymentprovider.ChargeResult, error) {
+func (_mock *MockProvider) GetPaymentStatus(ctx context.Context, providerPaymentID string) (*paymentprovider.ChargeResult, error) {
 	ret := _mock.Called(ctx, providerPaymentID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetPaymentStatus")
 	}
 
-	var r0 paymentprovider.ChargeResult
+	var r0 *paymentprovider.ChargeResult
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (paymentprovider.ChargeResult, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (*paymentprovider.ChargeResult, error)); ok {
 		return returnFunc(ctx, providerPaymentID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) paymentprovider.ChargeResult); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) *paymentprovider.ChargeResult); ok {
 		r0 = returnFunc(ctx, providerPaymentID)
 	} else {
-		r0 = ret.Get(0).(paymentprovider.ChargeResult)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*paymentprovider.ChargeResult)
+		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, providerPaymentID)
@@ -169,12 +173,12 @@ func (_c *MockProvider_GetPaymentStatus_Call) Run(run func(ctx context.Context, 
 	return _c
 }
 
-func (_c *MockProvider_GetPaymentStatus_Call) Return(chargeResult paymentprovider.ChargeResult, err error) *MockProvider_GetPaymentStatus_Call {
+func (_c *MockProvider_GetPaymentStatus_Call) Return(chargeResult *paymentprovider.ChargeResult, err error) *MockProvider_GetPaymentStatus_Call {
 	_c.Call.Return(chargeResult, err)
 	return _c
 }
 
-func (_c *MockProvider_GetPaymentStatus_Call) RunAndReturn(run func(ctx context.Context, providerPaymentID string) (paymentprovider.ChargeResult, error)) *MockProvider_GetPaymentStatus_Call {
+func (_c *MockProvider_GetPaymentStatus_Call) RunAndReturn(run func(ctx context.Context, providerPaymentID string) (*paymentprovider.ChargeResult, error)) *MockProvider_GetPaymentStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }

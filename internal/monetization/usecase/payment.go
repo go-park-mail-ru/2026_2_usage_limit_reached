@@ -165,7 +165,7 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (*dto
 	return uc.getPaymentResult(ctx, orderID)
 }
 
-func (uc *MonetizationUsecase) resultAfterChargeConflict(ctx context.Context, orderID uuid.UUID, res paymentProvider.ChargeResult, chargeErr error) (*dto.PaymentResult, error) {
+func (uc *MonetizationUsecase) resultAfterChargeConflict(ctx context.Context, orderID uuid.UUID, res *paymentProvider.ChargeResult, chargeErr error) (*dto.PaymentResult, error) {
 	latest, err := uc.paymentRepo.GetOrderByID(ctx, orderID)
 	if err != nil {
 		return nil, errors.Join(chargeErr, mapRepoError("get order after payment result conflict", err))
@@ -215,49 +215,124 @@ func isPaymentInitiationClosed(status models.PaymentOrderStatus) bool {
 }
 
 func (uc *MonetizationUsecase) ReconcileProcessingOrders(ctx context.Context, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, ErrValidation
+	}
+
 	orders, err := uc.paymentRepo.GetProcessingOrders(ctx, limit)
 	if err != nil {
 		return 0, mapRepoError("get processing orders", err)
 	}
 
 	reconciled := 0
-	var reconcileErrors []error
-
-	for _, order := range orders {
-		if order.Provider != uc.paymentProvider.Name() {
-			reconcileErrors = append(reconcileErrors, fmt.Errorf(
-				"reconcile order %s: unsupported provider %q",
-				order.OrderID,
-				order.Provider,
-			))
-			continue
+	var failures []error
+	for _, item := range orders {
+		if err := ctx.Err(); err != nil {
+			failures = append(failures, err)
+			break
 		}
-
-		res, err := uc.paymentProvider.GetPaymentStatus(ctx, order.ProviderPaymentID)
+		completed, err := uc.reconcilePayment(ctx, item, limit)
 		if err != nil {
-			reconcileErrors = append(
-				reconcileErrors,
-				fmt.Errorf("get payment status for order %s: %w", order.OrderID, err),
-			)
+			failures = append(failures, fmt.Errorf("reconcile order %s: %w", item.OrderID, err))
 			continue
 		}
-
-		if res.Status == paymentProvider.ChargePending {
-			continue
+		if completed {
+			reconciled++
 		}
+	}
+	return reconciled, errors.Join(failures...)
+}
 
-		if err := uc.applyChargeResult(ctx, order.OrderID, res); err != nil {
-			reconcileErrors = append(
-				reconcileErrors,
-				fmt.Errorf("reconcile order %s: %w", order.OrderID, err),
-			)
-			continue
-		}
-
-		reconciled++
+func (uc *MonetizationUsecase) reconcilePayment(ctx context.Context, item dto.PaymentOrderToReconcile, limit int) (bool, error) {
+	if item.Provider != uc.paymentProvider.Name() {
+		return false, ErrValidation
 	}
 
-	return reconciled, errors.Join(reconcileErrors...)
+	order, err := uc.paymentRepo.GetOrderByID(ctx, item.OrderID)
+	if err != nil {
+		return false, mapRepoError("get order for reconciliation", err)
+	}
+	if order == nil {
+		return false, errors.New("reconcile: repository returned empty order")
+	}
+	if order.Provider != item.Provider {
+		return false, ErrValidation
+	}
+	if order.Status != models.StatusProcessing && !(order.Status == models.StatusPaid && order.Purpose == models.PurposeSubscriptionPeriod) {
+		return false, nil
+	}
+
+	result, err := uc.getPaymentForReconciliation(ctx, order, limit)
+	if err != nil {
+		return false, fmt.Errorf("get provider payment for reconciliation: %w", err)
+	}
+
+	if order.Provider == "yookassa" {
+		if result.Status == paymentProvider.ChargeNotFound {
+			return false, errors.New("reconcile: payment not found; outcome remains unknown")
+		}
+		if result.ExternalID == "" || result.PaymentOrderID != order.ID || (order.ProviderPaymentID != nil && *order.ProviderPaymentID != result.ExternalID) {
+			return false, ErrConflict
+		}
+		if result.Status == paymentProvider.ChargePending {
+			if result.ProviderStatus == paymentProvider.StatusSucceeded ||
+				result.ProviderStatus == paymentProvider.StatusCanceled ||
+				result.ProviderStatus == "" ||
+				result.AmountMinor != order.ExpectedAmountMinor ||
+				result.Currency != order.Currency {
+				return false, ErrValidation
+			}
+			err := uc.applyChargeResult(ctx, order.ID, result)
+			if err != nil {
+				_, err = uc.resultAfterChargeConflict(ctx, order.ID, result, err)
+			}
+			return false, err
+		}
+
+		if err := validateYooKassaPayment(*result); err != nil {
+			return false, err
+		}
+		if err := uc.applyVerifiedYooKassaPayment(ctx, result); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	if result.Status == paymentProvider.ChargePending {
+		return false, nil
+	}
+	if err := uc.applyChargeResult(ctx, order.ID, result); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (uc *MonetizationUsecase) getPaymentForReconciliation(ctx context.Context, order *models.PaymentOrder, limit int) (*paymentProvider.ChargeResult, error) {
+	if order.ProviderPaymentID != nil {
+		res, err := uc.paymentProvider.GetPaymentStatus(ctx, *order.ProviderPaymentID)
+		return res, err
+	}
+	if time.Since(order.CreatedAt) >= providerIdempotencyRetention {
+		finder, ok := uc.paymentProvider.(paymentProvider.PaymentFinder)
+		if !ok {
+			return nil, errors.New("provider does not support payment search after idempotency expiration")
+		}
+		res, err := finder.FindPayment(ctx, order.ID, order.CreatedAt, limit) // Если прошло 24 часа от создания локального заказа, повторного POST нет, выполняем поиск по API провайдера
+		return res, err
+	}
+
+	if _, err := uc.Pay(ctx, order.ID); err != nil {
+		return nil, err
+	}
+
+	latest, err := uc.paymentRepo.GetOrderByID(ctx, order.ID)
+	if err != nil {
+		return nil, mapRepoError("get recovered order", err)
+	}
+	if latest == nil || latest.ProviderPaymentID == nil {
+		return nil, errors.New("payment ID remains unknown")
+	}
+
+	return uc.paymentProvider.GetPaymentStatus(ctx, *latest.ProviderPaymentID)
 }
 
 func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error) {
@@ -269,7 +344,7 @@ func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit in
 	return count, nil
 }
 
-func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uuid.UUID, res paymentProvider.ChargeResult) error {
+func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uuid.UUID, res *paymentProvider.ChargeResult) error {
 	providerStatus := res.ProviderStatus
 	if providerStatus == "" {
 		providerStatus = string(res.Status)
@@ -287,7 +362,7 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 		return nil
 
 	case paymentProvider.ChargeSucceeded:
-		_, err := uc.paymentRepo.CompleteSuccessfulPayment(ctx, paymentToComplete(orderID, res, providerStatus))
+		_, err := uc.paymentRepo.CompleteSuccessfulPayment(ctx, paymentToComplete(orderID, *res, providerStatus))
 		if err != nil {
 			return mapRepoError("complete payment", err)
 		}

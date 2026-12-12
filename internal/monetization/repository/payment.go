@@ -730,16 +730,38 @@ func (r *MonetizationRepository) recordPendingPayment(ctx context.Context, tx pg
 }
 
 func (r *MonetizationRepository) GetProcessingOrders(ctx context.Context, limit int) ([]dto.PaymentOrderToReconcile, error) {
+	if limit <= 0 {
+		return nil, models.ErrPaymentOrderValidation
+	}
 	const query = `
-		SELECT id, provider, provider_payment_id
-		FROM payment_order
-		WHERE status = 'processing'
-			AND provider_status <> 'succeeded'
-			AND provider_payment_id IS NOT NULL
-			AND updated_at < now() - interval '1 minute'
-		ORDER BY updated_at, id
-		LIMIT $1
-	`
+        WITH candidates AS (
+            SELECT po.id
+            FROM payment_order po
+            WHERE po.reconcile_after <= now()
+                AND (
+                    (
+                        po.status = 'processing' AND po.provider_status <> 'succeeded'
+                        AND po.updated_at < now() - interval '1 minute'
+                    )
+                    OR (
+                        po.status = 'paid' AND po.purpose = 'subscription_period'
+                        AND EXISTS (
+                            SELECT 1 FROM subscription_period sp
+                            WHERE sp.payment_order_id = po.id AND sp.activation_processed_at IS NULL
+                        )
+                        AND NOT EXISTS (SELECT 1 FROM refund WHERE payment_order_id = po.id)
+                    )
+                )
+            ORDER BY po.reconcile_after, po.id
+            LIMIT $1
+            FOR UPDATE OF po SKIP LOCKED
+        )
+        UPDATE payment_order po
+        SET reconcile_after = now() + interval '1 minute'
+        FROM candidates c
+        WHERE po.id = c.id
+        RETURNING po.id, po.provider, COALESCE(po.provider_payment_id, '')
+    `
 
 	r.logger.DebugContext(ctx, "executing query",
 		slog.String("op", "get processing orders"),
@@ -922,6 +944,7 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 			SELECT po.id
 			FROM payment_order po
 			WHERE po.status IN ('pending', 'processing')
+				AND (po.provider <> 'yookassa' OR po.status = 'pending')
 				AND po.expires_at IS NOT NULL
 				AND po.expires_at <= now()
 				AND po.provider_status <> 'succeeded'

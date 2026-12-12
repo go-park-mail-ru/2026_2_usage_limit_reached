@@ -6,7 +6,7 @@ monetization:
   grpc:
     port: "50052"
     shutdown_timeout: 5s
-  expiration_worker:
+  payment_worker:
     interval: 30s
     batch_size: 100
     processing_timeout: 10m

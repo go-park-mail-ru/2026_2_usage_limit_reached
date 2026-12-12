@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 )
@@ -85,34 +86,67 @@ func (c *Client) GetPayment(ctx context.Context, paymentID string) (*Payment, er
 	return c.do(req)
 }
 
+func (c *Client) ListPayments(ctx context.Context, since, until time.Time, cursor string) (*PaymentList, error) {
+	endpoint, err := url.Parse(c.endpoint("payments"))
+	if err != nil {
+		return nil, fmt.Errorf("yookassa client: list endpoint: %w", err)
+	}
+
+	query := endpoint.Query()
+	query.Set("created_at.gte", since.UTC().Format(time.RFC3339Nano))
+	query.Set("created_at.lte", until.UTC().Format(time.RFC3339Nano))
+	query.Set("limit", "100")
+	if cursor != "" {
+		query.Set("cursor", cursor)
+	}
+	endpoint.RawQuery = query.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("yookassa client: list request: %w", err)
+	}
+	var list PaymentList
+	if err := c.doJSON(req, &list); err != nil {
+		return nil, err
+	}
+	return &list, nil
+}
+
 func (c *Client) do(req *http.Request) (*Payment, error) {
+	var payment Payment
+	if err := c.doJSON(req, &payment); err != nil {
+		return nil, err
+	}
+	return &payment, nil
+}
+
+func (c *Client) doJSON(req *http.Request, target any) error {
 	req.SetBasicAuth(c.shopID, c.secretKey)
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("yookassa client: %s %s: %w", req.Method, req.URL.Path, err)
+		return fmt.Errorf("yookassa client: %s %s: %w", req.Method, req.URL.Path, err)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodySize+1))
 	if err != nil {
-		return nil, fmt.Errorf("yookassa client: read response: %w", err)
+		return fmt.Errorf("yookassa client: read response: %w", err)
 	}
 	if len(body) > maxResponseBodySize {
-		return nil, fmt.Errorf("yookassa client: response body exceeds %d bytes", maxResponseBodySize)
+		return fmt.Errorf("yookassa client: response body exceeds %d bytes", maxResponseBodySize)
 	}
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, newAPIError(resp.StatusCode, body)
+		return newAPIError(resp.StatusCode, body)
 	}
 
-	var payment Payment
-	if err := json.Unmarshal(body, &payment); err != nil {
-		return nil, fmt.Errorf("yookassa client: decode response: %w", err)
+	if err := json.Unmarshal(body, target); err != nil {
+		return fmt.Errorf("yookassa client: decode response: %w", err)
 	}
 
-	return &payment, nil
+	return nil
 }
 
 func (c *Client) endpoint(path ...string) string {

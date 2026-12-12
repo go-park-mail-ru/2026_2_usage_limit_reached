@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func webhookResult(status string) provider.ChargeResult {
-	result := provider.ChargeResult{PaymentOrderID: orderID, ExternalID: "provider-payment", ProviderStatus: status, AmountMinor: amountMinor, Currency: currency, CompletedAt: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
+func webhookResult(status string) *provider.ChargeResult {
+	result := &provider.ChargeResult{PaymentOrderID: orderID, ExternalID: "provider-payment", ProviderStatus: status, AmountMinor: amountMinor, Currency: currency, CompletedAt: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
 	switch status {
 	case provider.StatusSucceeded:
 		result.Status = provider.ChargeSucceeded
@@ -116,11 +116,11 @@ func TestUsecase_HandleYooKassaWebhook_RejectsUnverifiedResults(t *testing.T) {
 			uc, _, payments, p, _ := newUsecase(t)
 			res := webhookResult(provider.StatusSucceeded)
 			if tt.mutate != nil {
-				tt.mutate(&res)
+				tt.mutate(res)
 			}
 			p.EXPECT().Name().Return("yookassa").Once()
 			if tt.apiError {
-				p.EXPECT().GetPaymentStatus(mock.Anything, "provider-payment").Return(provider.ChargeResult{}, context.DeadlineExceeded).Once()
+				p.EXPECT().GetPaymentStatus(mock.Anything, "provider-payment").Return(&provider.ChargeResult{}, context.DeadlineExceeded).Once()
 			} else {
 				p.EXPECT().GetPaymentStatus(mock.Anything, "provider-payment").Return(res, nil).Once()
 			}

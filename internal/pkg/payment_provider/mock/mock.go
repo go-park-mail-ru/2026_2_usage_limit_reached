@@ -21,7 +21,7 @@ func NewMockProvider() *MockProvider {
 	}
 }
 
-func (m *MockProvider) Charge(_ context.Context, req provider.ChargeRequest) (provider.ChargeResult, error) {
+func (m *MockProvider) Charge(_ context.Context, req provider.ChargeRequest) (*provider.ChargeResult, error) {
 	result := provider.ChargeResult{
 		Status:      provider.ChargeSucceeded,
 		ExternalID:  "mock_" + req.PaymentOrderID.String(),
@@ -34,19 +34,19 @@ func (m *MockProvider) Charge(_ context.Context, req provider.ChargeRequest) (pr
 	m.payments[result.ExternalID] = result
 	m.mu.Unlock()
 
-	return result, nil
+	return &result, nil
 }
 
-func (m *MockProvider) GetPaymentStatus(_ context.Context, providerPaymentID string) (provider.ChargeResult, error) {
+func (m *MockProvider) GetPaymentStatus(_ context.Context, providerPaymentID string) (*provider.ChargeResult, error) {
 	m.mu.RLock()
 	result, ok := m.payments[providerPaymentID]
 	m.mu.RUnlock()
 
 	if !ok {
-		return provider.ChargeResult{Status: provider.ChargeNotFound}, nil
+		return &provider.ChargeResult{Status: provider.ChargeNotFound}, nil
 	}
 
-	return result, nil
+	return &result, nil
 }
 
 func (m *MockProvider) Name() string {

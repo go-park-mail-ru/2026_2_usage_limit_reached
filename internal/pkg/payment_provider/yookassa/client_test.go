@@ -308,3 +308,97 @@ func TestProviderPaymentMetadata(t *testing.T) {
 		})
 	}
 }
+
+func TestProviderFindPayment(t *testing.T) {
+	for _, tt := range []struct {
+		name                                                                 string
+		missing, duplicate, repeatedCursor, apiError, invalidJSON, oversized bool
+	}{
+		{name: "finds metadata on next page and verifies current payment"},
+		{name: "no match remains unknown", missing: true},
+		{name: "multiple payments for one order require investigation", duplicate: true},
+		{name: "cyclic pagination is rejected", repeatedCursor: true},
+		{name: "API error", apiError: true},
+		{name: "invalid JSON", invalidJSON: true},
+		{name: "oversized list", oversized: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			id, created := uuid.New(), time.Now().Add(-48*time.Hour).UTC()
+			var listCalls, getCalls atomic.Int32
+			client := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, http.MethodGet, r.Method)
+				require.Empty(t, r.Header.Get("Idempotence-Key"))
+				shop, key, ok := r.BasicAuth()
+				require.True(t, ok)
+				require.Equal(t, "test-shop", shop)
+				require.Equal(t, "test-secret", key)
+				if r.URL.Path != "/v3/payments" {
+					getCalls.Add(1)
+					require.Equal(t, "/v3/payments/recovered", r.URL.Path)
+					require.NoError(t, json.NewEncoder(w).Encode(Payment{ID: "recovered", Status: paymentprovider.StatusPending, Amount: Amount{Value: "250.00", Currency: "RUB"}, Metadata: map[string]string{"payment_order_id": id.String()}}))
+					return
+				}
+				listCalls.Add(1)
+				require.Equal(t, "100", r.URL.Query().Get("limit"))
+				require.Equal(t, created.Add(-time.Minute).Format(time.RFC3339Nano), r.URL.Query().Get("created_at.gte"))
+				until, err := time.Parse(time.RFC3339Nano, r.URL.Query().Get("created_at.lte"))
+				require.NoError(t, err)
+				require.WithinDuration(t, time.Now(), until, time.Second)
+				if tt.apiError {
+					w.WriteHeader(503)
+					_, _ = w.Write([]byte(`{"code":"internal_server_error"}`))
+					return
+				}
+				if tt.invalidJSON {
+					_, _ = w.Write([]byte(`{`))
+					return
+				}
+				if tt.oversized {
+					_, _ = w.Write([]byte(strings.Repeat("x", maxResponseBodySize+1)))
+					return
+				}
+				list := PaymentList{}
+				if r.URL.Query().Get("cursor") == "" {
+					list.NextCursor = "next/+?"
+					list.Items = []Payment{{ID: "other", Metadata: map[string]string{"payment_order_id": uuid.NewString()}}}
+					if tt.duplicate {
+						list.Items = append(list.Items, Payment{ID: "duplicate", Metadata: map[string]string{"payment_order_id": id.String()}})
+					}
+				} else {
+					require.Equal(t, "next/+?", r.URL.Query().Get("cursor"))
+					if !tt.missing {
+						list.Items = []Payment{{ID: "recovered", Metadata: map[string]string{"payment_order_id": id.String()}}}
+					}
+					if tt.repeatedCursor {
+						list.NextCursor = "next/+?"
+					}
+				}
+				require.NoError(t, json.NewEncoder(w).Encode(list))
+			}, time.Second)
+			res, err := NewProvider(client, "https://example.test/return").FindPayment(context.Background(), id, created, 100)
+			if tt.duplicate || tt.repeatedCursor || tt.apiError || tt.invalidJSON || tt.oversized {
+				require.Error(t, err)
+				require.Zero(t, getCalls.Load())
+			} else if tt.missing {
+				require.NoError(t, err)
+				require.Equal(t, paymentprovider.ChargeNotFound, res.Status)
+				require.Zero(t, getCalls.Load())
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, "recovered", res.ExternalID)
+				require.Equal(t, id, res.PaymentOrderID)
+				require.Equal(t, int32(1), getCalls.Load())
+			}
+		})
+	}
+}
+
+func TestProviderFindPaymentCancellation(t *testing.T) {
+	client := testClient(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, 20*time.Millisecond)
+	_, err := NewProvider(client, "https://example.test/return").FindPayment(context.Background(), uuid.New(), time.Now().Add(-48*time.Hour), 100)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = NewProvider(client, "https://example.test/return").FindPayment(ctx, uuid.New(), time.Now(), 100)
+	require.ErrorIs(t, err, context.Canceled)
+}

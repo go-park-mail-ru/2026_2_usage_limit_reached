@@ -142,6 +142,9 @@ func (r *MonetizationRepository) UpdateRefund(ctx context.Context, update dto.Re
 		if result.RowsAffected() != 1 {
 			return models.ErrPaymentOperationConflict
 		}
+		if nextStatus == models.RefundFailed {
+			return restoreAuthorRefund(ctx, tx, update.RefundID)
+		}
 		return nil
 	})
 	if err != nil {

@@ -137,6 +137,8 @@ type SavedPaymentMethod struct {
 	CardExpiryYear  *int16
 }
 
+var ErrSearchInProgress = errors.New("provider search continues on the next page")
+
 type Provider interface {
 	Name() string
 	Charge(ctx context.Context, req ChargeRequest) (*ChargeResult, error)

@@ -48,6 +48,143 @@ func (_m *MockMonetizationUsecase) EXPECT() *MockMonetizationUsecase_Expecter {
 	return &MockMonetizationUsecase_Expecter{mock: &_m.Mock}
 }
 
+// BindPayoutMethod provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) BindPayoutMethod(ctx context.Context, authorID uuid.UUID, req dto.BindPayoutMethodRequest) error {
+	ret := _mock.Called(ctx, authorID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for BindPayoutMethod")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.BindPayoutMethodRequest) error); ok {
+		r0 = returnFunc(ctx, authorID, req)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockMonetizationUsecase_BindPayoutMethod_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BindPayoutMethod'
+type MockMonetizationUsecase_BindPayoutMethod_Call struct {
+	*mock.Call
+}
+
+// BindPayoutMethod is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - req dto.BindPayoutMethodRequest
+func (_e *MockMonetizationUsecase_Expecter) BindPayoutMethod(ctx any, authorID any, req any) *MockMonetizationUsecase_BindPayoutMethod_Call {
+	return &MockMonetizationUsecase_BindPayoutMethod_Call{Call: _e.mock.On("BindPayoutMethod", ctx, authorID, req)}
+}
+
+func (_c *MockMonetizationUsecase_BindPayoutMethod_Call) Run(run func(ctx context.Context, authorID uuid.UUID, req dto.BindPayoutMethodRequest)) *MockMonetizationUsecase_BindPayoutMethod_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.BindPayoutMethodRequest
+		if args[2] != nil {
+			arg2 = args[2].(dto.BindPayoutMethodRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_BindPayoutMethod_Call) Return(err error) *MockMonetizationUsecase_BindPayoutMethod_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_BindPayoutMethod_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, req dto.BindPayoutMethodRequest) error) *MockMonetizationUsecase_BindPayoutMethod_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateAuthorPayout provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) CreateAuthorPayout(ctx context.Context, authorID uuid.UUID, req dto.CreatePayoutRequest) (*dto.PayoutResponse, error) {
+	ret := _mock.Called(ctx, authorID, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateAuthorPayout")
+	}
+
+	var r0 *dto.PayoutResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreatePayoutRequest) (*dto.PayoutResponse, error)); ok {
+		return returnFunc(ctx, authorID, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.CreatePayoutRequest) *dto.PayoutResponse); ok {
+		r0 = returnFunc(ctx, authorID, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.PayoutResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.CreatePayoutRequest) error); ok {
+		r1 = returnFunc(ctx, authorID, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_CreateAuthorPayout_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateAuthorPayout'
+type MockMonetizationUsecase_CreateAuthorPayout_Call struct {
+	*mock.Call
+}
+
+// CreateAuthorPayout is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - req dto.CreatePayoutRequest
+func (_e *MockMonetizationUsecase_Expecter) CreateAuthorPayout(ctx any, authorID any, req any) *MockMonetizationUsecase_CreateAuthorPayout_Call {
+	return &MockMonetizationUsecase_CreateAuthorPayout_Call{Call: _e.mock.On("CreateAuthorPayout", ctx, authorID, req)}
+}
+
+func (_c *MockMonetizationUsecase_CreateAuthorPayout_Call) Run(run func(ctx context.Context, authorID uuid.UUID, req dto.CreatePayoutRequest)) *MockMonetizationUsecase_CreateAuthorPayout_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.CreatePayoutRequest
+		if args[2] != nil {
+			arg2 = args[2].(dto.CreatePayoutRequest)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_CreateAuthorPayout_Call) Return(payoutResponse *dto.PayoutResponse, err error) *MockMonetizationUsecase_CreateAuthorPayout_Call {
+	_c.Call.Return(payoutResponse, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_CreateAuthorPayout_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, req dto.CreatePayoutRequest) (*dto.PayoutResponse, error)) *MockMonetizationUsecase_CreateAuthorPayout_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateSubscription provides a mock function for the type MockMonetizationUsecase
 func (_mock *MockMonetizationUsecase) CreateSubscription(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.SubscriptionPurchaseResult, error) {
 	ret := _mock.Called(ctx, readerID, req)
@@ -270,6 +407,148 @@ func (_c *MockMonetizationUsecase_Donate_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// GetAuthorBalance provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) GetAuthorBalance(ctx context.Context, authorID uuid.UUID) (*dto.AuthorBalance, error) {
+	ret := _mock.Called(ctx, authorID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAuthorBalance")
+	}
+
+	var r0 *dto.AuthorBalance
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.AuthorBalance, error)); ok {
+		return returnFunc(ctx, authorID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.AuthorBalance); ok {
+		r0 = returnFunc(ctx, authorID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.AuthorBalance)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, authorID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_GetAuthorBalance_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAuthorBalance'
+type MockMonetizationUsecase_GetAuthorBalance_Call struct {
+	*mock.Call
+}
+
+// GetAuthorBalance is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+func (_e *MockMonetizationUsecase_Expecter) GetAuthorBalance(ctx any, authorID any) *MockMonetizationUsecase_GetAuthorBalance_Call {
+	return &MockMonetizationUsecase_GetAuthorBalance_Call{Call: _e.mock.On("GetAuthorBalance", ctx, authorID)}
+}
+
+func (_c *MockMonetizationUsecase_GetAuthorBalance_Call) Run(run func(ctx context.Context, authorID uuid.UUID)) *MockMonetizationUsecase_GetAuthorBalance_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetAuthorBalance_Call) Return(authorBalance *dto.AuthorBalance, err error) *MockMonetizationUsecase_GetAuthorBalance_Call {
+	_c.Call.Return(authorBalance, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetAuthorBalance_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID) (*dto.AuthorBalance, error)) *MockMonetizationUsecase_GetAuthorBalance_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAuthorPayouts provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) GetAuthorPayouts(ctx context.Context, authorID uuid.UUID, limit int) (*dto.PayoutListResponse, error) {
+	ret := _mock.Called(ctx, authorID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAuthorPayouts")
+	}
+
+	var r0 *dto.PayoutListResponse
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int) (*dto.PayoutListResponse, error)); ok {
+		return returnFunc(ctx, authorID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int) *dto.PayoutListResponse); ok {
+		r0 = returnFunc(ctx, authorID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.PayoutListResponse)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, authorID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_GetAuthorPayouts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAuthorPayouts'
+type MockMonetizationUsecase_GetAuthorPayouts_Call struct {
+	*mock.Call
+}
+
+// GetAuthorPayouts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - limit int
+func (_e *MockMonetizationUsecase_Expecter) GetAuthorPayouts(ctx any, authorID any, limit any) *MockMonetizationUsecase_GetAuthorPayouts_Call {
+	return &MockMonetizationUsecase_GetAuthorPayouts_Call{Call: _e.mock.On("GetAuthorPayouts", ctx, authorID, limit)}
+}
+
+func (_c *MockMonetizationUsecase_GetAuthorPayouts_Call) Run(run func(ctx context.Context, authorID uuid.UUID, limit int)) *MockMonetizationUsecase_GetAuthorPayouts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetAuthorPayouts_Call) Return(payoutListResponse *dto.PayoutListResponse, err error) *MockMonetizationUsecase_GetAuthorPayouts_Call {
+	_c.Call.Return(payoutListResponse, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetAuthorPayouts_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, limit int) (*dto.PayoutListResponse, error)) *MockMonetizationUsecase_GetAuthorPayouts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetMySubscriptionTiers provides a mock function for the type MockMonetizationUsecase
 func (_mock *MockMonetizationUsecase) GetMySubscriptionTiers(ctx context.Context, authorID uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error) {
 	ret := _mock.Called(ctx, authorID, cursor, limit)
@@ -420,6 +699,74 @@ func (_c *MockMonetizationUsecase_GetPayment_Call) Return(paymentResult *dto.Pay
 }
 
 func (_c *MockMonetizationUsecase_GetPayment_Call) RunAndReturn(run func(ctx context.Context, payerID uuid.UUID, orderID uuid.UUID) (*dto.PaymentResult, error)) *MockMonetizationUsecase_GetPayment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPayoutSettings provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) GetPayoutSettings(ctx context.Context, authorID uuid.UUID) (*dto.PayoutSettings, error) {
+	ret := _mock.Called(ctx, authorID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPayoutSettings")
+	}
+
+	var r0 *dto.PayoutSettings
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*dto.PayoutSettings, error)); ok {
+		return returnFunc(ctx, authorID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *dto.PayoutSettings); ok {
+		r0 = returnFunc(ctx, authorID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.PayoutSettings)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, authorID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_GetPayoutSettings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPayoutSettings'
+type MockMonetizationUsecase_GetPayoutSettings_Call struct {
+	*mock.Call
+}
+
+// GetPayoutSettings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+func (_e *MockMonetizationUsecase_Expecter) GetPayoutSettings(ctx any, authorID any) *MockMonetizationUsecase_GetPayoutSettings_Call {
+	return &MockMonetizationUsecase_GetPayoutSettings_Call{Call: _e.mock.On("GetPayoutSettings", ctx, authorID)}
+}
+
+func (_c *MockMonetizationUsecase_GetPayoutSettings_Call) Run(run func(ctx context.Context, authorID uuid.UUID)) *MockMonetizationUsecase_GetPayoutSettings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetPayoutSettings_Call) Return(payoutSettings *dto.PayoutSettings, err error) *MockMonetizationUsecase_GetPayoutSettings_Call {
+	_c.Call.Return(payoutSettings, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetPayoutSettings_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID) (*dto.PayoutSettings, error)) *MockMonetizationUsecase_GetPayoutSettings_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -735,6 +1082,63 @@ func (_c *MockMonetizationUsecase_HandleYooKassaWebhook_Call) Return(err error) 
 }
 
 func (_c *MockMonetizationUsecase_HandleYooKassaWebhook_Call) RunAndReturn(run func(ctx context.Context, eventKind string, paymentID string) error) *MockMonetizationUsecase_HandleYooKassaWebhook_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RevokePayoutMethod provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) RevokePayoutMethod(ctx context.Context, authorID uuid.UUID) error {
+	ret := _mock.Called(ctx, authorID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevokePayoutMethod")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, authorID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockMonetizationUsecase_RevokePayoutMethod_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevokePayoutMethod'
+type MockMonetizationUsecase_RevokePayoutMethod_Call struct {
+	*mock.Call
+}
+
+// RevokePayoutMethod is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+func (_e *MockMonetizationUsecase_Expecter) RevokePayoutMethod(ctx any, authorID any) *MockMonetizationUsecase_RevokePayoutMethod_Call {
+	return &MockMonetizationUsecase_RevokePayoutMethod_Call{Call: _e.mock.On("RevokePayoutMethod", ctx, authorID)}
+}
+
+func (_c *MockMonetizationUsecase_RevokePayoutMethod_Call) Run(run func(ctx context.Context, authorID uuid.UUID)) *MockMonetizationUsecase_RevokePayoutMethod_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_RevokePayoutMethod_Call) Return(err error) *MockMonetizationUsecase_RevokePayoutMethod_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_RevokePayoutMethod_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID) error) *MockMonetizationUsecase_RevokePayoutMethod_Call {
 	_c.Call.Return(run)
 	return _c
 }

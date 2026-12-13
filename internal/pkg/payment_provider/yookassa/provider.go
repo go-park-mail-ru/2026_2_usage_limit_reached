@@ -227,44 +227,27 @@ func (p *Provider) FindPayment(ctx context.Context, orderID uuid.UUID, createdAt
 		return nil, errors.New("yookassa provider: missing order search parameters")
 	}
 
-	if timeout := p.client.httpClient.Timeout; timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
-	}
-
-	until := time.Now().UTC()
 	since := createdAt.Add(-time.Minute)
-
-	var cursor, paymentID string
-	seen := make(map[string]bool)
-	for range limit {
-		list, err := p.client.ListPayments(ctx, since, until, cursor)
-		if err != nil {
-			return nil, err
-		}
-		for _, item := range list.Items {
-			if item.Metadata["payment_order_id"] != orderID.String() {
-				continue
+	return findObject(ctx, p.client, "payments", orderID, limit,
+		func(ctx context.Context, until time.Time, cursor string) ([]string, string, error) {
+			list, err := p.client.ListPayments(ctx, since, until, cursor)
+			if err != nil {
+				return nil, "", err
 			}
-			if item.ID == "" || (paymentID != "" && paymentID != item.ID) {
-				return nil, errors.New("yookassa provider: ambiguous payment search result")
-			}
-			paymentID = item.ID
-		}
+			var matches []string
+			for _, item := range list.Items {
+				if item.Metadata["payment_order_id"] == orderID.String() {
 
-		if list.NextCursor == "" {
-			if paymentID == "" {
+					matches = append(matches, item.ID)
+				}
+			}
+			return matches, list.NextCursor, nil
+		},
+		func(ctx context.Context, match string) (*paymentprovider.ChargeResult, error) {
+			if match == "" {
 				return &paymentprovider.ChargeResult{Status: paymentprovider.ChargeNotFound, ProviderStatus: paymentprovider.StatusNotFound}, nil
 			}
-			return p.GetPaymentStatus(ctx, paymentID)
-		}
-
-		if seen[list.NextCursor] {
-			return nil, errors.New("yookassa provider: repeated payment search cursor")
-		}
-		seen[list.NextCursor] = true
-		cursor = list.NextCursor
-	}
-	return nil, errors.New("yookassa provider: payment search page limit exceeded")
+			return p.GetPaymentStatus(ctx, match)
+		},
+	)
 }

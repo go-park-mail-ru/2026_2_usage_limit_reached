@@ -31,9 +31,11 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 	)
 
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		var created bool
-		var err error
-		order, created, err = createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
+		var (
+			created bool
+			err     error
+		)
+		order, created, err = r.createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
 			PayerID:             req.DonorID,
 			RequestKey:          req.RequestKey,
 			Purpose:             string(models.PurposeDonation),
@@ -48,6 +50,7 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 		if err != nil {
 			return err
 		}
+
 		if !created {
 			if err := validateExistingDonationOrder(order, req); err != nil {
 				return err
@@ -63,9 +66,8 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 			ON CONFLICT (payment_order_id) DO NOTHING
 			RETURNING created_at, updated_at
 		`
-		err = tx.QueryRow(ctx, insertDonation,
-			order.ID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
-		).Scan(&donation.CreatedAt, &donation.UpdatedAt)
+		err = tx.QueryRow(ctx, insertDonation, order.ID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous).
+			Scan(&donation.CreatedAt, &donation.UpdatedAt)
 		if err == nil {
 			return nil
 		}

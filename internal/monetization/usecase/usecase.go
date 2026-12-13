@@ -9,6 +9,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	paymentProvider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/google/uuid"
 )
@@ -38,8 +39,6 @@ type MonetizationRepository interface {
 	ActivateSubscription(ctx context.Context, paymentOrderID uuid.UUID) (*models.CurrentSubscription, error)
 	FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error
 	CancelSubscription(ctx context.Context, subscriptionID uuid.UUID) error
-	CreateOrUpdatePaymentMethod(ctx context.Context, userID uuid.UUID, provider string, info dto.PaymentMethodInfo) (*models.PaymentMethod, error)
-	GetPaymentMethodsByUser(ctx context.Context, userID uuid.UUID) ([]*models.PaymentMethod, error)
 	GetPaymentMethodByIDForUser(ctx context.Context, userID, paymentMethodID uuid.UUID) (*models.PaymentMethod, error)
 	GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error)
 	GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)
@@ -71,7 +70,6 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrSubscriptionPostAccessChanged, ErrConflict},
 	{models.ErrSelfSubscription, ErrForbidden},
 	{models.ErrSubscriptionPaymentFailed, ErrConflict},
-	{models.ErrIdempotencyKeyReused, ErrConflict},
 	{models.ErrSubscriptionTierNotFound, ErrNotFound},
 	{models.ErrSubscriptionTargetNotFound, ErrNotFound},
 	{models.ErrSubscriptionTierValidation, ErrValidation},
@@ -87,6 +85,9 @@ func mapRepoError(op string, err error) error {
 }
 
 type MonetizationUsecase struct {
+	payoutRepo      PayoutRepository
+	payoutProvider  payoutprovider.Provider
+	payoutConfig    payoutprovider.Config
 	repo            MonetizationRepository
 	paymentRepo     PaymentRepository
 	paymentProvider paymentProvider.Provider

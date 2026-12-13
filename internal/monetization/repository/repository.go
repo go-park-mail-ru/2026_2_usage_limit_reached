@@ -7,14 +7,16 @@ import (
 )
 
 type MonetizationRepository struct {
-	pool   postgres.DB
-	logger *slog.Logger
+	commissionBPS int
+	pool          postgres.DB
+	logger        *slog.Logger
 }
 
-func NewMonetizationRepository(db *postgres.DBClient, logger *slog.Logger) *MonetizationRepository {
+func NewMonetizationRepository(db *postgres.DBClient, logger *slog.Logger, commissionBPS int) *MonetizationRepository {
 	return &MonetizationRepository{
-		pool:   db.Pool,
-		logger: logger,
+		pool:          db.Pool,
+		commissionBPS: commissionBPS,
+		logger:        logger,
 	}
 }
 

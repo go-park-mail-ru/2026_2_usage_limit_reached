@@ -23,6 +23,12 @@ const (
 )
 
 type MonetizationUsecase interface {
+	GetAuthorBalance(ctx context.Context, authorID uuid.UUID) (*dto.AuthorBalance, error)
+	CreateAuthorPayout(ctx context.Context, authorID uuid.UUID, req dto.CreatePayoutRequest) (*dto.PayoutResponse, error)
+	GetPayoutSettings(ctx context.Context, authorID uuid.UUID) (*dto.PayoutSettings, error)
+	BindPayoutMethod(ctx context.Context, authorID uuid.UUID, req dto.BindPayoutMethodRequest) error
+	RevokePayoutMethod(ctx context.Context, authorID uuid.UUID) error
+	GetAuthorPayouts(ctx context.Context, authorID uuid.UUID, limit int) (*dto.PayoutListResponse, error)
 	HandleYooKassaWebhook(ctx context.Context, eventKind, paymentID string) error
 	GetPayment(ctx context.Context, payerID, orderID uuid.UUID) (*dto.PaymentResult, error)
 
@@ -41,6 +47,10 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	logError(ctx, logger, action, err)
 
 	switch {
+	case errors.Is(err, dto.ErrInsufficientBalance):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "insufficient_balance"})
+	case errors.Is(err, dto.ErrPayoutMethodRequired):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "payout_method_required"})
 	case errors.Is(err, dto.ErrInvalidTierName):
 		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_name"})
 	case errors.Is(err, models.ErrSubscriptionTierNameTaken):

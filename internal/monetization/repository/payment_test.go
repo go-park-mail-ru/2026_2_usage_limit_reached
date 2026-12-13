@@ -141,7 +141,7 @@ func repoOrderRowForRequest(req dto.CreateDonationWithPayment, expiresAt *time.T
 
 func TestMonetizationRepository_New(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	repo := NewMonetizationRepository(&postgres.DBClient{}, logger)
+	repo := NewMonetizationRepository(&postgres.DBClient{}, logger, 0)
 
 	require.NotNil(t, repo)
 	require.Same(t, logger, repo.logger)
@@ -170,7 +170,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_Atomic(t *testing.T) {
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
 		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, req.ExpiresAt,
-	).WillReturnRows(repoOrderRowForRequest(req, req.ExpiresAt))
+		0).WillReturnRows(repoOrderRowForRequest(req, req.ExpiresAt))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
 	).WillReturnRows(pgxmock.NewRows([]string{"created_at", "updated_at"}).AddRow(repoTestTime, repoTestTime))
@@ -201,7 +201,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_RollsBackOnDonationFai
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
 		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, (*time.Time)(nil),
-	).WillReturnRows(repoOrderRowForRequest(req, nil))
+		0).WillReturnRows(repoOrderRowForRequest(req, nil))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
 	).WillReturnError(repoTestDBErr)
@@ -229,7 +229,7 @@ func TestMonetizationRepository_CreateDonationWithPayment_IdempotentRetry(t *tes
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
 		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, (*time.Time)(nil),
-	).WillReturnError(pgx.ErrNoRows)
+		0).WillReturnError(pgx.ErrNoRows)
 	pool.ExpectQuery("FROM payment_order").WithArgs(req.DonorID, req.RequestKey).
 		WillReturnRows(repoOrderRowForRequest(req, nil))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
@@ -390,6 +390,7 @@ func TestMonetizationRepository_CompleteSuccessfulPayment(t *testing.T) {
 	pool.ExpectExec("UPDATE payment_order").WithArgs(
 		repoTestOrderID, int64(15000), "RUB",
 	).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	expectAuthorIncome(pool, repoTestOrderID, 15000)
 	repoExpectCommit(pool)
 
 	requireRefund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{
@@ -599,6 +600,7 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_AmountMismatch(t *test
 			pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID, repoTestExternalID, "succeeded", tt.amount, tt.currency, repoTestTime).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 			pool.ExpectExec("UPDATE payment_order SET status = 'failed'").WithArgs(repoTestOrderID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 			pool.ExpectExec("INSERT INTO refund").WithArgs(repoTestOrderID, reasonAmountMismatch).WillReturnResult(pgxmock.NewResult("INSERT", 1))
+			expectNoAuthorRefund(pool, repoTestOrderID)
 			repoExpectCommit(pool)
 			refund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{
 				OrderID: repoTestOrderID, ProviderPaymentID: repoTestExternalID, ProviderStatus: "succeeded", ChargedAmountMinor: tt.amount, ChargedCurrency: tt.currency, CompletedAt: repoTestTime,
@@ -687,6 +689,9 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 			} else {
 				if !tt.duplicate {
 					pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				}
+				if tt.purpose == models.PurposeDonation {
+					expectAuthorIncome(pool, repoTestOrderID, 15000)
 				}
 				repoExpectCommit(pool)
 			}

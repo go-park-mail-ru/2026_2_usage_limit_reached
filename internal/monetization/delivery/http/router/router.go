@@ -24,13 +24,30 @@ type PaymentHandler interface {
 	GetPayment(w http.ResponseWriter, r *http.Request)
 }
 
+type PayoutHandler interface {
+	GetAuthorBalance(w http.ResponseWriter, r *http.Request)
+	CreateAuthorPayout(w http.ResponseWriter, r *http.Request)
+	GetPayoutSettings(w http.ResponseWriter, r *http.Request)
+	BindPayoutMethod(w http.ResponseWriter, r *http.Request)
+	RevokePayoutMethod(w http.ResponseWriter, r *http.Request)
+	GetAuthorPayouts(w http.ResponseWriter, r *http.Request)
+}
+
 type Router struct {
+	Payout       PayoutHandler
 	Payment      PaymentHandler
 	Donation     DonationHandler
 	Subscription SubscriptionHandler
 }
 
 func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
+	private.HandleFunc("/profile/me/balance", deps.Payout.GetAuthorBalance).Methods(http.MethodGet, http.MethodOptions)
+	private.HandleFunc("/profile/me/payouts", deps.Payout.CreateAuthorPayout).Methods(http.MethodPost, http.MethodOptions)
+	private.HandleFunc("/profile/me/payout-settings", deps.Payout.GetPayoutSettings).Methods(http.MethodGet, http.MethodOptions)
+	private.HandleFunc("/profile/me/payout-method", deps.Payout.BindPayoutMethod).Methods(http.MethodPut, http.MethodOptions)
+	private.HandleFunc("/profile/me/payout-method", deps.Payout.RevokePayoutMethod).Methods(http.MethodDelete, http.MethodOptions)
+	private.HandleFunc("/profile/me/payouts", deps.Payout.GetAuthorPayouts).Methods(http.MethodGet, http.MethodOptions)
+
 	private.HandleFunc("/payments/{payment_order_id}", deps.Payment.GetPayment).Methods(http.MethodGet, http.MethodOptions)
 
 	private.HandleFunc("/authors/{author_id}/donations", deps.Donation.SendDonation).Methods(http.MethodPost, http.MethodOptions)

@@ -22,6 +22,7 @@ func (r *MonetizationRepository) CreateSubscriptionRenewalOrders(ctx context.Con
 	if limit <= 0 {
 		return nil, models.ErrPaymentOrderValidation
 	}
+
 	var renewals []dto.SubscriptionRenewal
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		var err error
@@ -29,6 +30,7 @@ func (r *MonetizationRepository) CreateSubscriptionRenewalOrders(ctx context.Con
 		if err != nil {
 			return err
 		}
+
 		var cursor *renewalPeriod
 		for len(renewals) < limit {
 			periods, err := lockDueRenewalPeriods(ctx, tx, cursor, limit-len(renewals))
@@ -39,7 +41,7 @@ func (r *MonetizationRepository) CreateSubscriptionRenewalOrders(ctx context.Con
 				break
 			}
 			for _, period := range periods {
-				renewal, err := prepareSubscriptionRenewal(ctx, tx, provider, period)
+				renewal, err := r.prepareSubscriptionRenewal(ctx, tx, provider, period)
 				if err != nil {
 					return err
 				}
@@ -77,6 +79,7 @@ func getRenewalsAwaitingActivation(ctx context.Context, tx pgx.Tx, provider stri
 		return nil, fmt.Errorf("select paid renewals awaiting activation: %w", err)
 	}
 	defer rows.Close()
+
 	var renewals []dto.SubscriptionRenewal
 	for rows.Next() {
 		renewal := dto.SubscriptionRenewal{Paid: true}
@@ -115,16 +118,20 @@ func lockDueRenewalPeriods(ctx context.Context, tx pgx.Tx, cursor *renewalPeriod
 		LIMIT $3
 		FOR UPDATE OF s SKIP LOCKED
 	`
-	var afterEnd *time.Time
-	var afterID uuid.UUID
+	var (
+		afterEnd *time.Time
+		afterID  uuid.UUID
+	)
 	if cursor != nil {
 		afterEnd, afterID = &cursor.periodEnd, cursor.subscriptionID
 	}
+
 	rows, err := tx.Query(ctx, query, afterEnd, afterID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("lock due subscription periods: %w", err)
 	}
 	defer rows.Close()
+
 	var periods []renewalPeriod
 	for rows.Next() {
 		var period renewalPeriod
@@ -139,7 +146,7 @@ func lockDueRenewalPeriods(ctx context.Context, tx pgx.Tx, cursor *renewalPeriod
 	return periods, nil
 }
 
-func prepareSubscriptionRenewal(ctx context.Context, tx pgx.Tx, provider string, period renewalPeriod) (*dto.SubscriptionRenewal, error) {
+func (r *MonetizationRepository) prepareSubscriptionRenewal(ctx context.Context, tx pgx.Tx, provider string, period renewalPeriod) (*dto.SubscriptionRenewal, error) {
 	const termsQuery = `
 		SELECT s.user_id, s.billing_plan_id, s.payment_method_id, bp.amount_minor, bp.currency, st.author_id
 		FROM subscription s
@@ -149,9 +156,12 @@ func prepareSubscriptionRenewal(ctx context.Context, tx pgx.Tx, provider string,
 			AND pm.user_id = s.user_id AND pm.provider = $2 AND pm.disabled_at IS NULL
 		WHERE s.id = $1 AND bp.interval_unit = 'day' AND bp.interval_count = 30 AND bp.currency = 'RUB' AND st.retired_at IS NULL
 	`
-	var payerID, planID, methodID, authorID uuid.UUID
-	var amountMinor int64
-	var currency string
+
+	var (
+		payerID, planID, methodID, authorID uuid.UUID
+		amountMinor                         int64
+		currency                            string
+	)
 	err := tx.QueryRow(ctx, termsQuery, period.subscriptionID, provider).Scan(
 		&payerID, &planID, &methodID, &amountMinor, &currency, &authorID,
 	)
@@ -164,8 +174,11 @@ func prepareSubscriptionRenewal(ctx context.Context, tx pgx.Tx, provider string,
 
 	requestKey := "renewal:" + period.subscriptionID.String() + ":" + period.previousOrderID.String()
 	const existingOrderQuery = `SELECT id, status FROM payment_order WHERE payer_id = $1 AND request_key = $2`
-	var existingID uuid.UUID
-	var existingStatus models.PaymentOrderStatus
+	var (
+		existingID     uuid.UUID
+		existingStatus models.PaymentOrderStatus
+	)
+
 	err = tx.QueryRow(ctx, existingOrderQuery, payerID, requestKey).Scan(&existingID, &existingStatus)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("get existing subscription renewal: %w", err)
@@ -194,7 +207,7 @@ func prepareSubscriptionRenewal(ctx context.Context, tx pgx.Tx, provider string,
 	if existing {
 		return &dto.SubscriptionRenewal{OrderID: existingID, SubscriptionID: period.subscriptionID, AuthorID: authorID}, nil
 	}
-	order, created, err := createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
+	order, created, err := r.createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
 		PayerID:             payerID,
 		RequestKey:          requestKey,
 		Purpose:             string(models.PurposeSubscriptionPeriod),
@@ -207,6 +220,7 @@ func prepareSubscriptionRenewal(ctx context.Context, tx pgx.Tx, provider string,
 	if err != nil {
 		return nil, err
 	}
+
 	if created {
 		const insertPeriod = `
 			INSERT INTO subscription_period (payment_order_id, subscription_id, billing_plan_id, period_start, revoked_at)

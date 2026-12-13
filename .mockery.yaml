@@ -30,7 +30,11 @@ packages:
     interfaces:
       MonetizationRepository:
       PaymentRepository:
+      PayoutRepository:
       IdentityClient:
   github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http:
     interfaces:
       MonetizationUsecase:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider:
+    interfaces:
+      Provider:

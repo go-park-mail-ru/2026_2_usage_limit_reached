@@ -20,14 +20,14 @@ const (
 	reasonAmountMismatch = "amount_mismatch"
 )
 
-func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePaymentOrder) (*models.PaymentOrder, bool, error) {
+func (r *MonetizationRepository) createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePaymentOrder) (*models.PaymentOrder, bool, error) {
 	order := &models.PaymentOrder{}
 	const query = `
 		INSERT INTO payment_order (
 			payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-			provider, payment_method_id, save_payment_method, expires_at
+			provider, payment_method_id, save_payment_method, expires_at, commission_bps
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10)
+		VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9, $10, $11)
 		ON CONFLICT (payer_id, request_key) DO NOTHING
 		RETURNING
 			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
@@ -38,7 +38,7 @@ func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePayme
 	err := tx.QueryRow(ctx, query,
 		req.PayerID, req.RequestKey, req.Purpose, req.Origin,
 		req.ExpectedAmountMinor, req.Currency, req.Provider, req.PaymentMethodID,
-		req.SavePaymentMethod, req.ExpiresAt,
+		req.SavePaymentMethod, req.ExpiresAt, r.commissionBPS,
 	).Scan(
 		&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
 		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
@@ -506,7 +506,13 @@ func (r *MonetizationRepository) completeSuccessfulPayment(ctx context.Context, 
 			}
 			return requireRefund, models.ErrPaymentOperationConflict
 		case models.StatusPaid:
-			return requireRefund, r.saveOrderPaymentMethod(ctx, tx, order, payment.PaymentMethod)
+			if err := r.saveOrderPaymentMethod(ctx, tx, order, payment.PaymentMethod); err != nil {
+				return requireRefund, err
+			}
+			if order.Purpose == models.PurposeDonation {
+				return requireRefund, creditAuthorIncome(ctx, tx, order.ID)
+			}
+			return requireRefund, nil
 		default:
 			return requireRefund, models.ErrPaymentOperationConflict
 		}
@@ -541,7 +547,13 @@ func (r *MonetizationRepository) completeSuccessfulPayment(ctx context.Context, 
 	if err := r.saveOrderPaymentMethod(ctx, tx, order, payment.PaymentMethod); err != nil {
 		return requireRefund, err
 	}
-	return requireRefund, markOrderPaid(ctx, tx, payment)
+	if err := markOrderPaid(ctx, tx, payment); err != nil {
+		return requireRefund, err
+	}
+	if order.Purpose == models.PurposeDonation {
+		return requireRefund, creditAuthorIncome(ctx, tx, payment.OrderID)
+	}
+	return requireRefund, nil
 }
 
 func (r *MonetizationRepository) saveOrderPaymentMethod(ctx context.Context, tx pgx.Tx, order models.PaymentOrder, info *dto.PaymentMethodInfo) error {
@@ -658,7 +670,7 @@ func (r *MonetizationRepository) makeRefund(ctx context.Context, tx pgx.Tx, orde
 	if _, err := tx.Exec(ctx, query, orderID, reason); err != nil {
 		return fmt.Errorf("insert refund: %w", err)
 	}
-	return nil
+	return adjustAuthorRefund(ctx, tx, orderID)
 }
 
 func (r *MonetizationRepository) RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID, providerStatus string, confirmationURL *string) error {

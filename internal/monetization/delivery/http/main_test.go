@@ -29,6 +29,7 @@ func newRouter(t *testing.T) (*mux.Router, *mock_delivery_http.MockMonetizationU
 	router := mux.NewRouter()
 	httprouter.RegisterWebhookRoutes(router, donationhandlers.NewYooKassaWebhookHandler(uc, validator, logger))
 	httprouter.RegisterRoutes(router, router, httprouter.Router{
+		Payout:       donationhandlers.NewPayoutHandler(uc, validator, logger),
 		Payment:      donationhandlers.NewPaymentHandler(uc, logger),
 		Donation:     donationHandler,
 		Subscription: subscriptionHandler,

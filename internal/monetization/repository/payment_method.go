@@ -13,16 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (r *MonetizationRepository) CreateOrUpdatePaymentMethod(ctx context.Context, userID uuid.UUID, provider string, info dto.PaymentMethodInfo) (*models.PaymentMethod, error) {
-	r.logger.DebugContext(ctx, "executing query",
-		slog.String("op", "create or update payment method"),
-		slog.String("user_id", userID.String()),
-		slog.String("provider", provider),
-	)
-
-	return upsertPaymentMethod(ctx, r.pool, userID, provider, info)
-}
-
 type paymentMethodQueryer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
@@ -60,42 +50,6 @@ func upsertPaymentMethod(ctx context.Context, queryer paymentMethodQueryer, user
 		return nil, paymentMethodWriteError("create or update payment method", err)
 	}
 	return method, nil
-}
-
-func (r *MonetizationRepository) GetPaymentMethodsByUser(ctx context.Context, userID uuid.UUID) ([]*models.PaymentMethod, error) {
-	const query = `
-		SELECT
-			id, user_id, provider, provider_method_id, method_type, title,
-			card_first6, card_last4, card_type, card_expiry_month, card_expiry_year,
-			is_default, disabled_at, created_at, updated_at
-		FROM payment_method
-		WHERE user_id = $1 AND disabled_at IS NULL
-		ORDER BY is_default DESC, created_at DESC, id
-	`
-
-	r.logger.DebugContext(ctx, "executing query",
-		slog.String("op", "get payment methods by user"),
-		slog.String("user_id", userID.String()),
-	)
-
-	rows, err := r.pool.Query(ctx, query, userID)
-	if err != nil {
-		return nil, fmt.Errorf("get payment methods by user: query: %w", err)
-	}
-	defer rows.Close()
-
-	methods := make([]*models.PaymentMethod, 0)
-	for rows.Next() {
-		method, err := scanPaymentMethod(rows)
-		if err != nil {
-			return nil, fmt.Errorf("get payment methods by user: scan: %w", err)
-		}
-		methods = append(methods, method)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("get payment methods by user: rows: %w", err)
-	}
-	return methods, nil
 }
 
 func (r *MonetizationRepository) GetPaymentMethodByIDForUser(ctx context.Context, userID, paymentMethodID uuid.UUID) (*models.PaymentMethod, error) {

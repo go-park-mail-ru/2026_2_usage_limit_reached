@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/google/uuid"
 	"golang.org/x/text/currency"
 )
@@ -94,6 +95,11 @@ type PaymentRules struct {
 	AllowedOrigins  map[string]bool        `mapstructure:"allowed_origins"`
 }
 
+type PayoutRules struct {
+	MaxTokenLen    int `mapstructure:"max_token_len"`
+	MaxCardTypeLen int `mapstructure:"max_card_type_len"`
+}
+
 type WebhookRules struct {
 	MaxPaymentIDLen int             `mapstructure:"max_payment_id_len"`
 	AllowedTypes    map[string]bool `mapstructure:"allowed_types"`
@@ -115,6 +121,7 @@ type SubscriptionTierRules struct {
 }
 
 type ValidationConfig struct {
+	Payout           PayoutRules           `mapstructure:"payout"`
 	Webhook          WebhookRules          `mapstructure:"webhook"`
 	Username         UsernameRules         `mapstructure:"username"`
 	Nickname         NicknameRules         `mapstructure:"nickname"`
@@ -133,6 +140,7 @@ type ValidationConfig struct {
 
 func DefaultConfig() ValidationConfig {
 	return ValidationConfig{
+		Payout: PayoutRules{MaxTokenLen: 2048, MaxCardTypeLen: 32},
 		Webhook: WebhookRules{
 			MaxPaymentIDLen: 64,
 			AllowedTypes:    map[string]bool{"notification": true},
@@ -212,6 +220,8 @@ func (c ValidationConfig) Validate() error {
 		name  string
 		value int64
 	}{
+		{"payout.max_token_len", int64(c.Payout.MaxTokenLen)},
+		{"payout.max_card_type_len", int64(c.Payout.MaxCardTypeLen)},
 		{"webhook.max_payment_id_len", int64(c.Webhook.MaxPaymentIDLen)},
 		{"username.min_len", int64(c.Username.MinLen)},
 		{"username.max_len", int64(c.Username.MaxLen)},
@@ -549,4 +559,52 @@ func (v Validator) IsValidWebhookEvent(event string) bool {
 
 func (v Validator) IsValidWebhookPaymentID(paymentID string) bool {
 	return strings.TrimSpace(paymentID) != "" && len(paymentID) <= v.cfg.Webhook.MaxPaymentIDLen && !strings.ContainsAny(paymentID, `/\?#`)
+}
+
+func (v Validator) IsValidPayoutToken(token string) bool {
+	if len(token) < 16 || len(token) > v.cfg.Payout.MaxTokenLen {
+		return false
+	}
+	hasLetter := false
+	for _, r := range token {
+		letter := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+		if letter {
+			hasLetter = true
+		}
+		if !letter && (r < '0' || r > '9') && r != '_' && r != '-' && r != '.' {
+			return false
+		}
+	}
+	return hasLetter && strings.Contains(token, ".")
+}
+
+func (v Validator) IsValidPayoutCardLast4(value string) bool {
+	if len(value) != 4 {
+		return false
+	}
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (v Validator) IsValidPayoutCardType(value string) bool {
+	if strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > v.cfg.Payout.MaxCardTypeLen {
+		return false
+	}
+	for _, r := range value {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == ' ' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func (v Validator) MinPaymentAmountMinor() int64         { return int64(v.cfg.Payment.MinAmountMinor) }
+func (v Validator) MinSubscriptionTierPriceMinor() int64 { return v.cfg.SubscriptionTier.MinPriceMinor }
+
+func (v Validator) IsValidPayoutAmount(amount int64) bool {
+	return amount >= payoutprovider.MinAmountMinor && amount <= payoutprovider.MaxAmountMinor
 }

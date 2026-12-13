@@ -100,6 +100,11 @@ func TestRepository_UpdateRefund(t *testing.T) {
 					repoExpectRollback(pool)
 				} else {
 					write.WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+					if tt.next == models.RefundFailed {
+						pool.ExpectQuery(`SELECT author_id, payment_order_id, -amount_minor FROM author_balance_entry`).WithArgs(id).WillReturnRows(pgxmock.NewRows([]string{"author", "order", "amount"}).AddRow(repoTestAuthorID, repoTestOrderID, int64(15000)))
+						pool.ExpectQuery(`SELECT id FROM author WHERE id = \$1 FOR UPDATE`).WithArgs(repoTestAuthorID).WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(repoTestAuthorID))
+						pool.ExpectExec(`INSERT INTO author_balance_entry.*'refund_reversal'`).WithArgs(repoTestAuthorID, repoTestOrderID, id, int64(15000)).WillReturnResult(pgxmock.NewResult("INSERT", 1))
+					}
 					repoExpectCommit(pool)
 				}
 			}

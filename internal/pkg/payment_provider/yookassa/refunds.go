@@ -50,6 +50,9 @@ func (c *Client) CreateRefund(ctx context.Context, idempotenceKey string, refund
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotence-Key", idempotenceKey)
+	if err := c.verifyTestAccount(ctx, false); err != nil {
+		return nil, err
+	}
 	var result Refund
 	if err := c.doJSON(req, &result); err != nil {
 		return nil, err
@@ -73,20 +76,7 @@ func (c *Client) GetRefund(ctx context.Context, refundID string) (*Refund, error
 }
 
 func (c *Client) ListRefunds(ctx context.Context, paymentID string, since, until time.Time, cursor string) (*RefundList, error) {
-	endpoint, err := url.Parse(c.endpoint("refunds"))
-	if err != nil {
-		return nil, err
-	}
-	query := endpoint.Query()
-	query.Set("payment_id", paymentID)
-	query.Set("created_at.gte", since.UTC().Format(time.RFC3339Nano))
-	query.Set("created_at.lte", until.UTC().Format(time.RFC3339Nano))
-	query.Set("limit", "100")
-	if cursor != "" {
-		query.Set("cursor", cursor)
-	}
-	endpoint.RawQuery = query.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	req, err := c.listRequest(ctx, "refunds", since, until, cursor, url.Values{"payment_id": {paymentID}})
 	if err != nil {
 		return nil, err
 	}
@@ -159,39 +149,29 @@ func (p *Provider) FindRefund(ctx context.Context, req paymentprovider.RefundReq
 	if req.RefundID == uuid.Nil || req.ProviderPaymentID == "" || startedAt.IsZero() || limit <= 0 {
 		return nil, errors.New("yookassa provider: invalid refund search parameters")
 	}
-	if timeout := p.client.httpClient.Timeout; timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
-	}
-	until := time.Now().UTC()
-	cursor, refundID := "", ""
-	seen := make(map[string]bool)
-	for range limit {
-		list, err := p.client.ListRefunds(ctx, req.ProviderPaymentID, startedAt.Add(-time.Minute), until, cursor)
-		if err != nil {
-			return nil, err
-		}
-		for _, item := range list.Items {
-			if item.Metadata["refund_id"] != req.RefundID.String() {
-				continue
+	since := startedAt.Add(-time.Minute)
+	return findObject(ctx, p.client, "refunds", req.RefundID, limit,
+		func(ctx context.Context, until time.Time, cursor string) ([]string, string, error) {
+			list, err := p.client.ListRefunds(ctx, req.ProviderPaymentID, since, until, cursor)
+			if err != nil {
+				return nil, "", err
 			}
-			if item.ID == "" || item.PaymentID != req.ProviderPaymentID || (refundID != "" && refundID != item.ID) {
-				return nil, errors.New("yookassa provider: ambiguous refund search result")
+			var matches []string
+			for _, item := range list.Items {
+				if item.Metadata["refund_id"] == req.RefundID.String() {
+					if item.PaymentID != req.ProviderPaymentID {
+						return nil, "", errors.New("invalid matching refunds object")
+					}
+					matches = append(matches, item.ID)
+				}
 			}
-			refundID = item.ID
-		}
-		if list.NextCursor == "" {
-			if refundID == "" {
+			return matches, list.NextCursor, nil
+		},
+		func(ctx context.Context, match string) (*paymentprovider.RefundResult, error) {
+			if match == "" {
 				return &paymentprovider.RefundResult{ProviderStatus: paymentprovider.StatusNotFound}, nil
 			}
-			return p.GetRefundStatus(ctx, refundID)
-		}
-		if seen[list.NextCursor] {
-			return nil, errors.New("yookassa provider: repeated refund search cursor")
-		}
-		seen[list.NextCursor] = true
-		cursor = list.NextCursor
-	}
-	return nil, errors.New("yookassa provider: refund search page limit exceeded")
+			return p.GetRefundStatus(ctx, match)
+		},
+	)
 }

@@ -32,7 +32,7 @@ func renewalTermsRows(planID, methodID uuid.UUID) *pgxmock.Rows {
 
 func expectRenewalCreation(pool pgxmock.PgxPoolIface, orderID, subscriptionID, previousID, planID, methodID uuid.UUID) {
 	key := "renewal:" + subscriptionID.String() + ":" + previousID.String()
-	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(repoTestPayerID, key, string(models.PurposeSubscriptionPeriod), string(models.OriginAutoRenewal), int64(15000), "RUB", models.PaymentProviderMock, &methodID, false, (*time.Time)(nil)).
+	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(repoTestPayerID, key, string(models.PurposeSubscriptionPeriod), string(models.OriginAutoRenewal), int64(15000), "RUB", models.PaymentProviderMock, &methodID, false, (*time.Time)(nil), 0).
 		WillReturnRows(repoRenewalOrderRow(orderID, key, &methodID, models.StatusPending))
 	pool.ExpectQuery("SELECT EXISTS").WithArgs(methodID, repoTestPayerID, models.PaymentProviderMock).WillReturnRows(pgxmock.NewRows([]string{"usable"}).AddRow(true))
 	pool.ExpectExec(`INSERT INTO subscription_period.*GREATEST`).WithArgs(orderID, subscriptionID, planID, repoTestTime).WillReturnResult(pgxmock.NewResult("INSERT", 1))

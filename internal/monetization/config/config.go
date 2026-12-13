@@ -8,6 +8,7 @@ import (
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	paymentworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_worker"
+	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -33,6 +34,7 @@ type Config struct {
 }
 
 type ServiceConfig struct {
+	Payouts       payoutprovider.Config           `mapstructure:"payouts"`
 	HTTP          httpserver.HTTPConfig           `mapstructure:"http"`
 	GRPC          grpcserver.GRPCConfig           `mapstructure:"grpc"`
 	PaymentWorker paymentworker.Config            `mapstructure:"payment_worker"`
@@ -52,6 +54,7 @@ func DefaultConfig() Config {
 			GRPC:          grpcserver.DefaultConfig(),
 			PaymentWorker: paymentworker.DefaultConfig(),
 			Providers:     paymentprovider.DefaultConfig(),
+			Payouts:       payoutprovider.DefaultConfig(),
 		},
 		Identity:   identityclient.DefaultConfig(),
 		Postgres:   postgres.DefaultConfig(),
@@ -69,6 +72,7 @@ func (c Config) Validate() error {
 		c.Monetization.GRPC.Validate(),
 		c.Monetization.PaymentWorker.Validate(),
 		c.Monetization.Providers.Validate(),
+		c.Monetization.Payouts.Validate(),
 		c.Identity.Validate(),
 		c.Postgres.Validate(),
 		c.Log.Validate(),

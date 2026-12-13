@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os/signal"
 	"syscall"
 
@@ -53,7 +54,7 @@ func Run(configPath string) error {
 		return fmt.Errorf("validator initialization error: %w", err)
 	}
 
-	monetizationRepo := monetizationrepo.NewMonetizationRepository(postgresClient, appLogger)
+	monetizationRepo := monetizationrepo.NewMonetizationRepository(postgresClient, appLogger, cfg.Monetization.Payouts.CommissionBPS)
 
 	identityConn, err := grpc.NewClient(
 		cfg.Identity.Address,
@@ -66,7 +67,7 @@ func Run(configPath string) error {
 	defer identityConn.Close()
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
 
-	paymentProvider, err := newPaymentProvider(cfg.Monetization.Providers)
+	paymentProvider, err := newPaymentProvider(cfg.Monetization.Providers, appLogger, monetizationRepo)
 	if err != nil {
 		return fmt.Errorf("payment provider initialization error: %w", err)
 	}
@@ -78,6 +79,18 @@ func Run(configPath string) error {
 		identityClient,
 		valid,
 	)
+
+	client, err := yookassaprovider.NewClient(paymentprovider.YooKassaConfig{
+		APIURL:    cfg.Monetization.Payouts.APIURL,
+		ShopID:    cfg.Monetization.Payouts.GatewayID,
+		SecretKey: cfg.Monetization.Payouts.SecretKey,
+		Timeout:   cfg.Monetization.Payouts.Timeout,
+	}, appLogger, monetizationRepo)
+	if err != nil {
+		return fmt.Errorf("payout gateway initialization: %w", err)
+	}
+	payoutGateway := yookassaprovider.NewPayoutProvider(client)
+	monetizationUc.ConfigurePayouts(monetizationRepo, payoutGateway, cfg.Monetization.Payouts)
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
@@ -97,11 +110,16 @@ func Run(configPath string) error {
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
-	httprouter.RegisterRoutes(public, private, httprouter.Router{
-		Payment:      monetizationhttp.NewPaymentHandler(monetizationUc, appLogger),
-		Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
-		Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
-	})
+	httprouter.RegisterRoutes(
+		public,
+		private,
+		httprouter.Router{
+			Payout:       monetizationhttp.NewPayoutHandler(monetizationUc, valid, appLogger),
+			Payment:      monetizationhttp.NewPaymentHandler(monetizationUc, appLogger),
+			Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
+			Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
+		},
+	)
 
 	httpSrv, err := httpserver.New(cfg.Monetization.HTTP, appLogger)
 	if err != nil {
@@ -157,12 +175,12 @@ func Run(configPath string) error {
 	return g.Wait()
 }
 
-func newPaymentProvider(cfg paymentprovider.ProvidersConfig) (paymentprovider.Provider, error) {
+func newPaymentProvider(cfg paymentprovider.ProvidersConfig, logger *slog.Logger, search yookassaprovider.SearchStore) (paymentprovider.Provider, error) {
 	switch cfg.Active {
 	case "", "mock":
 		return providermock.NewMockProvider(), nil
 	case "yookassa":
-		client, err := yookassaprovider.NewClient(cfg.YooKassa)
+		client, err := yookassaprovider.NewClient(cfg.YooKassa, logger, search)
 		if err != nil {
 			return nil, fmt.Errorf("initialize YooKassa client: %w", err)
 		}

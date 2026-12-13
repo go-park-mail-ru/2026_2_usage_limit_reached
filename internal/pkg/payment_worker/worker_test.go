@@ -41,6 +41,14 @@ func (w *testPaymentWorker) RenewSubscriptions(context.Context, int) (int, error
 	}
 	return 1, nil
 }
+func (w *testPaymentWorker) ProcessAuthorPayouts(context.Context, int) (int, error) {
+	w.calls = append(w.calls, "payout")
+	if w.fail {
+		return 0, errors.New("payout gateway unavailable")
+	}
+	return 1, nil
+}
+
 func (w *testPaymentWorker) ProcessRefunds(context.Context, int) (int, error) {
 	w.calls = append(w.calls, "refund")
 	if w.fail {
@@ -65,7 +73,7 @@ func TestWorkerReconcilesAndRenews(t *testing.T) {
 			cfg.Interval = time.Hour
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 			RunPaymentWorker(ctx, worker, cfg, logger)
-			require.Equal(t, []string{"reconcile", "renew", "refund", "cancel"}, worker.calls)
+			require.Equal(t, []string{"reconcile", "renew", "refund", "payout", "cancel"}, worker.calls)
 		})
 	}
 }

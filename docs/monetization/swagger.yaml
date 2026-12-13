@@ -1,5 +1,25 @@
 components:
   schemas:
+    dto.AuthorBalance:
+      properties:
+        available_minor:
+          type: integer
+        currency:
+          type: string
+        withdrawn_minor:
+          type: integer
+      type: object
+    dto.BindPayoutMethodRequest:
+      properties:
+        card_type:
+          type: string
+        consent:
+          type: boolean
+        last4:
+          type: string
+        payout_token:
+          type: string
+      type: object
     dto.CreateDonationRequest:
       properties:
         amount_minor:
@@ -24,6 +44,13 @@ components:
         id:
           type: string
         status:
+          type: string
+      type: object
+    dto.CreatePayoutRequest:
+      properties:
+        amount_minor:
+          type: integer
+        request_key:
           type: string
       type: object
     dto.CreateSubscriptionRequest:
@@ -119,6 +146,54 @@ components:
           type: string
         user:
           $ref: '#/components/schemas/dto.DonationUserInfo'
+      type: object
+    dto.PayoutListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/dto.PayoutResponse'
+          type: array
+          uniqueItems: false
+      type: object
+    dto.PayoutResponse:
+      properties:
+        amount_minor:
+          type: integer
+        completed_at:
+          type: string
+        created_at:
+          type: string
+        currency:
+          type: string
+        failure_reason:
+          type: string
+        id:
+          type: string
+        status:
+          type: string
+      type: object
+    dto.PayoutSettings:
+      properties:
+        account_id:
+          type: string
+        card_type:
+          type: string
+        commission_bps:
+          type: integer
+        consent_at:
+          type: string
+        last4:
+          type: string
+        max_withdrawal_minor:
+          type: integer
+        method_ready:
+          type: boolean
+        min_payment_minor:
+          type: integer
+        min_subscription_price_minor:
+          type: integer
+        min_withdrawal_minor:
+          type: integer
       type: object
     dto.SubscriptionOptionsResponse:
       properties:
@@ -420,6 +495,40 @@ paths:
       summary: Оформление или повышение подписки
       tags:
       - subscriptions
+  /profile/me/balance:
+    get:
+      description: 'Суммы в копейках: доступно к выводу и успешно выплачено. Доход
+        начисляется после подтверждения оплаты за вычетом комиссии Posty.'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.AuthorBalance'
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Баланс текущего автора
+      tags:
+      - payouts
   /profile/me/donations/received:
     get:
       description: Возвращает список донатов, полученных авторизованным пользователем
@@ -521,6 +630,237 @@ paths:
       summary: Мои отправленные донаты
       tags:
       - donations
+  /profile/me/payout-method:
+    delete:
+      description: Не отменяет уже запрошенные выплаты. Для новых запросов потребуется
+        привязать карту.
+      responses:
+        "204":
+          description: Карта отвязана
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Отвязка карты и отзыв согласия на будущие выплаты
+      tags:
+      - payouts
+    put:
+      description: Принимает payout_token из виджета ЮKassa и явное согласие на выплаты.
+        Полный номер карты и CVV передавать не нужно. Запрос выполняется после создания
+        профиля автора.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.BindPayoutMethodRequest'
+              description: Токен виджета, последние четыре цифры, тип карты и consent=true
+              summary: request
+        description: Токен виджета, последние четыре цифры, тип карты и consent=true
+        required: true
+      responses:
+        "204":
+          description: Карта привязана
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Service Unavailable
+      security:
+      - CookieAuth: []
+      summary: Привязка карты автора для выплат
+      tags:
+      - payouts
+  /profile/me/payout-settings:
+    get:
+      description: Возвращает account_id для виджета выплат, маску сохранённой карты
+        и ставку комиссии Posty.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.PayoutSettings'
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Настройки привязки карты для выплат автору
+      tags:
+      - payouts
+  /profile/me/payouts:
+    get:
+      description: Возвращает последние запросы на вывод, их суммы и локальные статусы.
+        Комиссия удерживается при начислении дохода, при выводе повторно не удерживается.
+        Токены карт не возвращаются.
+      parameters:
+      - description: Количество записей; значения вне диапазона 1–50 заменяются на
+          20
+        in: query
+        name: limit
+        schema:
+          default: 20
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.PayoutListResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Последние выплаты текущего автора
+      tags:
+      - payouts
+    post:
+      description: 'Резервирует выбранную сумму с баланса. request_key — UUID, который
+        сохраняется при повторе запроса. Выплата выполняется фоновым обработчиком.
+        Лимит одной выплаты на карту: от 500 до 50000000 копеек.'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.CreatePayoutRequest'
+              description: Сумма в копейках и ключ идемпотентности
+              summary: request
+        description: Сумма в копейках и ключ идемпотентности
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.PayoutResponse'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Service Unavailable
+      security:
+      - CookieAuth: []
+      summary: Запрос выплаты автору
+      tags:
+      - payouts
   /profile/me/tiers:
     get:
       description: Возвращает открытые и архивные уровни текущего автора страницами

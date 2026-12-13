@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -20,9 +21,20 @@ import (
 
 func testClient(t *testing.T, handler http.HandlerFunc, timeout time.Duration) *Client {
 	t.Helper()
+	return rawTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v3/me" {
+			_, _ = w.Write([]byte(`{"test":true,"account_id":"test-shop","status":"enabled","payment_methods":["bank_card"]}`))
+			return
+		}
+		handler(w, r)
+	}, timeout)
+}
+
+func rawTestClient(t *testing.T, handler http.HandlerFunc, timeout time.Duration) *Client {
+	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	client, err := NewClient(paymentprovider.YooKassaConfig{APIURL: server.URL + "/v3", ShopID: "test-shop", SecretKey: "test-secret", Timeout: timeout})
+	client, err := NewClient(paymentprovider.YooKassaConfig{APIURL: server.URL + "/v3", ShopID: "test-shop", SecretKey: "test-secret", Timeout: timeout}, slog.Default(), nil)
 	require.NoError(t, err)
 	return client
 }

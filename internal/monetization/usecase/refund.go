@@ -52,6 +52,7 @@ func (uc *MonetizationUsecase) processRefund(ctx context.Context, provider payme
 	if refund == nil || refund.ID == uuid.Nil || refund.AmountMinor <= 0 || refund.Currency != "RUB" || refund.ProviderPaymentID == "" || refund.ProcessingStartedAt == nil {
 		return false, ErrValidation
 	}
+
 	req := paymentprovider.RefundRequest{
 		RefundID:          refund.ID,
 		ProviderPaymentID: refund.ProviderPaymentID,
@@ -63,6 +64,7 @@ func (uc *MonetizationUsecase) processRefund(ctx context.Context, provider payme
 		result *paymentprovider.RefundResult
 		err    error
 	)
+
 	if refund.ExternalRefundID != nil {
 		result, err = provider.GetRefundStatus(ctx, *refund.ExternalRefundID)
 	} else if time.Since(*refund.ProcessingStartedAt) >= providerIdempotencyRetention {
@@ -82,6 +84,9 @@ func (uc *MonetizationUsecase) processRefund(ctx context.Context, provider payme
 		expected.ExternalRefundID = &result.ExternalID
 		refund = &expected
 		result, err = provider.GetRefundStatus(ctx, result.ExternalID)
+	}
+	if errors.Is(err, paymentprovider.ErrSearchInProgress) {
+		return false, nil
 	}
 	if err != nil {
 		return false, err

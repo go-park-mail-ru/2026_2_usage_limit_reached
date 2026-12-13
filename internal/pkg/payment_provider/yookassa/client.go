@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
@@ -18,13 +21,17 @@ import (
 const maxResponseBodySize = 1 << 20
 
 type Client struct {
-	baseURL    *url.URL
-	shopID     string
-	secretKey  string
-	httpClient *http.Client
+	search          SearchStore
+	shopVerified    atomic.Bool
+	gatewayVerified atomic.Bool
+	logger          *slog.Logger
+	baseURL         *url.URL
+	shopID          string
+	secretKey       string
+	httpClient      *http.Client
 }
 
-func NewClient(cfg paymentprovider.YooKassaConfig) (*Client, error) {
+func NewClient(cfg paymentprovider.YooKassaConfig, logger *slog.Logger, search SearchStore) (*Client, error) {
 	if cfg.APIURL == "" {
 		cfg.APIURL = paymentprovider.DefaultYooKassaAPIURL
 	}
@@ -34,6 +41,8 @@ func NewClient(cfg paymentprovider.YooKassaConfig) (*Client, error) {
 	}
 
 	return &Client{
+		search:    search,
+		logger:    logger,
 		baseURL:   baseURL,
 		shopID:    cfg.ShopID,
 		secretKey: cfg.SecretKey,
@@ -65,6 +74,9 @@ func (c *Client) CreatePayment(ctx context.Context, idempotenceKey string, payme
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotence-Key", idempotenceKey)
 
+	if err := c.verifyTestAccount(ctx, false); err != nil {
+		return nil, err
+	}
 	return c.do(req)
 }
 
@@ -87,21 +99,7 @@ func (c *Client) GetPayment(ctx context.Context, paymentID string) (*Payment, er
 }
 
 func (c *Client) ListPayments(ctx context.Context, since, until time.Time, cursor string) (*PaymentList, error) {
-	endpoint, err := url.Parse(c.endpoint("payments"))
-	if err != nil {
-		return nil, fmt.Errorf("yookassa client: list endpoint: %w", err)
-	}
-
-	query := endpoint.Query()
-	query.Set("created_at.gte", since.UTC().Format(time.RFC3339Nano))
-	query.Set("created_at.lte", until.UTC().Format(time.RFC3339Nano))
-	query.Set("limit", "100")
-	if cursor != "" {
-		query.Set("cursor", cursor)
-	}
-	endpoint.RawQuery = query.Encode()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	req, err := c.listRequest(ctx, "payments", since, until, cursor, nil)
 	if err != nil {
 		return nil, fmt.Errorf("yookassa client: list request: %w", err)
 	}
@@ -112,6 +110,27 @@ func (c *Client) ListPayments(ctx context.Context, since, until time.Time, curso
 	return &list, nil
 }
 
+func (c *Client) listRequest(ctx context.Context, resource string, since, until time.Time, cursor string, filters url.Values) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint(resource), nil)
+	if err != nil {
+		return nil, err
+	}
+	query := req.URL.Query()
+	for key, values := range filters {
+		for _, value := range values {
+			query.Add(key, value)
+		}
+	}
+	query.Set("created_at.gte", since.UTC().Format(time.RFC3339Nano))
+	query.Set("created_at.lte", until.UTC().Format(time.RFC3339Nano))
+	query.Set("limit", "100")
+	if cursor != "" {
+		query.Set("cursor", cursor)
+	}
+	req.URL.RawQuery = query.Encode()
+	return req, nil
+}
+
 func (c *Client) do(req *http.Request) (*Payment, error) {
 	var payment Payment
 	if err := c.doJSON(req, &payment); err != nil {
@@ -120,7 +139,18 @@ func (c *Client) do(req *http.Request) (*Payment, error) {
 	return &payment, nil
 }
 
-func (c *Client) doJSON(req *http.Request, target any) error {
+func (c *Client) doJSON(req *http.Request, target any) (requestErr error) {
+	started := time.Now()
+	status := 0
+	defer func() {
+		level := slog.LevelDebug
+		if requestErr != nil {
+			level = slog.LevelWarn
+		}
+		resource, _, _ := strings.Cut(strings.TrimPrefix(req.URL.Path, strings.TrimRight(c.baseURL.Path, "/")+"/"), "/")
+		c.logger.Log(req.Context(), level, "YooKassa API request", "method", req.Method, "resource", resource, "http_status", status, "duration", time.Since(started))
+	}()
+
 	req.SetBasicAuth(c.shopID, c.secretKey)
 	req.Header.Set("Accept", "application/json")
 
@@ -129,6 +159,7 @@ func (c *Client) doJSON(req *http.Request, target any) error {
 		return fmt.Errorf("yookassa client: %s %s: %w", req.Method, req.URL.Path, err)
 	}
 	defer resp.Body.Close()
+	status = resp.StatusCode
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodySize+1))
 	if err != nil {
@@ -176,4 +207,43 @@ func newAPIError(statusCode int, body []byte) *APIError {
 	apiErr := &APIError{StatusCode: statusCode}
 	_ = json.Unmarshal(body, apiErr)
 	return apiErr
+}
+
+func (c *Client) verifyTestAccount(ctx context.Context, payout bool) error {
+	verified := &c.shopVerified
+	if payout {
+		verified = &c.gatewayVerified
+	}
+	if verified.Load() {
+		return nil
+	}
+	if err := c.checkAccount(ctx, payout); err != nil {
+		return err
+	}
+	verified.Store(true)
+	return nil
+}
+
+func (c *Client) checkAccount(ctx context.Context, payout bool) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint("me"), nil)
+	if err != nil {
+		return err
+	}
+	var gateway struct {
+		AccountID      string   `json:"account_id"`
+		Status         string   `json:"status"`
+		Test           bool     `json:"test"`
+		PaymentMethods []string `json:"payment_methods"`
+		PayoutMethods  []string `json:"payout_methods"`
+	}
+	if err := c.doJSON(req, &gateway); err != nil {
+		return err
+	}
+	if gateway.AccountID != c.shopID ||
+		!gateway.Test ||
+		gateway.Status != "enabled" ||
+		(payout && !slices.Contains(gateway.PayoutMethods, "bank_card")) || (!payout && len(gateway.PaymentMethods) == 0) {
+		return errors.New("unexpected YooKassa account, mode or available methods")
+	}
+	return nil
 }

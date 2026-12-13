@@ -44,7 +44,7 @@ func (r *MonetizationRepository) CreateSubscriptionWithPayment(ctx context.Conte
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		var created bool
 		var err error
-		order, created, err = createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
+		order, created, err = r.createOrGetPaymentOrder(ctx, tx, dto.CreatePaymentOrder{
 			PayerID:             req.ReaderID,
 			RequestKey:          req.RequestKey,
 			Purpose:             string(models.PurposeSubscriptionPeriod),
@@ -529,7 +529,7 @@ func (r *MonetizationRepository) activateSubscription(ctx context.Context, tx pg
 		return current, models.ErrPaymentOrderValidation
 	}
 	if activationProcessedAt != nil {
-		return current, nil
+		return current, creditAuthorIncome(ctx, tx, paymentOrderID)
 	}
 
 	const hasLaterActivePeriod = `
@@ -557,7 +557,7 @@ func (r *MonetizationRepository) activateSubscription(ctx context.Context, tx pg
 		if _, err := tx.Exec(ctx, finishSuperseded, paymentOrderID); err != nil {
 			return current, fmt.Errorf("finish superseded subscription activation: %w", err)
 		}
-		return current, nil
+		return current, creditAuthorIncome(ctx, tx, paymentOrderID)
 	}
 	if current.TierStatus == dto.TierStatusArchived {
 		const archivedRenewal = `
@@ -618,7 +618,7 @@ func (r *MonetizationRepository) activateSubscription(ctx context.Context, tx pg
 		return current, models.ErrSubscriptionChanged
 	}
 
-	return current, nil
+	return current, creditAuthorIncome(ctx, tx, paymentOrderID)
 }
 
 func (r *MonetizationRepository) FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error {

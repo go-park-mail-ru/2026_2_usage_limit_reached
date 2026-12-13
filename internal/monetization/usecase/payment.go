@@ -96,6 +96,9 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (*dto
 		if err != nil {
 			return paymentResultFromOrder(currentOrder), fmt.Errorf("get payment status before retry: %w", err)
 		}
+		if err := validatePaymentIdentity(currentOrder, res); err != nil {
+			return paymentResultFromOrder(currentOrder), err
+		}
 		if err := uc.applyChargeResult(ctx, orderID, res); err != nil {
 			return uc.resultAfterChargeConflict(ctx, orderID, res, err)
 		}
@@ -113,6 +116,7 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (*dto
 	if currentOrder.Origin == models.OriginAutoRenewal && currentOrder.PaymentMethodID == nil {
 		return nil, ErrValidation
 	}
+
 	var providerMethodID *string
 	if currentOrder.PaymentMethodID != nil {
 		method, err := uc.repo.GetPaymentMethodByIDForUser(ctx, currentOrder.PayerID, *currentOrder.PaymentMethodID)
@@ -160,6 +164,9 @@ func (uc *MonetizationUsecase) Pay(ctx context.Context, orderID uuid.UUID) (*dto
 		return paymentResultFromOrder(order), fmt.Errorf("charge: %w", err)
 	}
 
+	if err := validatePaymentIdentity(order, res); err != nil {
+		return paymentResultFromOrder(order), err
+	}
 	if err := uc.applyChargeResult(ctx, orderID, res); err != nil {
 		return uc.resultAfterChargeConflict(ctx, orderID, res, err)
 	}
@@ -265,16 +272,16 @@ func (uc *MonetizationUsecase) reconcilePayment(ctx context.Context, item dto.Pa
 	}
 
 	result, err := uc.getPaymentForReconciliation(ctx, order, limit)
+	if errors.Is(err, paymentProvider.ErrSearchInProgress) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("get provider payment for reconciliation: %w", err)
 	}
 
 	if order.Provider == "yookassa" {
-		if result.Status == paymentProvider.ChargeNotFound {
-			return false, errors.New("reconcile: payment not found; outcome remains unknown")
-		}
-		if result.ExternalID == "" || result.PaymentOrderID != order.ID || (order.ProviderPaymentID != nil && *order.ProviderPaymentID != result.ExternalID) {
-			return false, ErrConflict
+		if err := validatePaymentIdentity(order, result); err != nil {
+			return false, err
 		}
 		if result.Status == paymentProvider.ChargePending {
 			if result.ProviderStatus == paymentProvider.StatusSucceeded ||
@@ -419,4 +426,19 @@ func paymentToComplete(orderID uuid.UUID, res paymentProvider.ChargeResult, prov
 		CompletedAt:        res.CompletedAt,
 		PaymentMethod:      paymentMethod,
 	}
+}
+
+func validatePaymentIdentity(order *models.PaymentOrder, result *paymentProvider.ChargeResult) error {
+	if result == nil {
+		return errors.New("empty provider payment")
+	}
+	if order.Provider == "yookassa" {
+		if result.Status == paymentProvider.ChargeNotFound {
+			return errors.New("provider payment not found; outcome remains unknown")
+		}
+		if result.ExternalID == "" || result.PaymentOrderID != order.ID || (order.ProviderPaymentID != nil && *order.ProviderPaymentID != result.ExternalID) {
+			return ErrConflict
+		}
+	}
+	return nil
 }

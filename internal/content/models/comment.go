@@ -32,10 +32,15 @@ type Comment struct {
 
 type CommentListItem struct {
 	Comment
-	LikesCount int64
-	LikedByMe  bool
-	HasReplies bool
-	Deleted    bool
+	LikesCount   int64
+	LikedByMe    bool
+	RepliesCount int64
+	Deleted      bool
+}
+
+type CommentList struct {
+	Items      []*CommentListItem
+	TotalCount *int64
 }
 
 func (a CommentPostAccess) Equal(other CommentPostAccess) bool {

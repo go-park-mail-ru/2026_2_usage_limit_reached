@@ -73,47 +73,47 @@ func (uc *ContentUsecase) commentPostAccess(ctx context.Context, userID *uuid.UU
 	return access, nil
 }
 
-type timedCommentsFetcher func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) ([]*models.CommentListItem, error)
+type timedCommentsFetcher func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) (*models.CommentList, error)
 
-func (uc *ContentUsecase) GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error) {
+func (uc *ContentUsecase) GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error) {
 	return uc.getTimedComments(ctx, params, cursor, uc.repo.GetNewComments)
 }
 
-func (uc *ContentUsecase) GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error) {
+func (uc *ContentUsecase) GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error) {
 	return uc.getTimedComments(ctx, params, cursor, uc.repo.GetOldComments)
 }
 
-func (uc *ContentUsecase) getTimedComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, getComments timedCommentsFetcher) (*feed.Page[dto.CommentItem, dto.TimedCommentsCursor], error) {
+func (uc *ContentUsecase) getTimedComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, getComments timedCommentsFetcher) (*dto.CommentPage[dto.TimedCommentsCursor], error) {
 	if params.Limit <= 0 {
 		return nil, fmt.Errorf("invalid comment limit: %w", ErrValidation)
 	}
-
-	repoParams := params
-	repoParams.Limit++
 
 	access, err := uc.commentPostAccess(ctx, params.ViewerID, params.PostID)
 	if err != nil {
 		return nil, err
 	}
 
-	rows, err := getComments(ctx, repoParams, cursor, *access)
+	list, err := getComments(ctx, params, cursor, *access)
 	if err != nil {
 		return nil, mapRepoError("list comments", err)
 	}
 
-	page := feed.Paginate(rows, params.Limit, func(row *models.CommentListItem) dto.TimedCommentsCursor {
+	page := feed.Paginate(list.Items, params.Limit, func(row *models.CommentListItem) dto.TimedCommentsCursor {
 		return dto.TimedCommentsCursor{PostID: params.PostID, ParentID: params.ParentID, CreatedAt: row.CreatedAt, ID: row.ID}
 	})
 
-	items, err := uc.prepareCommentItems(ctx, page.Items)
+	items, err := uc.prepareCommentItems(ctx, page.Items, params.ViewerID)
 	if err != nil {
 		return nil, err
 	}
 
-	return &feed.Page[dto.CommentItem, dto.TimedCommentsCursor]{Items: items, Next: page.Next}, nil
+	return &dto.CommentPage[dto.TimedCommentsCursor]{
+		Page:       feed.Page[dto.CommentItem, dto.TimedCommentsCursor]{Items: items, Next: page.Next},
+		TotalCount: list.TotalCount,
+	}, nil
 }
 
-func (uc *ContentUsecase) GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor) (*feed.Page[dto.CommentItem, dto.PopularCommentsCursor], error) {
+func (uc *ContentUsecase) GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor) (*dto.CommentPage[dto.PopularCommentsCursor], error) {
 	if params.Limit <= 0 {
 		return nil, fmt.Errorf("invalid comment limit: %w", ErrValidation)
 	}
@@ -122,32 +122,32 @@ func (uc *ContentUsecase) GetPopularComments(ctx context.Context, params dto.Com
 		return nil, fmt.Errorf("invalid popular comment cursor: %w", ErrValidation)
 	}
 
-	repoParams := params
-	repoParams.Limit++
-
 	access, err := uc.commentPostAccess(ctx, params.ViewerID, params.PostID)
 	if err != nil {
 		return nil, err
 	}
 
-	rows, err := uc.repo.GetPopularComments(ctx, repoParams, cursor, *access)
+	list, err := uc.repo.GetPopularComments(ctx, params, cursor, *access)
 	if err != nil {
 		return nil, mapRepoError("list comments", err)
 	}
 
-	page := feed.Paginate(rows, params.Limit, func(row *models.CommentListItem) dto.PopularCommentsCursor {
+	page := feed.Paginate(list.Items, params.Limit, func(row *models.CommentListItem) dto.PopularCommentsCursor {
 		return dto.PopularCommentsCursor{PostID: params.PostID, ParentID: params.ParentID, CreatedAt: row.CreatedAt, ID: row.ID, LikesCount: &row.LikesCount}
 	})
 
-	items, err := uc.prepareCommentItems(ctx, page.Items)
+	items, err := uc.prepareCommentItems(ctx, page.Items, params.ViewerID)
 	if err != nil {
 		return nil, err
 	}
 
-	return &feed.Page[dto.CommentItem, dto.PopularCommentsCursor]{Items: items, Next: page.Next}, nil
+	return &dto.CommentPage[dto.PopularCommentsCursor]{
+		Page:       feed.Page[dto.CommentItem, dto.PopularCommentsCursor]{Items: items, Next: page.Next},
+		TotalCount: list.TotalCount,
+	}, nil
 }
 
-func (uc *ContentUsecase) prepareCommentItems(ctx context.Context, items []*models.CommentListItem) ([]dto.CommentItem, error) {
+func (uc *ContentUsecase) prepareCommentItems(ctx context.Context, items []*models.CommentListItem, viewerID *uuid.UUID) ([]dto.CommentItem, error) {
 	ids := make([]uuid.UUID, 0, len(items))
 	for _, row := range items {
 		if !row.Deleted {
@@ -167,7 +167,12 @@ func (uc *ContentUsecase) prepareCommentItems(ctx context.Context, items []*mode
 			author = authors[row.UserID]
 		}
 
-		out = append(out, dto.ToCommentItem(row, author))
+		item := dto.ToCommentItem(row, author)
+
+		ownsComment := !row.Deleted && viewerID != nil && *viewerID == row.UserID
+		item.CanEdit = ownsComment
+		item.CanDelete = ownsComment
+		out = append(out, item)
 	}
 
 	return out, nil

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/google/uuid"
 )
 
@@ -43,22 +44,35 @@ type PopularCommentsCursor struct {
 }
 
 type CommentItem struct {
-	ID         uuid.UUID       `json:"id"`
-	PostID     uuid.UUID       `json:"post_id"`
-	ParentID   *uuid.UUID      `json:"parent_id"`
-	Text       string          `json:"text"`
-	Author     *AuthorResponse `json:"author"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
-	LikesCount int64           `json:"likes_count"`
-	LikedByMe  bool            `json:"liked_by_me"`
-	HasReplies bool            `json:"has_replies"`
-	Deleted    bool            `json:"deleted"`
+	ID           uuid.UUID       `json:"id"`
+	PostID       uuid.UUID       `json:"post_id"`
+	ParentID     *uuid.UUID      `json:"parent_id"`
+	Text         string          `json:"text"`
+	Author       *AuthorResponse `json:"author"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+	LikesCount   int64           `json:"likes_count"`
+	LikedByMe    bool            `json:"liked_by_me"`
+	HasReplies   bool            `json:"has_replies"`
+	Deleted      bool            `json:"deleted"`
+	RepliesCount int64           `json:"replies_count"`
+	CanEdit      bool            `json:"can_edit"`
+	CanDelete    bool            `json:"can_delete"`
 }
 
 type CommentsPageResponse struct {
 	Items      []CommentItem `json:"items"`
 	NextCursor *string       `json:"next_cursor"`
+}
+
+type RootCommentsPageResponse struct {
+	CommentsPageResponse
+	TotalCount int64 `json:"total_count"`
+}
+
+type CommentPage[Cursor any] struct {
+	feed.Page[CommentItem, Cursor]
+	TotalCount *int64
 }
 
 type CommentLikeResponse struct {
@@ -87,16 +101,17 @@ func ToCommentResponse(comment *models.Comment) *CommentResponse {
 
 func ToCommentItem(comment *models.CommentListItem, author *AuthorResponse) CommentItem {
 	return CommentItem{
-		ID:         comment.ID,
-		PostID:     comment.PostID,
-		ParentID:   comment.ParentID,
-		Text:       comment.Text,
-		Author:     author,
-		CreatedAt:  comment.CreatedAt,
-		UpdatedAt:  comment.UpdatedAt,
-		LikesCount: comment.LikesCount,
-		LikedByMe:  comment.LikedByMe,
-		HasReplies: comment.HasReplies,
-		Deleted:    comment.Deleted,
+		ID:           comment.ID,
+		PostID:       comment.PostID,
+		ParentID:     comment.ParentID,
+		Text:         comment.Text,
+		Author:       author,
+		CreatedAt:    comment.CreatedAt,
+		UpdatedAt:    comment.UpdatedAt,
+		LikesCount:   comment.LikesCount,
+		LikedByMe:    comment.LikedByMe,
+		HasReplies:   comment.RepliesCount > 0,
+		Deleted:      comment.Deleted,
+		RepliesCount: comment.RepliesCount,
 	}
 }

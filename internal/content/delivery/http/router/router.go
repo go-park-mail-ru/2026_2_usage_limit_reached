@@ -36,9 +36,15 @@ type Router struct {
 	Attachments AttachmentsHandler
 }
 
+const (
+	postCommentsPath = "/posts/{id}/comments"
+	commentPath      = "/comments/{id}"
+	commentLikePath  = commentPath + "/like"
+)
+
 func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
-	public.HandleFunc("/posts/{id}/comments", deps.Post.Comments).Methods(http.MethodGet, http.MethodOptions)
-	public.HandleFunc("/posts/{id}/comments/{comment_id}/replies", deps.Post.CommentReplies).Methods(http.MethodGet, http.MethodOptions)
+	public.HandleFunc(postCommentsPath, deps.Post.Comments).Methods(http.MethodGet, http.MethodOptions)
+	public.HandleFunc(postCommentsPath+"/{comment_id}/replies", deps.Post.CommentReplies).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/feed", deps.Post.Feed).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/posts/{id}", deps.Post.ViewPost).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/users/{username}/posts", deps.Post.UserPosts).Methods(http.MethodGet, http.MethodOptions)
@@ -51,10 +57,10 @@ func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
 	private.HandleFunc("/posts/{id}", deps.Post.DeletePost).Methods(http.MethodDelete, http.MethodOptions)
 	private.HandleFunc("/posts/{id}/like", deps.Post.LikePost).Methods(http.MethodPost, http.MethodOptions)
 	private.HandleFunc("/posts/{id}/like", deps.Post.UnlikePost).Methods(http.MethodDelete, http.MethodOptions)
-	private.HandleFunc("/posts/{id}/comments", deps.Post.NewComment).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/comments/{id}/like", deps.Post.LikeComment).Methods(http.MethodPost, http.MethodOptions)
-	private.HandleFunc("/comments/{id}/like", deps.Post.UnlikeComment).Methods(http.MethodDelete, http.MethodOptions)
-	private.HandleFunc("/comments/{id}", deps.Post.EditComment).Methods(http.MethodPut, http.MethodOptions)
-	private.HandleFunc("/comments/{id}", deps.Post.DeleteComment).Methods(http.MethodDelete, http.MethodOptions)
+	private.HandleFunc(postCommentsPath, deps.Post.NewComment).Methods(http.MethodPost, http.MethodOptions)
+	private.HandleFunc(commentLikePath, deps.Post.LikeComment).Methods(http.MethodPost, http.MethodOptions)
+	private.HandleFunc(commentLikePath, deps.Post.UnlikeComment).Methods(http.MethodDelete, http.MethodOptions)
+	private.HandleFunc(commentPath, deps.Post.EditComment).Methods(http.MethodPut, http.MethodOptions)
+	private.HandleFunc(commentPath, deps.Post.DeleteComment).Methods(http.MethodDelete, http.MethodOptions)
 	private.HandleFunc("/attachments", deps.Attachments.UploadAttachment).Methods(http.MethodPost, http.MethodOptions)
 }

@@ -60,6 +60,10 @@ components:
       properties:
         author:
           $ref: '#/components/schemas/internal_content_dto.AuthorResponse'
+        can_delete:
+          type: boolean
+        can_edit:
+          type: boolean
         created_at:
           type: string
         deleted:
@@ -76,6 +80,8 @@ components:
           type: string
         post_id:
           type: string
+        replies_count:
+          type: integer
         text:
           type: string
         updated_at:
@@ -280,6 +286,18 @@ components:
         next_cursor:
           example: eyJraW5kIjoibmV3X3Bvc3RzIn0
           type: string
+      type: object
+    dto.RootCommentsPageResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/dto.CommentItem'
+          type: array
+          uniqueItems: false
+        next_cursor:
+          type: string
+        total_count:
+          type: integer
       type: object
     dto.UpdateCommentRequest:
       properties:
@@ -1079,7 +1097,8 @@ paths:
   /posts/{id}/comments:
     get:
       description: Для следующей порции передайте next_cursor в cursor. Значение null
-        означает конец списка.
+        означает конец списка. Ответ всегда содержит total_count с числом живых комментариев
+        всех уровней. Каждая строка содержит replies_count, can_edit и can_delete.
       parameters:
       - description: ID поста
         in: path
@@ -1112,7 +1131,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/dto.CommentsPageResponse'
+                $ref: '#/components/schemas/dto.RootCommentsPageResponse'
           description: OK
         "400":
           content:
@@ -1235,6 +1254,7 @@ paths:
     get:
       description: У каждого родительского комментария свой курсор. Для следующей
         порции передайте next_cursor в cursor. Значение null означает конец списка.
+        Каждая строка содержит replies_count, can_edit и can_delete.
       parameters:
       - description: ID поста
         in: path

@@ -51,12 +51,12 @@ func TestMonetizationUsecase_GetMySubscriptionTiers_RepositoryError(t *testing.T
 	authorID := uuid.New()
 	uc, repo, _, _, _ := newUsecase(t)
 	repo.On("GetSubscriptionTiers", mock.Anything, authorID, (*dto.SubscriptionTierCursor)(nil), pageLimit+1).
-		Return(nil, technicalErr).Once()
+		Return(nil, errTechnical).Once()
 
 	got, err := uc.GetMySubscriptionTiers(context.Background(), authorID, nil, pageLimit)
 
 	require.Nil(t, got)
-	require.ErrorIs(t, err, technicalErr)
+	require.ErrorIs(t, err, errTechnical)
 }
 
 func TestMonetizationUsecase_GetSubscriptionOptions_InactiveAuthorNotFound(t *testing.T) {
@@ -373,12 +373,12 @@ func TestMonetizationUsecase_GetSubscriptionOptions_RepositoryError(t *testing.T
 		Return(activeIdentityAuthor(authorID), nil).Once()
 	repo.EXPECT().GetSubscriptionOptions(
 		mock.Anything, readerID, authorID, (*uuid.UUID)(nil), (*dto.SubscriptionTierCursor)(nil), pageLimit+1,
-	).Return(nil, nil, technicalErr).Once()
+	).Return(nil, nil, errTechnical).Once()
 
 	got, err := uc.GetSubscriptionOptions(context.Background(), readerID, authorID, nil, nil, pageLimit)
 
 	require.Nil(t, got)
-	require.ErrorIs(t, err, technicalErr)
+	require.ErrorIs(t, err, errTechnical)
 }
 
 func TestMonetizationUsecase_CreateSubscription(t *testing.T) {

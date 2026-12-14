@@ -111,7 +111,6 @@ func (h *ProfileHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request)
 	}
 
 	var req dto.UpdateProfileRequest
-	defer r.Body.Close()
 
 	if err := response.DecodeJSON(w, r, &req); err != nil {
 		logError(r.Context(), h.logger, "update my profile", err)

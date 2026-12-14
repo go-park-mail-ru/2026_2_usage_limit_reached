@@ -61,7 +61,11 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
 	}
-	defer identityConn.Close()
+	defer func() {
+		if err := identityConn.Close(); err != nil {
+			appLogger.Error("close identity grpc connection", "error", err)
+		}
+	}()
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
 
 	monetizationUc := monetizationuc.New(

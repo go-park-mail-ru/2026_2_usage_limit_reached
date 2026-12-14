@@ -36,7 +36,6 @@ func NewAuthHandler(auth IdentityUsecase, validator *validator.Validator, logger
 // @Router /signup [post]
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req dto.RegistrationRequest
-	defer r.Body.Close()
 
 	if err := response.DecodeJSON(w, r, &req); err != nil {
 		logError(r.Context(), h.logger, "register", err)
@@ -77,7 +76,6 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 // @Router /login [post]
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req dto.LoginRequest
-	defer r.Body.Close()
 
 	if err := response.DecodeJSON(w, r, &req); err != nil {
 		logError(r.Context(), h.logger, "login", err)

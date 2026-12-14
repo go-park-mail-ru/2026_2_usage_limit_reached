@@ -158,7 +158,7 @@ func TestContentUsecase_UploadAttachment_MP3WithoutID3(t *testing.T) {
 func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("media storage unavailable")
+	errTechnical := errors.New("media storage unavailable")
 
 	t.Run("anonymous", func(t *testing.T) {
 		t.Parallel()
@@ -246,7 +246,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 
 		repo := mock_content_usecase.NewMockRepository(t)
 		repo.EXPECT().CountPendingMedia(mock.Anything, postUserID).Return(int64(0), nil).Once()
-		repo.EXPECT().CreateMedia(mock.Anything, mock.Anything).Return(models.Media{}, technicalErr).Once()
+		repo.EXPECT().CreateMedia(mock.Anything, mock.Anything).Return(models.Media{}, errTechnical).Once()
 
 		media := mock_content_usecase.NewMockMediaStorage(t)
 		media.EXPECT().Put(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Once()
@@ -257,7 +257,7 @@ func TestContentUsecase_UploadAttachment_Errors(t *testing.T) {
 
 		_, err := uc.UploadAttachment(context.Background(), &postUserID, uploadOf(data, "cat.png"))
 
-		require.ErrorIs(t, err, technicalErr)
+		require.ErrorIs(t, err, errTechnical)
 	})
 }
 

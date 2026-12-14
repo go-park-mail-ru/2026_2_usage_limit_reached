@@ -26,7 +26,7 @@ var (
 	repoTestPayerID         = uuid.MustParse("30000000-0000-4000-8000-000000000001")
 	repoTestAuthorID        = uuid.MustParse("30000000-0000-4000-8000-000000000002")
 	repoTestTime            = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
-	repoTestDBErr           = errors.New("database connection lost")
+	errRepoTestDB           = errors.New("database connection lost")
 	repoTestExternalID      = "external-transaction-1"
 	repoTestFailureReason   = "insufficient funds"
 )
@@ -359,12 +359,12 @@ func TestPaymentRepositoryFull_StartAttempt(t *testing.T) {
 		{name: "wraps order lock error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery("FROM payment_order").WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+			pool.ExpectQuery("FROM payment_order").WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, _, started, err := repo.StartAttempt(context.Background(), repoTestOrderID)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.False(t, started)
 			require.Contains(t, err.Error(), "start payment attempt")
 			require.NoError(t, pool.ExpectationsWereMet())
@@ -390,12 +390,12 @@ func TestPaymentRepositoryFull_StartAttempt(t *testing.T) {
 			repoExpectBegin(pool)
 			pool.ExpectQuery("FROM payment_order").WithArgs(repoTestOrderID).
 				WillReturnRows(repoOrderRow(repoTestOrderID, models.StatusPending, nil))
-			pool.ExpectQuery("FROM payment_attempt").WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+			pool.ExpectQuery("FROM payment_attempt").WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, _, _, err := repo.StartAttempt(context.Background(), repoTestOrderID)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "lock payment attempt")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -403,12 +403,12 @@ func TestPaymentRepositoryFull_StartAttempt(t *testing.T) {
 		{name: "wraps order update error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectStartAttemptLocks(pool, models.StatusPending, models.AttemptStatusCreated)
-			pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+			pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, _, _, err := repo.StartAttempt(context.Background(), repoTestOrderID)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "mark payment order processing")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -434,12 +434,12 @@ func TestPaymentRepositoryFull_StartAttempt(t *testing.T) {
 			repoExpectStartAttemptLocks(pool, models.StatusPending, models.AttemptStatusCreated)
 			pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID).
 				WillReturnResult(pgxmock.NewResult("UPDATE", 1))
-			pool.ExpectExec("UPDATE payment_attempt").WithArgs(repoTestAttemptID, repoTestOrderID).WillReturnError(repoTestDBErr)
+			pool.ExpectExec("UPDATE payment_attempt").WithArgs(repoTestAttemptID, repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, _, _, err := repo.StartAttempt(context.Background(), repoTestOrderID)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "mark payment attempt processing")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -497,11 +497,11 @@ func TestPaymentRepositoryFull_GetOrdersByIDs(t *testing.T) {
 
 		{name: "wraps query error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
-			pool.ExpectQuery("FROM payment_order").WithArgs([]uuid.UUID{repoTestOrderID}).WillReturnError(repoTestDBErr)
+			pool.ExpectQuery("FROM payment_order").WithArgs([]uuid.UUID{repoTestOrderID}).WillReturnError(errRepoTestDB)
 
 			got, err := repo.GetOrdersByIDs(context.Background(), []uuid.UUID{repoTestOrderID})
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "get payment orders")
 			require.Nil(t, got)
 			require.NoError(t, pool.ExpectationsWereMet())
@@ -525,12 +525,12 @@ func TestPaymentRepositoryFull_GetOrdersByIDs(t *testing.T) {
 
 		{name: "returns row iteration error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
-			rows := repoOrderRow(repoTestOrderID, models.StatusPending, nil).CloseError(repoTestDBErr)
+			rows := repoOrderRow(repoTestOrderID, models.StatusPending, nil).CloseError(errRepoTestDB)
 			pool.ExpectQuery("FROM payment_order").WithArgs([]uuid.UUID{repoTestOrderID}).WillReturnRows(rows)
 
 			got, err := repo.GetOrdersByIDs(context.Background(), []uuid.UUID{repoTestOrderID})
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "iterate payment orders")
 			require.Nil(t, got)
 			require.NoError(t, pool.ExpectationsWereMet())
@@ -575,11 +575,11 @@ func TestPaymentRepositoryFull_GetOrderByID(t *testing.T) {
 
 		{name: "wraps database error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
-			pool.ExpectQuery("FROM payment_order WHERE id = \\$1").WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+			pool.ExpectQuery("FROM payment_order WHERE id = \\$1").WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 
 			got, err := repo.GetOrderByID(context.Background(), repoTestOrderID)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "get payment order error")
 			require.Nil(t, got)
 			require.NoError(t, pool.ExpectationsWereMet())
@@ -854,12 +854,12 @@ func TestPaymentRepositoryFull_CompleteSuccessfulAttempt(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
 			pool.ExpectQuery("SELECT status, expected_amount_minor, currency, credited_attempt_id").
-				WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+				WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, err := repo.CompleteSuccessfulAttempt(context.Background(), repoCompletionInput())
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "lock payment order")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -889,12 +889,12 @@ func TestPaymentRepositoryFull_CompleteSuccessfulAttempt(t *testing.T) {
 				"status", "expected_amount_minor", "currency", "credited_attempt_id",
 			}).AddRow(models.StatusProcessing, int64(15000), "RUB", nil))
 			pool.ExpectQuery("SELECT payment_order_id, status, external_transaction_id").
-				WithArgs(repoTestAttemptID).WillReturnError(repoTestDBErr)
+				WithArgs(repoTestAttemptID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, err := repo.CompleteSuccessfulAttempt(context.Background(), repoCompletionInput())
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "lock payment attempt")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -942,12 +942,12 @@ func TestPaymentRepositoryFull_CompleteSuccessfulAttempt(t *testing.T) {
 			pool.ExpectExec("UPDATE payment_attempt").WithArgs(
 				input.ID, input.OrderID, input.ExternalTransactionID,
 				input.ChargedAmountMinor, input.ChargedCurrency, input.CompletedAt,
-			).WillReturnError(repoTestDBErr)
+			).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, err := repo.CompleteSuccessfulAttempt(context.Background(), input)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "mark payment attempt succeeded")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -1015,12 +1015,12 @@ func TestPaymentRepositoryFull_CompleteSuccessfulAttempt(t *testing.T) {
 				repoTestOrderID, models.AttemptStatusProcessing, nil, nil, nil)
 			repoExpectSaveSuccessfulAttempt(pool, input)
 			pool.ExpectExec("UPDATE payment_order SET status = 'failed'").WithArgs(repoTestOrderID).
-				WillReturnError(repoTestDBErr)
+				WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			_, err := repo.CompleteSuccessfulAttempt(context.Background(), input)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "mark payment order failed")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -1032,12 +1032,12 @@ func TestPaymentRepositoryFull_CompleteSuccessfulAttempt(t *testing.T) {
 				repoTestOrderID, models.AttemptStatusCanceled, nil, nil, nil)
 			repoExpectSaveSuccessfulAttempt(pool, input)
 			pool.ExpectExec("INSERT INTO refund").WithArgs(repoTestAttemptID, input.ChargedAmountMinor, reasonOrderCanceled).
-				WillReturnError(repoTestDBErr)
+				WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			refund, err := repo.CompleteSuccessfulAttempt(context.Background(), input)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.False(t, refund)
 			require.Contains(t, err.Error(), "insert refund")
 			require.NoError(t, pool.ExpectationsWereMet())
@@ -1145,12 +1145,12 @@ func TestPaymentRepositoryFull_FailAttempt(t *testing.T) {
 		{name: "wraps order lock error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery("SELECT status FROM payment_order").WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+			pool.ExpectQuery("SELECT status FROM payment_order").WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			err := repo.FailAttempt(context.Background(), repoTestOrderID, repoTestAttemptID, repoTestFailureReason)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "lock payment order")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -1170,12 +1170,12 @@ func TestPaymentRepositoryFull_FailAttempt(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectFailAttemptOrderLock(pool, models.StatusProcessing)
 			pool.ExpectExec("UPDATE payment_attempt").WithArgs(repoTestAttemptID, repoTestOrderID, repoTestFailureReason).
-				WillReturnError(repoTestDBErr)
+				WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			err := repo.FailAttempt(context.Background(), repoTestOrderID, repoTestAttemptID, repoTestFailureReason)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "change payment attempt status")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -1201,12 +1201,12 @@ func TestPaymentRepositoryFull_FailAttempt(t *testing.T) {
 			pool.ExpectExec("UPDATE payment_attempt").WithArgs(repoTestAttemptID, repoTestOrderID, repoTestFailureReason).
 				WillReturnResult(pgxmock.NewResult("UPDATE", 0))
 			pool.ExpectQuery("SELECT status, failure_reason FROM payment_attempt").
-				WithArgs(repoTestAttemptID, repoTestOrderID).WillReturnError(repoTestDBErr)
+				WithArgs(repoTestAttemptID, repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			err := repo.FailAttempt(context.Background(), repoTestOrderID, repoTestAttemptID, repoTestFailureReason)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "get payment attempt after status update")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -1266,12 +1266,12 @@ func TestPaymentRepositoryFull_FailAttempt(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectFailAttemptOrderLock(pool, models.StatusProcessing)
 			repoExpectFailAttemptUpdate(pool, repoTestFailureReason)
-			pool.ExpectQuery("SELECT EXISTS").WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+			pool.ExpectQuery("SELECT EXISTS").WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			err := repo.FailAttempt(context.Background(), repoTestOrderID, repoTestAttemptID, repoTestFailureReason)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "check active attempts")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -1282,12 +1282,12 @@ func TestPaymentRepositoryFull_FailAttempt(t *testing.T) {
 			repoExpectFailAttemptUpdate(pool, repoTestFailureReason)
 			repoExpectHasActiveAttempts(pool, false)
 			pool.ExpectExec("UPDATE payment_order SET status = 'failed'").WithArgs(repoTestOrderID).
-				WillReturnError(repoTestDBErr)
+				WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			err := repo.FailAttempt(context.Background(), repoTestOrderID, repoTestAttemptID, repoTestFailureReason)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Contains(t, err.Error(), "mark payment order failed")
 			require.NoError(t, pool.ExpectationsWereMet())
 		}},
@@ -1396,12 +1396,12 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 			repoExpectBegin(pool)
 			pool.ExpectQuery(repoExpiredOrdersQueryPattern).
 				WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 10).
-				WillReturnError(repoTestDBErr)
+				WillReturnError(errRepoTestDB)
 			repoExpectRollback(pool)
 
 			count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingAttemptTimeout)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Zero(t, count)
 			require.Contains(t, err.Error(), "cancel expired payment orders")
 			require.NoError(t, pool.ExpectationsWereMet())
@@ -1424,7 +1424,7 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 
 		{name: "returns expired order selection iteration error", run: func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
-			rows := pgxmock.NewRows([]string{"id"}).AddRow(repoTestOrderID).CloseError(repoTestDBErr)
+			rows := pgxmock.NewRows([]string{"id"}).AddRow(repoTestOrderID).CloseError(errRepoTestDB)
 			repoExpectBegin(pool)
 			pool.ExpectQuery(repoExpiredOrdersQueryPattern).
 				WithArgs(repoTestProcessingAttemptTimeout.Seconds(), 10).
@@ -1433,7 +1433,7 @@ func TestPaymentRepositoryFull_CancelExpiredOrders(t *testing.T) {
 
 			count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingAttemptTimeout)
 
-			require.ErrorIs(t, err, repoTestDBErr)
+			require.ErrorIs(t, err, errRepoTestDB)
 			require.Zero(t, count)
 			require.Contains(t, err.Error(), "iterate expired orders")
 			require.NoError(t, pool.ExpectationsWereMet())

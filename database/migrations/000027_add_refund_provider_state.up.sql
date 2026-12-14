@@ -1,8 +1,8 @@
 ALTER TABLE refund
-    ADD COLUMN provider_status TEXT NOT NULL DEFAULT 'created',
-    ADD COLUMN processing_started_at TIMESTAMPTZ,
-    ADD COLUMN reconcile_after TIMESTAMPTZ NOT NULL DEFAULT now(),
-    ADD COLUMN failure_reason TEXT;
+    ADD COLUMN provider_status TEXT NOT NULL DEFAULT 'created', -- внешний статус возврата
+    ADD COLUMN processing_started_at TIMESTAMPTZ, -- момент, когда началась обработка возврата (используется для повторной обработки возвратов, которые не были проведены из-за проблем с провайдером)
+    ADD COLUMN reconcile_after TIMESTAMPTZ NOT NULL DEFAULT now(), -- момент, после которого можно повторно попытаться провести сверку возврата
+    ADD COLUMN failure_reason TEXT; -- причина, по которой возврат не был проведен
 
 UPDATE refund SET processing_started_at = created_at WHERE status = 'processing';
 

@@ -48,6 +48,12 @@ const (
 	ProviderStatusCanceled  PaymentProviderStatus = paymentprovider.StatusCanceled
 )
 
+const (
+	PaymentFailurePermissionRevoked = "permission_revoked"
+	PaymentFailureCardExpired       = "card_expired"
+	PaymentFailureMethodRestricted  = "payment_method_restricted"
+)
+
 type PaymentOrder struct {
 	ID                   uuid.UUID
 	PayerID              uuid.UUID

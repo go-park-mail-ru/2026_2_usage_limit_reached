@@ -1,5 +1,5 @@
 ALTER TABLE payment_order
-    ADD COLUMN save_payment_method BOOLEAN NOT NULL DEFAULT FALSE;
+    ADD COLUMN save_payment_method BOOLEAN NOT NULL DEFAULT FALSE; -- согласие юзера на сохранение способа оплаты для будущих платежей (используется для автопродления подписки)
 
 DROP TRIGGER trg_payment_order_immutable ON payment_order;
 
@@ -38,7 +38,7 @@ CREATE TRIGGER trg_payment_order_immutable
     EXECUTE FUNCTION reject_update();
 
 ALTER TABLE payment_order
-    ADD COLUMN saved_payment_method_id UUID,
+    ADD COLUMN saved_payment_method_id UUID, -- FK на сохраненный способ оплаты
     ADD CONSTRAINT fk_payment_order_saved_payment_method
         FOREIGN KEY (saved_payment_method_id) REFERENCES payment_method (id) ON DELETE RESTRICT,
     ADD CONSTRAINT chk_payment_order_saved_payment_method_consent

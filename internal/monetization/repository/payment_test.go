@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -430,6 +431,61 @@ func TestMonetizationRepository_FailPayment(t *testing.T) {
 
 	require.NoError(t, err)
 	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestFailPaymentDisablesRejectedMethod(t *testing.T) {
+	for _, tt := range []struct {
+		reason     string
+		disable    bool
+		writeError bool
+	}{
+		{reason: "permission_revoked", disable: true},
+		{reason: "card_expired", disable: true},
+		{reason: "payment_method_restricted", disable: true},
+		{reason: "insufficient_funds"},
+		{reason: "issuer_unavailable"},
+		{reason: "payment_method_limit_exceeded"},
+		{reason: "general_decline"},
+		{reason: "unknown_reason"},
+		{reason: "permission_revoked", disable: true, writeError: true},
+	} {
+		t.Run(tt.reason, func(t *testing.T) {
+			repo, pool := newPaymentRepositoryTest(t)
+			pool.ExpectBegin()
+			pool.ExpectQuery("SELECT status, provider_status, failure_reason").
+				WithArgs(repoTestOrderID).
+				WillReturnRows(pgxmock.NewRows([]string{"status", "provider_status", "failure_reason"}).
+					AddRow("processing", "pending", nil))
+			pool.ExpectExec("UPDATE payment_order SET status = 'failed'").
+				WithArgs(repoTestOrderID, paymentprovider.StatusCanceled, tt.reason).
+				WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+			if tt.disable {
+				call := pool.ExpectExec("UPDATE payment_method pm").
+					WithArgs(repoTestOrderID)
+				if tt.writeError {
+					call.WillReturnError(repoTestDBErr)
+				} else {
+					call.WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				}
+			}
+			if tt.writeError {
+				pool.ExpectRollback()
+				pool.ExpectRollback()
+			} else {
+				pool.ExpectCommit()
+				pool.ExpectRollback()
+			}
+			err := pgx.BeginTxFunc(context.Background(), pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+				return repo.failPayment(context.Background(), tx, repoTestOrderID, paymentprovider.StatusCanceled, tt.reason)
+			})
+			if tt.writeError {
+				require.ErrorIs(t, err, repoTestDBErr)
+			} else {
+				require.NoError(t, err)
+			}
+			require.NoError(t, pool.ExpectationsWereMet())
+		})
+	}
 }
 
 func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {

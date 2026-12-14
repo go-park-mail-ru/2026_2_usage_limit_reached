@@ -24,6 +24,16 @@ var (
 	ErrSubscriptionTierValidation      = errors.New("subscription tier validation error")
 )
 
+const (
+	SubscriptionStatusPending  = "pending"
+	SubscriptionStatusActive   = "active"
+	SubscriptionStatusPaused   = "paused"
+	SubscriptionStatusCanceled = "canceled"
+	SubscriptionStatusExpired  = "expired"
+	TierStatusOpen             = "open"
+	TierStatusArchived         = "archived"
+)
+
 type SubscriptionTier struct {
 	ID          uuid.UUID
 	AuthorID    uuid.UUID

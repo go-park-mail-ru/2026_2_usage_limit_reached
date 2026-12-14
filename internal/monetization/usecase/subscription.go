@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	subscriptionTierStatusOpen     = "open"
-	subscriptionTierStatusArchived = "archived"
+	subscriptionTierStatusOpen     = models.TierStatusOpen
+	subscriptionTierStatusArchived = models.TierStatusArchived
 
 	accessCurrency    = "RUB"
-	paymentStatusPaid = "paid"
+	paymentStatusPaid = string(models.StatusPaid)
 )
 
 func (uc *MonetizationUsecase) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {

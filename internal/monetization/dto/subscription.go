@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/google/uuid"
 )
@@ -17,8 +18,8 @@ var (
 )
 
 const (
-	TierStatusOpen     = "open"
-	TierStatusArchived = "archived"
+	TierStatusOpen     = models.TierStatusOpen
+	TierStatusArchived = models.TierStatusArchived
 
 	ReasonSubscriptionRequired = "subscription_required"
 	ReasonUpgradeRequired      = "upgrade_required"

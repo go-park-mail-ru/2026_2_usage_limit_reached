@@ -1,12 +1,12 @@
 ALTER TABLE payment_order
-    ADD COLUMN provider TEXT NOT NULL DEFAULT 'mock',
-    ADD COLUMN provider_payment_id TEXT,
-    ADD COLUMN provider_status TEXT NOT NULL DEFAULT 'created',
-    ADD COLUMN charged_amount_minor BIGINT,
-    ADD COLUMN charged_currency TEXT,
-    ADD COLUMN failure_reason TEXT,
-    ADD COLUMN completed_at TIMESTAMPTZ,
-    ADD COLUMN confirmation_url TEXT;
+    ADD COLUMN provider TEXT NOT NULL DEFAULT 'mock', -- провайдер оплаты (yookassa|mock)
+    ADD COLUMN provider_payment_id TEXT, -- внешний id заказа у провайдера
+    ADD COLUMN provider_status TEXT NOT NULL DEFAULT 'created', -- статус у провайдера
+    ADD COLUMN charged_amount_minor BIGINT, -- сумма заказа
+    ADD COLUMN charged_currency TEXT, -- валюта заказа (только RUB)
+    ADD COLUMN failure_reason TEXT, -- причина отмены/возврата
+    ADD COLUMN completed_at TIMESTAMPTZ, -- время выполнения
+    ADD COLUMN confirmation_url TEXT; -- ссылка на страницу юкассы для оплаты (храним для продолжения оплаты, если ответ не пришел на фронт сразу)
 
 WITH selected_attempt AS (
     SELECT DISTINCT ON (a.payment_order_id) a.*
@@ -110,7 +110,7 @@ CREATE TRIGGER trg_refund_immutable
     )
     EXECUTE FUNCTION reject_update();
 
-CREATE OR REPLACE FUNCTION enforce_unique_external_refund_id()
+CREATE OR REPLACE FUNCTION enforce_unique_external_refund_id() -- не даёт создать 2 возврата на 1 заказ
 RETURNS TRIGGER AS $$
 DECLARE
     v_provider TEXT;

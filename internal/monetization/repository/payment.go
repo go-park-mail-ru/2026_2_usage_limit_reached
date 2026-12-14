@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -855,6 +856,13 @@ func (r *MonetizationRepository) FailPayment(ctx context.Context, orderID uuid.U
 }
 
 func (r *MonetizationRepository) failPayment(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, providerStatus, reason string) error {
+	if err := r.failPaymentOrder(ctx, tx, orderID, providerStatus, reason); err != nil {
+		return err
+	}
+	return disableRejectedPaymentMethod(ctx, tx, orderID, providerStatus, reason)
+}
+
+func (r *MonetizationRepository) failPaymentOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, providerStatus, reason string) error {
 
 	const lockOrder = `
 		SELECT status, provider_status, failure_reason
@@ -940,6 +948,30 @@ func failOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error {
 			return models.ErrPaymentOrderValidation
 		}
 		return fmt.Errorf("mark payment order failed: %w", err)
+	}
+	return nil
+}
+
+func disableRejectedPaymentMethod(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, providerStatus, reason string) error {
+	if providerStatus != paymentprovider.StatusCanceled {
+		return nil
+	}
+	switch reason {
+	case models.PaymentFailurePermissionRevoked, models.PaymentFailureCardExpired, models.PaymentFailureMethodRestricted:
+	default:
+		return nil
+	}
+
+	const query = `
+		UPDATE payment_method pm
+		SET disabled_at = COALESCE(pm.disabled_at, now()), is_default = false
+		FROM payment_order po
+		WHERE po.id = $1 AND po.provider = 'yookassa'
+			AND pm.id = po.payment_method_id AND pm.user_id = po.payer_id
+			AND pm.provider = po.provider
+	`
+	if _, err := tx.Exec(ctx, query, orderID); err != nil {
+		return fmt.Errorf("disable rejected payment method: %w", err)
 	}
 	return nil
 }

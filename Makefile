@@ -63,7 +63,10 @@ check-env:
 	@test -f .env || { echo 'Создайте .env из .env.example и заполните настройки.' >&2; exit 1; }
 
 config: check-env
-	$(SEED_COMPOSE) --profile seed config --quiet
+	$(COMPOSE) config --quiet
+
+config-demo: check-env
+ $(SEED_COMPOSE) --profile seed config --quiet
 
 build: check-env
 	$(COMPOSE) build
@@ -92,6 +95,9 @@ seed-avatars: check-env
 	$(SEED_COMPOSE) run --rm --no-deps seed-avatars
 
 down: check-env
+	$(COMPOSE) down --remove-orphans
+
+down-seed: check-env
 	$(SEED_COMPOSE) --profile seed --profile backfill down --remove-orphans
 
 stop: check-env

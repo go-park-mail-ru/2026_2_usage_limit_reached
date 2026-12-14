@@ -119,7 +119,7 @@ func (r *MonetizationRepository) CreateSubscriptionWithPayment(ctx context.Conte
 					return mapSubscriptionPurchaseConstraintError(err)
 				}
 			} else {
-				if existingStatus == "pending" || existingStatus == "paused" {
+				if existingStatus == models.SubscriptionStatusPending || existingStatus == models.SubscriptionStatusPaused {
 					return models.ErrSubscriptionChanged
 				}
 				const reuseSubscription = `
@@ -576,7 +576,7 @@ func (r *MonetizationRepository) activateSubscription(ctx context.Context, tx pg
 			return current, models.ErrSubscriptionChanged
 		}
 	}
-	if subscriptionStatus != "pending" && subscriptionStatus != "active" {
+	if subscriptionStatus != models.SubscriptionStatusPending && subscriptionStatus != models.SubscriptionStatusActive {
 		return current, models.ErrSubscriptionChanged
 	}
 
@@ -660,7 +660,7 @@ func (r *MonetizationRepository) failSubscriptionPurchase(ctx context.Context, t
 		return fmt.Errorf("revoke failed subscription period: %w", err)
 	}
 
-	if status == "pending" {
+	if status == models.SubscriptionStatusPending {
 		const cancelPendingSubscription = `
 			UPDATE subscription
 			SET status = 'canceled', ended_at = now(), cancellation_requested_at = NULL
@@ -700,7 +700,7 @@ func (r *MonetizationRepository) cancelSubscription(ctx context.Context, tx pgx.
 		return fmt.Errorf("lock subscription to cancel: %w", err)
 	}
 
-	if status != "canceled" && status != "expired" {
+	if status != models.SubscriptionStatusCanceled && status != models.SubscriptionStatusExpired {
 		const cancelSubscription = `
 			UPDATE subscription
 			SET status = 'canceled', ended_at = now(), cancellation_requested_at = NULL

@@ -66,7 +66,7 @@ config: check-env
 	$(COMPOSE) config --quiet
 
 config-demo: check-env
- $(SEED_COMPOSE) --profile seed config --quiet
+	$(SEED_COMPOSE) --profile seed config --quiet
 
 build: check-env
 	$(COMPOSE) build

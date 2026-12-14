@@ -1,17 +1,17 @@
-CREATE TABLE payment_method (
+CREATE TABLE payment_method ( -- метод оплаты юзера, используется для автопродления подписок
     id                           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id                      UUID NOT NULL,
     provider                     TEXT NOT NULL,
-    provider_method_id           TEXT NOT NULL,
-    method_type                  TEXT NOT NULL,
+    provider_method_id           TEXT NOT NULL, -- внешний id метода у провайдера
+    method_type                  TEXT NOT NULL, -- карта или кошелек Юmoney
     title                        TEXT,
-    card_first6                  TEXT,
-    card_last4                   TEXT,
-    card_type                    TEXT,
+    card_first6                  TEXT, -- первые цифры карты (возвращает Юкасса)
+    card_last4                   TEXT, -- последние цифры карты (возвращает Юкасса)
+    card_type                    TEXT, -- Mastercard|Visa
     card_expiry_month            SMALLINT,
     card_expiry_year             SMALLINT,
-    is_default                   BOOLEAN NOT NULL DEFAULT false,
-    disabled_at                  TIMESTAMPTZ,
+    is_default                   BOOLEAN NOT NULL DEFAULT false, -- является ли методом по умолчанию
+    disabled_at                  TIMESTAMPTZ, -- момент отключения метода
     created_at                   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                   TIMESTAMPTZ NOT NULL DEFAULT now(),
 

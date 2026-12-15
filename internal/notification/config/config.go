@@ -1,0 +1,70 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/spf13/viper"
+
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
+)
+
+const DefaultConfigPath = "configs/notification.yaml"
+
+type Config struct {
+	Notification ServiceConfig           `mapstructure:"notification"`
+	Postgres     postgres.PostgresConfig `mapstructure:"postgres"`
+	RabbitMQ     rabbitmq.RabbitMQConfig `mapstructure:"rabbitmq"`
+	Log          logger.LoggerConfig     `mapstructure:"log"`
+	Metrics      metrics.Config          `mapstructure:"metrics"`
+}
+
+type ServiceConfig struct {
+	HTTP httpserver.HTTPConfig `mapstructure:"http"`
+}
+
+func DefaultConfig() Config {
+	httpCfg := httpserver.DefaultConfig()
+	httpCfg.Port = "8084"
+	metricsCfg := metrics.DefaultConfig()
+	metricsCfg.Port = "9104"
+	return Config{
+		Notification: ServiceConfig{HTTP: httpCfg},
+		Postgres:     postgres.DefaultConfig(),
+		RabbitMQ:     rabbitmq.DefaultConfig(),
+		Log:          logger.DefaultConfig(),
+		Metrics:      metricsCfg,
+	}
+}
+
+func (c Config) Validate() error {
+	return errors.Join(
+		c.Notification.HTTP.Validate(), c.Postgres.Validate(), c.RabbitMQ.Validate(),
+		c.Log.Validate(), c.Metrics.Validate(),
+	)
+}
+
+func Load(path string) (*Config, error) {
+	v := viper.NewWithOptions(viper.ExperimentalBindStruct())
+	v.SetConfigFile(path)
+	if err := v.ReadInConfig(); err != nil {
+		return nil, fmt.Errorf("read config file %s: %w", path, err)
+	}
+
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AutomaticEnv()
+
+	cfg := DefaultConfig()
+	if err := v.Unmarshal(&cfg); err != nil {
+		return nil, fmt.Errorf("parse config: %w", err)
+	}
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("validate notification config: %w", err)
+	}
+	return &cfg, nil
+}

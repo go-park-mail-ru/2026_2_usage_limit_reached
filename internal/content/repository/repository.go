@@ -11,19 +11,27 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
+const contentOutboxTable = "content_event_outbox"
+
 type Repository struct {
 	pool   postgres.DB
 	logger *slog.Logger
+	outbox *outbox.Writer
 }
 
 func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
-	return &Repository{pool: db.Pool, logger: logger}
+	return &Repository{
+		pool:   db.Pool,
+		logger: logger,
+		outbox: outbox.NewWriter(contentOutboxTable),
+	}
 }
 
 func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error) {

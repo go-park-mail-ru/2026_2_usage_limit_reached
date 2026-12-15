@@ -1,0 +1,26 @@
+notification:
+  http:
+    port: "8084"
+    read_header_timeout: 5s
+    shutdown_timeout: 5s
+
+metrics:
+  port: "9104"
+  path: /metrics
+
+postgres:
+  host: db
+  port: 5432
+  user: patreon
+  db: patreon
+  sslmode: disable
+
+rabbitmq:
+  host: rabbitmq
+  port: 5672
+  vhost: "/"
+  user: notification
+
+log:
+  level: info
+  format: text

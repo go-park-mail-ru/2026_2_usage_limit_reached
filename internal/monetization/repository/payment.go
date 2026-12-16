@@ -998,18 +998,9 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 		const query = `
 			SELECT po.id, po.purpose
 			FROM payment_order po
-			WHERE po.status IN ('pending', 'processing')
-				AND (po.provider <> 'yookassa' OR po.status = 'pending')
-				AND po.expires_at IS NOT NULL
+			WHERE po.status = 'pending'
 				AND po.expires_at <= now()
 				AND po.provider_status <> 'succeeded'
-				AND (
-					po.status = 'pending'
-					OR (
-						po.status = 'processing'
-						AND po.updated_at < now() - ($1 * interval '1 second')
-					)
-				)
 			ORDER BY po.expires_at, po.id
 			LIMIT $2
 			FOR UPDATE OF po SKIP LOCKED

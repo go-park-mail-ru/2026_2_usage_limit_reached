@@ -302,8 +302,24 @@ func (uc *MonetizationUsecase) reconcilePayment(ctx context.Context, item dto.Pa
 	if result.Status == paymentProvider.ChargePending {
 		return false, nil
 	}
+	if order.Purpose == models.PurposeSubscriptionPeriod &&
+		(result.Status == paymentProvider.ChargeSucceeded || result.Status == paymentProvider.ChargeCanceled) {
+		verified := *result
+		if verified.ProviderStatus == "" {
+			verified.ProviderStatus = string(verified.Status)
+		}
+		if err := uc.applyVerifiedPayment(ctx, order, &verified); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
 	if err := uc.applyChargeResult(ctx, order.ID, result); err != nil {
 		return false, err
+	}
+	if order.Purpose == models.PurposeSubscriptionPeriod {
+		if err := uc.repo.FailSubscriptionPurchase(ctx, order.ID); err != nil {
+			return false, mapRepoError("fail reconciled subscription purchase", err)
+		}
 	}
 	return true, nil
 }

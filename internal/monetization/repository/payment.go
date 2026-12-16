@@ -996,7 +996,7 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		const query = `
-			SELECT po.id
+			SELECT po.id, po.purpose
 			FROM payment_order po
 			WHERE po.status IN ('pending', 'processing')
 				AND (po.provider <> 'yookassa' OR po.status = 'pending')
@@ -1020,16 +1020,16 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 			return fmt.Errorf("get expired payment orders: %w", err)
 		}
 
-		var orderIDs []uuid.UUID
+		var orders []models.PaymentOrder
 
 		for rows.Next() {
-			var orderID uuid.UUID
-			if err := rows.Scan(&orderID); err != nil {
+			var order models.PaymentOrder
+			if err := rows.Scan(&order.ID, &order.Purpose); err != nil {
 				rows.Close()
 				return fmt.Errorf("scan expired order ID: %w", err)
 			}
 
-			orderIDs = append(orderIDs, orderID)
+			orders = append(orders, order)
 		}
 
 		if err := rows.Err(); err != nil {
@@ -1038,11 +1038,16 @@ func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit 
 		}
 		rows.Close()
 
-		for _, orderID := range orderIDs {
-			if err := cancelOrderTx(ctx, tx, orderID); err != nil {
+		for _, order := range orders {
+			if err := cancelOrderTx(ctx, tx, order.ID); err != nil {
 				return err
 			}
 
+			if order.Purpose == models.PurposeSubscriptionPeriod {
+				if err := r.failSubscriptionPurchase(ctx, tx, order.ID); err != nil {
+					return err
+				}
+			}
 			canceledCount++
 		}
 

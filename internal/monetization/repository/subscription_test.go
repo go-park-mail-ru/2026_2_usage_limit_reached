@@ -1090,6 +1090,40 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 	}
 	periodEndsAt := repoTestTime.AddDate(0, 0, billingPlanIntervalCount30)
 
+	methodID := uuid.New()
+	info := dto.PaymentMethodInfo{Saved: true, ProviderMethodID: "saved-subscription-method", MethodType: "bank_card"}
+	processing := &models.PaymentOrder{
+		ID: repoTestOrderID, PayerID: req.ReaderID, Purpose: models.PurposeSubscriptionPeriod,
+		Provider: req.Provider, Status: models.StatusProcessing, ProviderStatus: models.ProviderStatusCreated,
+		ExpectedAmountMinor: req.ExpectedPriceMinor, Currency: subscriptionTierCurrency, SavePaymentMethod: true,
+	}
+	repoExpectBegin(pool)
+	pool.ExpectQuery("SELECT\\s+status, purpose, payer_id, provider").
+		WithArgs(repoTestOrderID).WillReturnRows(repoPaymentLockRow(processing))
+	pool.ExpectExec("UPDATE payment_order").
+		WithArgs(repoTestOrderID, repoTestExternalID, "succeeded", req.ExpectedPriceMinor, subscriptionTierCurrency, repoTestTime).
+		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	pool.ExpectBegin()
+	pool.ExpectQuery("INSERT INTO payment_method").
+		WithArgs(req.ReaderID, req.Provider, info.ProviderMethodID, info.MethodType, info.Title,
+			info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear).
+		WillReturnRows(repoMethodRow(methodID, req.ReaderID, info))
+	pool.ExpectExec("UPDATE payment_order SET saved_payment_method_id").
+		WithArgs(repoTestOrderID, methodID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	pool.ExpectCommit()
+	pool.ExpectExec("UPDATE payment_order SET status = 'paid'").
+		WithArgs(repoTestOrderID, req.ExpectedPriceMinor, subscriptionTierCurrency).
+		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	repoExpectCommit(pool)
+	refund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{
+		OrderID: repoTestOrderID, ProviderPaymentID: repoTestExternalID, ProviderStatus: "succeeded",
+		ChargedAmountMinor: req.ExpectedPriceMinor, ChargedCurrency: subscriptionTierCurrency,
+		CompletedAt: repoTestTime, PaymentMethod: &info,
+	})
+	require.NoError(t, err)
+	require.False(t, refund)
+	require.Nil(t, req.PaymentMethodID)
+
 	repoExpectBegin(pool)
 	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
 		req.ReaderID,
@@ -1123,7 +1157,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 			nil,
 			req.SavePaymentMethod,
 			nil,
-			ptr(uuid.New()),
+			ptr(methodID),
 			req.ExpiresAt,
 			ptr(repoTestTime),
 			nil,
@@ -1160,6 +1194,8 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 	require.Equal(t, tierID, got.TierID)
 	require.Equal(t, repoTestOrderID, order.ID)
 	require.Equal(t, models.StatusPaid, order.Status)
+	require.Nil(t, order.PaymentMethodID)
+	require.Equal(t, &methodID, order.SavedPaymentMethodID)
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 

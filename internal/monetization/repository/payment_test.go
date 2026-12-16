@@ -14,6 +14,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/pashagolub/pgxmock/v5"
 	"github.com/stretchr/testify/require"
 )
@@ -694,8 +695,10 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 		invalid    bool
 		otherOwner bool
 		wantSave   bool
+		checkError bool
 	}{
 		{name: "save after donation", purpose: models.PurposeDonation, consent: true, saved: true, wantSave: true},
+		{name: "malformed card preserves payment", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true, checkError: true},
 		{name: "save after subscription", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true},
 		{name: "provider saved without user consent", purpose: models.PurposeSubscriptionPeriod, saved: true},
 		{name: "provider refused to save", purpose: models.PurposeSubscriptionPeriod, consent: true},
@@ -729,31 +732,31 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 			if !tt.duplicate {
 				pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID, repoTestExternalID, "succeeded", int64(15000), "RUB", repoTestTime).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 			}
+			if tt.wantSave || tt.invalid {
+				pool.ExpectBegin()
+			}
 			if tt.wantSave {
 				expectation := pool.ExpectQuery(`INSERT INTO payment_method.*ON CONFLICT \(provider, provider_method_id\).*WHERE payment_method.user_id = EXCLUDED.user_id`).WithArgs(repoTestPayerID, models.PaymentProviderMock, info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear)
-				if tt.otherOwner {
+				if tt.checkError {
+					expectation.WillReturnError(&pgconn.PgError{Code: "23514"})
+				} else if tt.otherOwner {
 					expectation.WillReturnError(pgx.ErrNoRows)
 				} else {
 					expectation.WillReturnRows(repoMethodRow(localID, repoTestPayerID, info))
 					pool.ExpectExec("UPDATE payment_order SET saved_payment_method_id").WithArgs(repoTestOrderID, localID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 				}
 			}
-			if tt.invalid || tt.otherOwner {
-				repoExpectRollback(pool)
-			} else {
-				if !tt.duplicate {
-					pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))
-				}
-				repoExpectCommit(pool)
+			if tt.invalid || tt.otherOwner || tt.checkError {
+				pool.ExpectRollback()
+			} else if tt.wantSave {
+				pool.ExpectCommit()
 			}
+			if !tt.duplicate {
+				pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+			}
+			repoExpectCommit(pool)
 			refund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{OrderID: repoTestOrderID, ProviderPaymentID: repoTestExternalID, ProviderStatus: "succeeded", ChargedAmountMinor: 15000, ChargedCurrency: "RUB", CompletedAt: repoTestTime, PaymentMethod: &info})
-			if tt.invalid {
-				require.ErrorIs(t, err, models.ErrPaymentMethodValidation)
-			} else if tt.otherOwner {
-				require.ErrorIs(t, err, models.ErrPaymentMethodConflict)
-			} else {
-				require.NoError(t, err)
-			}
+			require.NoError(t, err)
 			require.False(t, refund)
 			require.NoError(t, pool.ExpectationsWereMet())
 		})

@@ -549,10 +549,33 @@ func (r *MonetizationRepository) saveOrderPaymentMethod(ctx context.Context, tx 
 	if !order.SavePaymentMethod || order.PaymentMethodID != nil || order.SavedPaymentMethodID != nil || info == nil || !info.Saved {
 		return nil
 	}
+	savepoint, err := tx.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin payment method savepoint: %w", err)
+	}
+	if err := linkOrderPaymentMethod(ctx, savepoint, order, *info); err != nil {
+		if rollbackErr := savepoint.Rollback(ctx); rollbackErr != nil {
+			return errors.Join(err, fmt.Errorf("rollback payment method savepoint: %w", rollbackErr))
+		}
+		r.logger.WarnContext(ctx, "payment method was not saved",
+			slog.String("order_id", order.ID.String()),
+			slog.String("error_type", fmt.Sprintf("%T", err)),
+			slog.Bool("validation_error", errors.Is(err, models.ErrPaymentMethodValidation)),
+			slog.Bool("ownership_conflict", errors.Is(err, models.ErrPaymentMethodConflict)),
+		)
+		return nil
+	}
+	if err := savepoint.Commit(ctx); err != nil {
+		return fmt.Errorf("release payment method savepoint: %w", err)
+	}
+	return nil
+}
+
+func linkOrderPaymentMethod(ctx context.Context, tx pgx.Tx, order models.PaymentOrder, info dto.PaymentMethodInfo) error {
 	if strings.TrimSpace(info.ProviderMethodID) == "" || strings.TrimSpace(info.MethodType) == "" {
 		return models.ErrPaymentMethodValidation
 	}
-	method, err := upsertPaymentMethod(ctx, tx, order.PayerID, order.Provider, *info)
+	method, err := upsertPaymentMethod(ctx, tx, order.PayerID, order.Provider, info)
 	if err != nil {
 		return fmt.Errorf("save payment method for order: %w", err)
 	}

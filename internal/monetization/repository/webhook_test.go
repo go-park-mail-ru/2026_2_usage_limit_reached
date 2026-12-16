@@ -234,9 +234,11 @@ func TestRepository_ApplyPaymentWebhook_Subscription(t *testing.T) {
 			pool.ExpectQuery(`SELECT\s+status, purpose, payer_id, provider`).WithArgs(repoTestOrderID).WillReturnRows(repoPaymentLockRow(order))
 			if !tt.alreadyPaid {
 				expectWebhookSuccessfulWrite(pool, event)
+				pool.ExpectBegin()
 				pool.ExpectQuery("INSERT INTO payment_method").WithArgs(repoTestPayerID, "yookassa", info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear).
 					WillReturnRows(pgxmock.NewRows(repoMethodColumns).AddRow(methodID, repoTestPayerID, "yookassa", info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear, false, nil, repoTestTime, repoTestTime))
 				pool.ExpectExec("UPDATE payment_order SET saved_payment_method_id").WithArgs(repoTestOrderID, methodID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				pool.ExpectCommit()
 				pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 			}
 			var processed any

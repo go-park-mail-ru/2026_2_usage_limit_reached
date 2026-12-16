@@ -18,7 +18,6 @@ type CreateDonationRequest struct {
 	IsAnonymous       bool      `json:"is_anonymous"`
 	AmountMinor       int64     `json:"amount_minor"`
 	Currency          string    `json:"currency"`
-	Provider          string    `json:"provider"`
 }
 
 func (r CreateDonationRequest) Validate(v *validator.Validator) error {

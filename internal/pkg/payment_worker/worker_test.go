@@ -11,16 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestConfigValidateRequiresPositiveProcessingTimeout(t *testing.T) {
-	cfg := DefaultConfig()
-	cfg.ProcessingTimeout = 0
-
-	require.ErrorContains(t, cfg.Validate(), "processing_timeout must be positive")
-
-	cfg.ProcessingTimeout = time.Minute
-	require.NoError(t, cfg.Validate())
-}
-
 type testPaymentWorker struct {
 	calls  []string
 	cancel context.CancelFunc
@@ -57,7 +47,7 @@ func (w *testPaymentWorker) ProcessRefunds(context.Context, int) (int, error) {
 	return 1, nil
 }
 
-func (w *testPaymentWorker) CancelExpiredOrders(context.Context, int, time.Duration) (int, error) {
+func (w *testPaymentWorker) CancelExpiredOrders(context.Context, int) (int, error) {
 	w.calls = append(w.calls, "cancel")
 	w.cancel()
 	return 0, nil

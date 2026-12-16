@@ -30,8 +30,6 @@ components:
           type: boolean
         message:
           type: string
-        provider:
-          type: string
         request_key:
           type: string
         save_payment_method:
@@ -64,8 +62,6 @@ components:
         expected_subscription_id:
           type: string
         post_id:
-          type: string
-        provider:
           type: string
         request_key:
           type: string

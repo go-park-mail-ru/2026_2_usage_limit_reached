@@ -45,7 +45,6 @@ var (
 		Message:     &donationMessage,
 		AmountMinor: 50000,
 		Currency:    "RUB",
-		Provider:    models.PaymentProviderMock,
 	}
 )
 
@@ -92,7 +91,8 @@ func createPaymentRequestMatcher() interface{} {
 
 		now := time.Now()
 
-		return req.DonorID == donationPayerID &&
+		return req.Provider == models.PaymentProviderMock &&
+			req.DonorID == donationPayerID &&
 			req.AuthorID == donationReq.AuthorID &&
 			req.RequestKey == donationReq.RequestKey &&
 			req.AmountMinor == donationReq.AmountMinor &&

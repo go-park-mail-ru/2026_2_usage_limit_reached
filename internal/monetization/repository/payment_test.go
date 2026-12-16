@@ -14,6 +14,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/pashagolub/pgxmock/v5"
 	"github.com/stretchr/testify/require"
 )
@@ -28,8 +29,6 @@ var (
 	repoTestExternalID    = "external-transaction-1"
 	repoTestFailureReason = "insufficient funds"
 )
-
-const repoTestProcessingTimeout = 10 * time.Minute
 
 var repoTestOrderColumns = []string{
 	"id", "payer_id", "request_key", "purpose", "origin", "expected_amount_minor", "currency", "status",
@@ -489,26 +488,60 @@ func TestFailPaymentDisablesRejectedMethod(t *testing.T) {
 }
 
 func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {
-	t.Parallel()
+	for _, tt := range []struct {
+		name         string
+		purpose      models.PaymentOrderPurpose
+		cleanupError bool
+	}{
+		{name: "donation", purpose: models.PurposeDonation},
+		{name: "subscription", purpose: models.PurposeSubscriptionPeriod},
+		{name: "subscription cleanup rolls back cancellation", purpose: models.PurposeSubscriptionPeriod, cleanupError: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 
-	repo, pool := newPaymentRepositoryTest(t)
-	repoExpectBegin(pool)
-	pool.ExpectQuery(`SELECT po.id FROM payment_order po.*po.provider <> 'yookassa' OR po.status = 'pending'.*FOR UPDATE OF po SKIP LOCKED`).
-		WithArgs(repoTestProcessingTimeout.Seconds(), 10).
-		WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(repoTestOrderID))
-	pool.ExpectQuery("SELECT status, provider_status").
-		WithArgs(repoTestOrderID).
-		WillReturnRows(pgxmock.NewRows([]string{"status", "provider_status"}).
-			AddRow(models.StatusPending, models.ProviderStatusCreated))
-	pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID).
-		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
-	repoExpectCommit(pool)
+			repo, pool := newPaymentRepositoryTest(t)
+			repoExpectBegin(pool)
+			pool.ExpectQuery(`SELECT po.id, po.purpose FROM payment_order po.*po.status = 'pending'.*po.expires_at <= now\(\).*FOR UPDATE OF po SKIP LOCKED`).
+				WithArgs(10).
+				WillReturnRows(pgxmock.NewRows([]string{"id", "purpose"}).AddRow(repoTestOrderID, tt.purpose))
+			pool.ExpectQuery("SELECT status, provider_status").
+				WithArgs(repoTestOrderID).
+				WillReturnRows(pgxmock.NewRows([]string{"status", "provider_status"}).
+					AddRow(models.StatusPending, models.ProviderStatusCreated))
+			pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID).
+				WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+			if tt.purpose == models.PurposeSubscriptionPeriod {
+				subID := uuid.New()
+				pool.ExpectQuery("SELECT s.id, s.status").WithArgs(repoTestOrderID).
+					WillReturnRows(pgxmock.NewRows([]string{"id", "status"}).AddRow(subID, models.SubscriptionStatusPending))
+				call := pool.ExpectExec("UPDATE subscription_period SET revoked_at").WithArgs(repoTestOrderID)
+				if tt.cleanupError {
+					call.WillReturnError(repoTestDBErr)
+				} else {
+					call.WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+					pool.ExpectExec("UPDATE subscription SET status = 'canceled'").WithArgs(subID).
+						WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+				}
+			}
+			if tt.cleanupError {
+				repoExpectRollback(pool)
+			} else {
+				repoExpectCommit(pool)
+			}
 
-	count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingTimeout)
+			count, err := repo.CancelExpiredOrders(context.Background(), 10)
 
-	require.NoError(t, err)
-	require.Equal(t, 1, count)
-	require.NoError(t, pool.ExpectationsWereMet())
+			if tt.cleanupError {
+				require.ErrorIs(t, err, repoTestDBErr)
+				require.Zero(t, count)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, 1, count)
+			}
+			require.NoError(t, pool.ExpectationsWereMet())
+
+		})
+	}
 }
 
 const reconciliationClaimQuery = `WITH candidates AS.*po.reconcile_after <= now\(\).*po.status = 'processing'.*po.updated_at < now\(\) - interval '1 minute'.*po.status = 'paid'.*sp.activation_processed_at IS NULL.*NOT EXISTS \(SELECT 1 FROM refund.*ORDER BY po.reconcile_after, po.id LIMIT \$1 FOR UPDATE OF po SKIP LOCKED.*UPDATE payment_order po SET reconcile_after = now\(\) \+ interval '1 minute'.*RETURNING po.id, po.provider, COALESCE\(po.provider_payment_id, ''\)`
@@ -696,8 +729,10 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 		invalid    bool
 		otherOwner bool
 		wantSave   bool
+		checkError bool
 	}{
 		{name: "save after donation", purpose: models.PurposeDonation, consent: true, saved: true, wantSave: true},
+		{name: "malformed card preserves payment", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true, checkError: true},
 		{name: "save after subscription", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true},
 		{name: "provider saved without user consent", purpose: models.PurposeSubscriptionPeriod, saved: true},
 		{name: "provider refused to save", purpose: models.PurposeSubscriptionPeriod, consent: true},
@@ -731,34 +766,34 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 			if !tt.duplicate {
 				pool.ExpectExec("UPDATE payment_order").WithArgs(repoTestOrderID, repoTestExternalID, "succeeded", int64(15000), "RUB", repoTestTime).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 			}
+			if tt.wantSave || tt.invalid {
+				pool.ExpectBegin()
+			}
 			if tt.wantSave {
 				expectation := pool.ExpectQuery(`INSERT INTO payment_method.*ON CONFLICT \(provider, provider_method_id\).*WHERE payment_method.user_id = EXCLUDED.user_id`).WithArgs(repoTestPayerID, models.PaymentProviderMock, info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear)
-				if tt.otherOwner {
+				if tt.checkError {
+					expectation.WillReturnError(&pgconn.PgError{Code: "23514"})
+				} else if tt.otherOwner {
 					expectation.WillReturnError(pgx.ErrNoRows)
 				} else {
 					expectation.WillReturnRows(repoMethodRow(localID, repoTestPayerID, info))
 					pool.ExpectExec("UPDATE payment_order SET saved_payment_method_id").WithArgs(repoTestOrderID, localID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 				}
 			}
-			if tt.invalid || tt.otherOwner {
-				repoExpectRollback(pool)
-			} else {
-				if !tt.duplicate {
-					pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))
-				}
-				if tt.purpose == models.PurposeDonation {
-					expectAuthorIncome(pool, repoTestOrderID, 15000)
-				}
-				repoExpectCommit(pool)
+			if tt.invalid || tt.otherOwner || tt.checkError {
+				pool.ExpectRollback()
+			} else if tt.wantSave {
+				pool.ExpectCommit()
 			}
+			if !tt.duplicate {
+				pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+			}
+			if tt.purpose == models.PurposeDonation {
+				expectAuthorIncome(pool, repoTestOrderID, 15000)
+			}
+			repoExpectCommit(pool)
 			refund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{OrderID: repoTestOrderID, ProviderPaymentID: repoTestExternalID, ProviderStatus: "succeeded", ChargedAmountMinor: 15000, ChargedCurrency: "RUB", CompletedAt: repoTestTime, PaymentMethod: &info})
-			if tt.invalid {
-				require.ErrorIs(t, err, models.ErrPaymentMethodValidation)
-			} else if tt.otherOwner {
-				require.ErrorIs(t, err, models.ErrPaymentMethodConflict)
-			} else {
-				require.NoError(t, err)
-			}
+			require.NoError(t, err)
 			require.False(t, refund)
 			require.NoError(t, pool.ExpectationsWereMet())
 		})

@@ -6,7 +6,6 @@ package mock_monetization_usecase
 
 import (
 	"context"
-	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
@@ -108,8 +107,8 @@ func (_c *MockPaymentRepository_ApplyPaymentWebhook_Call) RunAndReturn(run func(
 }
 
 // CancelExpiredOrders provides a mock function for the type MockPaymentRepository
-func (_mock *MockPaymentRepository) CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error) {
-	ret := _mock.Called(ctx, limit, processingTimeout)
+func (_mock *MockPaymentRepository) CancelExpiredOrders(ctx context.Context, limit int) (int, error) {
+	ret := _mock.Called(ctx, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CancelExpiredOrders")
@@ -117,16 +116,16 @@ func (_mock *MockPaymentRepository) CancelExpiredOrders(ctx context.Context, lim
 
 	var r0 int
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, time.Duration) (int, error)); ok {
-		return returnFunc(ctx, limit, processingTimeout)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) (int, error)); ok {
+		return returnFunc(ctx, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int, time.Duration) int); ok {
-		r0 = returnFunc(ctx, limit, processingTimeout)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int) int); ok {
+		r0 = returnFunc(ctx, limit)
 	} else {
 		r0 = ret.Get(0).(int)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, int, time.Duration) error); ok {
-		r1 = returnFunc(ctx, limit, processingTimeout)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int) error); ok {
+		r1 = returnFunc(ctx, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -141,12 +140,11 @@ type MockPaymentRepository_CancelExpiredOrders_Call struct {
 // CancelExpiredOrders is a helper method to define mock.On call
 //   - ctx context.Context
 //   - limit int
-//   - processingTimeout time.Duration
-func (_e *MockPaymentRepository_Expecter) CancelExpiredOrders(ctx any, limit any, processingTimeout any) *MockPaymentRepository_CancelExpiredOrders_Call {
-	return &MockPaymentRepository_CancelExpiredOrders_Call{Call: _e.mock.On("CancelExpiredOrders", ctx, limit, processingTimeout)}
+func (_e *MockPaymentRepository_Expecter) CancelExpiredOrders(ctx any, limit any) *MockPaymentRepository_CancelExpiredOrders_Call {
+	return &MockPaymentRepository_CancelExpiredOrders_Call{Call: _e.mock.On("CancelExpiredOrders", ctx, limit)}
 }
 
-func (_c *MockPaymentRepository_CancelExpiredOrders_Call) Run(run func(ctx context.Context, limit int, processingTimeout time.Duration)) *MockPaymentRepository_CancelExpiredOrders_Call {
+func (_c *MockPaymentRepository_CancelExpiredOrders_Call) Run(run func(ctx context.Context, limit int)) *MockPaymentRepository_CancelExpiredOrders_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -156,14 +154,9 @@ func (_c *MockPaymentRepository_CancelExpiredOrders_Call) Run(run func(ctx conte
 		if args[1] != nil {
 			arg1 = args[1].(int)
 		}
-		var arg2 time.Duration
-		if args[2] != nil {
-			arg2 = args[2].(time.Duration)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -174,7 +167,7 @@ func (_c *MockPaymentRepository_CancelExpiredOrders_Call) Return(n int, err erro
 	return _c
 }
 
-func (_c *MockPaymentRepository_CancelExpiredOrders_Call) RunAndReturn(run func(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)) *MockPaymentRepository_CancelExpiredOrders_Call {
+func (_c *MockPaymentRepository_CancelExpiredOrders_Call) RunAndReturn(run func(ctx context.Context, limit int) (int, error)) *MockPaymentRepository_CancelExpiredOrders_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -64,16 +64,22 @@ func TestDonationHandler_SendDonation_Success(t *testing.T) {
 
 func TestDonationHandler_SendDonation_AuthorFromPathOnly(t *testing.T) {
 	t.Parallel()
+	for _, providerField := range []string{"", `,"provider":"legacy-provider"`} {
+		t.Run(providerField, func(t *testing.T) {
+			t.Parallel()
 
-	body := `{"author_id":"` + uuid.NewString() + `","request_key":"` + requestKey + `","amount_minor":50000,"currency":"RUB"}`
-	want := dto.CreateDonationRequest{AuthorID: donationAuthorID, RequestKey: requestKey, AmountMinor: 50000, Currency: "RUB"}
-	router, uc := newRouter(t)
-	uc.EXPECT().Donate(mock.Anything, donationPayerID, want).
-		Return(&dto.SentDonation{PaymentOrderID: donationOrderID, Status: "pending"}, nil)
+			body := `{"author_id":"` + uuid.NewString() + `","request_key":"` + requestKey + `","amount_minor":50000,"currency":"RUB"` + providerField + `}`
+			want := dto.CreateDonationRequest{AuthorID: donationAuthorID, RequestKey: requestKey, AmountMinor: 50000, Currency: "RUB"}
+			router, uc := newRouter(t)
+			uc.EXPECT().Donate(mock.Anything, donationPayerID, want).
+				Return(&dto.SentDonation{PaymentOrderID: donationOrderID, Status: "pending"}, nil)
 
-	rec := serve(router, newRequest(http.MethodPost, donateTarget, body, &donationPayerID))
+			rec := serve(router, newRequest(http.MethodPost, donateTarget, body, &donationPayerID))
 
-	require.Equal(t, http.StatusOK, rec.Code)
+			require.Equal(t, http.StatusOK, rec.Code)
+
+		})
+	}
 }
 
 func TestDonationHandler_SendDonation_InvalidRequest(t *testing.T) {
@@ -721,11 +727,13 @@ func TestSubscriptionHandler_CreateSubscription(t *testing.T) {
 		PeriodEndsAt: subscriptionPeriodEnd,
 	}
 	tests := []struct {
-		name       string
-		action     string
-		wantStatus int
+		name          string
+		action        string
+		wantStatus    int
+		providerField string
 	}{
 		{name: "new subscription", action: "subscribe", wantStatus: http.StatusCreated},
+		{name: "legacy provider field is ignored", action: "subscribe", wantStatus: http.StatusCreated, providerField: `,"provider":"legacy-provider"`},
 		{name: "upgrade", action: "upgrade", wantStatus: http.StatusOK},
 	}
 	for _, tt := range tests {
@@ -746,7 +754,7 @@ func TestSubscriptionHandler_CreateSubscription(t *testing.T) {
 				body += `,"expected_subscription_id":"` + subscriptionID.String() +
 					`","expected_current_tier_id":"` + currentTierID.String() + `"`
 			}
-			body += `}`
+			body += tt.providerField + `}`
 
 			router, uc := newRouter(t)
 			uc.EXPECT().CreateSubscription(mock.Anything, subscriptionReaderID, req).Return(&dto.SubscriptionPurchaseResult{CurrentSubscription: result}, nil)

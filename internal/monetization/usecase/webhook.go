@@ -56,11 +56,6 @@ func validateYooKassaPayment(result paymentprovider.ChargeResult) error {
 }
 
 func (uc *MonetizationUsecase) applyVerifiedYooKassaPayment(ctx context.Context, result *paymentprovider.ChargeResult) error {
-	eventKind := paymentprovider.WebhookPaymentSucceeded
-	if result.Status == paymentprovider.ChargeCanceled {
-		eventKind = paymentprovider.WebhookPaymentCanceled
-	}
-
 	order, err := uc.paymentRepo.GetOrderByID(ctx, result.PaymentOrderID)
 	if err != nil {
 		return mapRepoError("get webhook payment order", err)
@@ -75,10 +70,19 @@ func (uc *MonetizationUsecase) applyVerifiedYooKassaPayment(ctx context.Context,
 		return ErrConflict
 	}
 
+	return uc.applyVerifiedPayment(ctx, order, result)
+}
+
+func (uc *MonetizationUsecase) applyVerifiedPayment(ctx context.Context, order *models.PaymentOrder, result *paymentprovider.ChargeResult) error {
+	eventKind := paymentprovider.WebhookPaymentSucceeded
+	if result.Status == paymentprovider.ChargeCanceled {
+		eventKind = paymentprovider.WebhookPaymentCanceled
+	}
+
 	verified := dto.VerifiedPaymentWebhook{
-		Provider:      "yookassa",
+		Provider:      order.Provider,
 		EventKind:     eventKind,
-		Payment:       paymentToComplete(result.PaymentOrderID, *result, result.ProviderStatus),
+		Payment:       paymentToComplete(order.ID, *result, result.ProviderStatus),
 		FailureReason: result.FailureReason,
 	}
 	if result.ConfirmationURL != "" {

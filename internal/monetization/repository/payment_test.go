@@ -30,8 +30,6 @@ var (
 	repoTestFailureReason = "insufficient funds"
 )
 
-const repoTestProcessingTimeout = 10 * time.Minute
-
 var repoTestOrderColumns = []string{
 	"id", "payer_id", "request_key", "purpose", "origin", "expected_amount_minor", "currency", "status",
 	"provider", "provider_payment_id", "provider_status", "charged_amount_minor", "charged_currency",
@@ -530,7 +528,7 @@ func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {
 				repoExpectCommit(pool)
 			}
 
-			count, err := repo.CancelExpiredOrders(context.Background(), 10, repoTestProcessingTimeout)
+			count, err := repo.CancelExpiredOrders(context.Background(), 10)
 
 			if tt.cleanupError {
 				require.ErrorIs(t, err, repoTestDBErr)

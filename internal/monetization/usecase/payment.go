@@ -24,7 +24,7 @@ type PaymentRepository interface {
 	RecordPendingPayment(ctx context.Context, orderID uuid.UUID, providerPaymentID, providerStatus string, confirmationURL *string) error
 	FailPayment(ctx context.Context, orderID uuid.UUID, providerStatus, reason string) error
 	GetProcessingOrders(ctx context.Context, limit int) ([]dto.PaymentOrderToReconcile, error)
-	CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)
+	CancelExpiredOrders(ctx context.Context, limit int) (int, error)
 	RefundPaidOrder(ctx context.Context, orderID uuid.UUID, reason string) error
 }
 
@@ -353,8 +353,8 @@ func (uc *MonetizationUsecase) getPaymentForReconciliation(ctx context.Context, 
 	return uc.paymentProvider.GetPaymentStatus(ctx, *latest.ProviderPaymentID)
 }
 
-func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error) {
-	count, err := uc.paymentRepo.CancelExpiredOrders(ctx, limit, processingTimeout)
+func (uc *MonetizationUsecase) CancelExpiredOrders(ctx context.Context, limit int) (int, error) {
+	count, err := uc.paymentRepo.CancelExpiredOrders(ctx, limit)
 	if err != nil {
 		return 0, mapRepoError("cancel expired orders", err)
 	}

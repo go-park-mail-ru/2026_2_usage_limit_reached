@@ -12,20 +12,18 @@ type PaymentWorker interface {
 	ProcessRefunds(ctx context.Context, limit int) (int, error)
 	RenewSubscriptions(ctx context.Context, limit int) (int, error)
 	ReconcileProcessingOrders(ctx context.Context, limit int) (int, error)
-	CancelExpiredOrders(ctx context.Context, limit int, processingTimeout time.Duration) (int, error)
+	CancelExpiredOrders(ctx context.Context, limit int) (int, error)
 }
 
 type Config struct {
-	Interval          time.Duration `mapstructure:"interval"`
-	BatchSize         int           `mapstructure:"batch_size"`
-	ProcessingTimeout time.Duration `mapstructure:"processing_timeout"`
+	Interval  time.Duration `mapstructure:"interval"`
+	BatchSize int           `mapstructure:"batch_size"`
 }
 
 func DefaultConfig() Config {
 	return Config{
-		Interval:          30 * time.Second,
-		BatchSize:         100,
-		ProcessingTimeout: 10 * time.Minute,
+		Interval:  30 * time.Second,
+		BatchSize: 100,
 	}
 }
 
@@ -37,12 +35,6 @@ func (c Config) Validate() error {
 	}
 	if c.BatchSize <= 0 {
 		errs = append(errs, fmt.Errorf("payment expiration worker: batch_size must be positive, got %d", c.BatchSize))
-	}
-	if c.ProcessingTimeout <= 0 {
-		errs = append(errs, fmt.Errorf(
-			"payment expiration worker: processing_timeout must be positive, got %s",
-			c.ProcessingTimeout,
-		))
 	}
 
 	return errors.Join(errs...)
@@ -74,7 +66,7 @@ func RunPaymentWorker(ctx context.Context, worker PaymentWorker, cfg Config, log
 			logger.InfoContext(ctx, "refunds processed", "count", refunded)
 		}
 
-		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize, cfg.ProcessingTimeout)
+		count, err := worker.CancelExpiredOrders(ctx, cfg.BatchSize)
 		if err != nil {
 			logger.ErrorContext(ctx, "failed to cancel expired payment orders", "error", err)
 			return

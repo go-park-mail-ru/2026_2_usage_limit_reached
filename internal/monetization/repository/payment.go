@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
@@ -876,7 +875,7 @@ func disableRejectedPaymentMethod(ctx context.Context, tx pgx.Tx, orderID uuid.U
 	return nil
 }
 
-func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit int, _ time.Duration) (int, error) {
+func (r *MonetizationRepository) CancelExpiredOrders(ctx context.Context, limit int) (int, error) {
 	var canceledCount int
 
 	r.logger.DebugContext(ctx, "executing transaction",

@@ -293,14 +293,13 @@ func TestPaymentUsecase_ReconcileProcessingOrders(t *testing.T) {
 
 func TestPaymentUsecase_CancelExpiredOrders(t *testing.T) {
 	const limit = 25
-	const processingTimeout = 10 * time.Minute
 
 	repo := mock_payments_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
-	repo.EXPECT().CancelExpiredOrders(mock.Anything, limit, processingTimeout).Return(3, nil).Once()
+	repo.EXPECT().CancelExpiredOrders(mock.Anything, limit).Return(3, nil).Once()
 	uc := newPaymentUsecase(t, repo, provider)
 
-	count, err := uc.CancelExpiredOrders(context.Background(), limit, processingTimeout)
+	count, err := uc.CancelExpiredOrders(context.Background(), limit)
 
 	require.NoError(t, err)
 	require.Equal(t, 3, count)

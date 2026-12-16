@@ -19,8 +19,29 @@ const (
 	reasonAmountMismatch = "amount_mismatch"
 )
 
-func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePaymentOrder) (*models.PaymentOrder, bool, error) {
+const paymentOrderColumns = `
+	id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
+	provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
+	failure_reason, completed_at, confirmation_url, payment_method_id,
+	expires_at, paid_at, canceled_at, created_at, updated_at
+`
+
+func scanPaymentOrder(row pgx.Row) (*models.PaymentOrder, error) {
 	order := &models.PaymentOrder{}
+	if err := row.Scan(
+		&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
+		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
+		&order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
+		&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
+		&order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
+		&order.CreatedAt, &order.UpdatedAt,
+	); err != nil {
+		return nil, err
+	}
+	return order, nil
+}
+
+func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePaymentOrder) (*models.PaymentOrder, bool, error) {
 	const query = `
 		INSERT INTO payment_order (
 			payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
@@ -28,23 +49,12 @@ func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePayme
 		)
 		VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9)
 		ON CONFLICT (payer_id, request_key) DO NOTHING
-		RETURNING
-			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
-			expires_at, paid_at, canceled_at, created_at, updated_at
-	`
-	err := tx.QueryRow(ctx, query,
+		RETURNING ` + paymentOrderColumns
+
+	order, err := scanPaymentOrder(tx.QueryRow(ctx, query,
 		req.PayerID, req.RequestKey, req.Purpose, req.Origin,
 		req.ExpectedAmountMinor, req.Currency, req.Provider, req.PaymentMethodID, req.ExpiresAt,
-	).Scan(
-		&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
-		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
-		&order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
-		&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
-		&order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
-		&order.CreatedAt, &order.UpdatedAt,
-	)
+	))
 	if errors.Is(err, pgx.ErrNoRows) {
 		order, err := getExistingPaymentOrder(ctx, tx, req.PayerID, req.RequestKey)
 		if err != nil {
@@ -69,25 +79,13 @@ func createOrGetPaymentOrder(ctx context.Context, tx pgx.Tx, req dto.CreatePayme
 
 func getExistingPaymentOrder(ctx context.Context, tx pgx.Tx, payerID uuid.UUID, requestKey string) (*models.PaymentOrder, error) {
 	const query = `
-		SELECT
-			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
-			expires_at, paid_at, canceled_at, created_at, updated_at
+		SELECT ` + paymentOrderColumns + `
 		FROM payment_order
 		WHERE payer_id = $1 AND request_key = $2
 		FOR UPDATE
 	`
 
-	order := &models.PaymentOrder{}
-	err := tx.QueryRow(ctx, query, payerID, requestKey).Scan(
-		&order.ID, &order.PayerID, &order.RequestKey, &order.Purpose, &order.Origin,
-		&order.ExpectedAmountMinor, &order.Currency, &order.Status, &order.Provider,
-		&order.ProviderPaymentID, &order.ProviderStatus, &order.ChargedAmountMinor,
-		&order.ChargedCurrency, &order.FailureReason, &order.CompletedAt, &order.ConfirmationURL,
-		&order.PaymentMethodID, &order.ExpiresAt, &order.PaidAt, &order.CanceledAt,
-		&order.CreatedAt, &order.UpdatedAt,
-	)
+	order, err := scanPaymentOrder(tx.QueryRow(ctx, query, payerID, requestKey))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, models.ErrPaymentOrderNotFound
@@ -129,45 +127,19 @@ func (r *MonetizationRepository) StartPayment(ctx context.Context, orderID uuid.
 		slog.String("order_id", orderID.String()),
 	)
 
-	order := &models.PaymentOrder{}
+	var order *models.PaymentOrder
 	started := false
 
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		const lockOrder = `
-			SELECT
-				id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-				provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-				failure_reason, completed_at, confirmation_url, payment_method_id,
-				expires_at, paid_at, canceled_at, created_at, updated_at
+			SELECT ` + paymentOrderColumns + `
 			FROM payment_order
 			WHERE id = $1
 			FOR UPDATE
 		`
 
-		err := tx.QueryRow(ctx, lockOrder, orderID).Scan(
-			&order.ID,
-			&order.PayerID,
-			&order.RequestKey,
-			&order.Purpose,
-			&order.Origin,
-			&order.ExpectedAmountMinor,
-			&order.Currency,
-			&order.Status,
-			&order.Provider,
-			&order.ProviderPaymentID,
-			&order.ProviderStatus,
-			&order.ChargedAmountMinor,
-			&order.ChargedCurrency,
-			&order.FailureReason,
-			&order.CompletedAt,
-			&order.ConfirmationURL,
-			&order.PaymentMethodID,
-			&order.ExpiresAt,
-			&order.PaidAt,
-			&order.CanceledAt,
-			&order.CreatedAt,
-			&order.UpdatedAt,
-		)
+		var err error
+		order, err = scanPaymentOrder(tx.QueryRow(ctx, lockOrder, orderID))
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return models.ErrPaymentOrderNotFound
@@ -230,29 +202,7 @@ func (r *MonetizationRepository) GetOrdersByIDs(ctx context.Context, orderIDs []
 	)
 
 	const query = `
-		SELECT
-			id,
-			payer_id,
-			request_key,
-			purpose,
-			origin,
-			expected_amount_minor,
-			currency,
-			status,
-			provider,
-			provider_payment_id,
-			provider_status,
-			charged_amount_minor,
-			charged_currency,
-			failure_reason,
-			completed_at,
-			confirmation_url,
-			payment_method_id,
-			expires_at,
-			paid_at,
-			canceled_at,
-			created_at,
-			updated_at
+		SELECT ` + paymentOrderColumns + `
 		FROM payment_order
 		WHERE id = ANY($1::uuid[])
 	`
@@ -265,32 +215,8 @@ func (r *MonetizationRepository) GetOrdersByIDs(ctx context.Context, orderIDs []
 	}
 
 	for rows.Next() {
-		order := &models.PaymentOrder{}
 
-		err := rows.Scan(
-			&order.ID,
-			&order.PayerID,
-			&order.RequestKey,
-			&order.Purpose,
-			&order.Origin,
-			&order.ExpectedAmountMinor,
-			&order.Currency,
-			&order.Status,
-			&order.Provider,
-			&order.ProviderPaymentID,
-			&order.ProviderStatus,
-			&order.ChargedAmountMinor,
-			&order.ChargedCurrency,
-			&order.FailureReason,
-			&order.CompletedAt,
-			&order.ConfirmationURL,
-			&order.PaymentMethodID,
-			&order.ExpiresAt,
-			&order.PaidAt,
-			&order.CanceledAt,
-			&order.CreatedAt,
-			&order.UpdatedAt,
-		)
+		order, err := scanPaymentOrder(rows)
 		if err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan payment order: %w", err)
@@ -314,11 +240,7 @@ func (r *MonetizationRepository) GetOrdersByIDs(ctx context.Context, orderIDs []
 
 func (r *MonetizationRepository) GetOrderByID(ctx context.Context, id uuid.UUID) (*models.PaymentOrder, error) {
 	const query = `
-		SELECT
-			id, payer_id, request_key, purpose, origin, expected_amount_minor, currency, status,
-			provider, provider_payment_id, provider_status, charged_amount_minor, charged_currency,
-			failure_reason, completed_at, confirmation_url, payment_method_id,
-			expires_at, paid_at, canceled_at, created_at, updated_at
+		SELECT ` + paymentOrderColumns + `
 		FROM payment_order WHERE id = $1
 	`
 
@@ -327,31 +249,7 @@ func (r *MonetizationRepository) GetOrderByID(ctx context.Context, id uuid.UUID)
 		slog.String("id", id.String()),
 	)
 
-	order := &models.PaymentOrder{}
-	err := r.pool.QueryRow(ctx, query, id).Scan(
-		&order.ID,
-		&order.PayerID,
-		&order.RequestKey,
-		&order.Purpose,
-		&order.Origin,
-		&order.ExpectedAmountMinor,
-		&order.Currency,
-		&order.Status,
-		&order.Provider,
-		&order.ProviderPaymentID,
-		&order.ProviderStatus,
-		&order.ChargedAmountMinor,
-		&order.ChargedCurrency,
-		&order.FailureReason,
-		&order.CompletedAt,
-		&order.ConfirmationURL,
-		&order.PaymentMethodID,
-		&order.ExpiresAt,
-		&order.PaidAt,
-		&order.CanceledAt,
-		&order.CreatedAt,
-		&order.UpdatedAt,
-	)
+	order, err := scanPaymentOrder(r.pool.QueryRow(ctx, query, id))
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -133,8 +133,7 @@ type CreateSubscriptionRequest struct {
 	ExpectedPriceMinor     int64      `json:"expected_price_minor"`
 	PostID                 *uuid.UUID `json:"post_id"`
 	RequestKey             string     `json:"request_key"`
-	Provider               string     `json:"provider"`
-	PaymentMethodID        *uuid.UUID `json:"payment_method_id"`   // PaymentMethodID — необязательный ID активного сохранённого способа оплаты плательщика у указанного Provider
+	PaymentMethodID        *uuid.UUID `json:"payment_method_id"`   // PaymentMethodID — необязательный ID активного сохранённого способа оплаты плательщика у активного провайдера
 	SavePaymentMethod      bool       `json:"save_payment_method"` // SavePaymentMethod просит провайдера сохранить использованный способ оплаты; по умолчанию false, сохранение подтверждает провайдер
 }
 

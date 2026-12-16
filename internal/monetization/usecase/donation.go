@@ -25,9 +25,7 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 	if err := donationReq.Validate(uc.validator); err != nil {
 		return nil, fmt.Errorf("donate: %w: %w", ErrValidation, err)
 	}
-	if donationReq.Provider != uc.paymentProvider.Name() {
-		return nil, ErrValidation
-	}
+	provider := uc.paymentProvider.Name()
 
 	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{donationReq.AuthorID})
 	if err != nil {
@@ -46,7 +44,7 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 		RequestKey:      donationReq.RequestKey,
 		Message:         donationReq.Message,
 		IsAnonymous:     donationReq.IsAnonymous,
-		Provider:        donationReq.Provider,
+		Provider:        provider,
 		AmountMinor:     donationReq.AmountMinor,
 		Currency:        donationReq.Currency,
 		PaymentMethodID: donationReq.PaymentMethodID,

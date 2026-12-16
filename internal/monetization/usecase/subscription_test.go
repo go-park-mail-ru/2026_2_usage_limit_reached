@@ -393,7 +393,6 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 		TierID:             tierID,
 		ExpectedPriceMinor: amountMinor,
 		RequestKey:         uuid.NewString(),
-		Provider:           models.PaymentProviderMock,
 		SavePaymentMethod:  true,
 	}
 
@@ -401,7 +400,8 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
 		Return(activeIdentityAuthor(authorID), nil).Twice()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.MatchedBy(func(got dto.CreateSubscriptionWithPayment) bool {
-		return got.ReaderID == readerID &&
+		return got.Provider == models.PaymentProviderMock &&
+			got.ReaderID == readerID &&
 			got.AuthorID == authorID &&
 			got.Action == req.Action &&
 			got.TierID == tierID &&
@@ -440,54 +440,16 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 	}, got)
 }
 
-func TestMonetizationUsecase_CreateSubscriptionRejectsInvalidRequest(t *testing.T) {
+func TestMonetizationUsecase_CreateSubscriptionRejectsSelfSubscription(t *testing.T) {
 	t.Parallel()
-
-	tests := []struct {
-		name          string
-		readerID      uuid.UUID
-		req           dto.CreateSubscriptionRequest
-		self          bool
-		checkProvider bool
-		wantErr       error
-	}{
-		{
-			name:     "self subscription",
-			readerID: uuid.New(),
-			req: dto.CreateSubscriptionRequest{
-				Action: "subscribe", TierID: uuid.New(), ExpectedPriceMinor: 50000, RequestKey: uuid.NewString(),
-			},
-			self:    true,
-			wantErr: usecase.ErrForbidden,
-		},
-		{
-			name:     "unsupported provider",
-			readerID: uuid.New(),
-			req: dto.CreateSubscriptionRequest{
-				AuthorID: uuid.New(), Provider: "unsupported",
-			},
-			checkProvider: true,
-			wantErr:       usecase.ErrValidation,
-		},
+	readerID := uuid.New()
+	req := dto.CreateSubscriptionRequest{
+		AuthorID: readerID, Action: "subscribe", TierID: uuid.New(), ExpectedPriceMinor: 50000, RequestKey: uuid.NewString(),
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if tt.self {
-				tt.req.AuthorID = tt.readerID
-			}
-			uc, _, _, provider, _ := newUsecase(t)
-			if tt.checkProvider {
-				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
-			}
-
-			got, err := uc.CreateSubscription(context.Background(), tt.readerID, tt.req)
-
-			require.Nil(t, got)
-			require.ErrorIs(t, err, tt.wantErr)
-		})
-	}
+	uc, _, _, _, _ := newUsecase(t)
+	got, err := uc.CreateSubscription(context.Background(), readerID, req)
+	require.Nil(t, got)
+	require.ErrorIs(t, err, usecase.ErrForbidden)
 }
 
 func TestMonetizationUsecase_CreateSubscriptionPaymentFailure(t *testing.T) {
@@ -498,7 +460,7 @@ func TestMonetizationUsecase_CreateSubscriptionPaymentFailure(t *testing.T) {
 	tierID := uuid.New()
 	req := dto.CreateSubscriptionRequest{
 		AuthorID: authorID, Action: "subscribe", TierID: tierID,
-		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(), Provider: models.PaymentProviderMock,
+		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(),
 	}
 	uc, repo, payments, provider, identity := newUsecase(t)
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
@@ -526,7 +488,7 @@ func TestMonetizationUsecase_CreateSubscriptionCompensatesActivationFailure(t *t
 	subscriptionID := uuid.New()
 	req := dto.CreateSubscriptionRequest{
 		AuthorID: authorID, Action: "subscribe", TierID: tierID,
-		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(), Provider: models.PaymentProviderMock,
+		ExpectedPriceMinor: amountMinor, RequestKey: uuid.NewString(),
 	}
 	uc, repo, payments, provider, identity := newUsecase(t)
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()

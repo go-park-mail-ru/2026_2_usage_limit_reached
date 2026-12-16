@@ -12,9 +12,7 @@ components:
           type: string
         payment_method_id:
           description: PaymentMethodID — необязательный ID активного сохранённого
-            способа оплаты плательщика у указанного Provider
-          type: string
-        provider:
+            способа оплаты плательщика у активного провайдера
           type: string
         request_key:
           type: string
@@ -38,11 +36,9 @@ components:
           type: string
         payment_method_id:
           description: PaymentMethodID — необязательный ID активного сохранённого
-            способа оплаты плательщика у указанного Provider
+            способа оплаты плательщика у активного провайдера
           type: string
         post_id:
-          type: string
-        provider:
           type: string
         request_key:
           type: string

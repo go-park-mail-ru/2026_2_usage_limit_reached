@@ -168,9 +168,7 @@ func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID 
 	if readerID == req.AuthorID {
 		return nil, mapRepoError("create subscription", models.ErrSelfSubscription)
 	}
-	if req.Provider != uc.paymentProvider.Name() {
-		return nil, ErrValidation
-	}
+	provider := uc.paymentProvider.Name()
 	if err := uc.checkActiveAuthor(ctx, req.AuthorID, "create subscription"); err != nil {
 		return nil, err
 	}
@@ -186,7 +184,7 @@ func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID 
 		ExpectedPriceMinor:     req.ExpectedPriceMinor,
 		PostID:                 req.PostID,
 		RequestKey:             req.RequestKey,
-		Provider:               req.Provider,
+		Provider:               provider,
 		PaymentMethodID:        req.PaymentMethodID,
 		ExpiresAt:              &expiresAt,
 	})

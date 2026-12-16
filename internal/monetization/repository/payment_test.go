@@ -502,8 +502,8 @@ func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {
 
 			repo, pool := newPaymentRepositoryTest(t)
 			repoExpectBegin(pool)
-			pool.ExpectQuery(`SELECT po.id, po.purpose FROM payment_order po.*po.provider <> 'yookassa' OR po.status = 'pending'.*FOR UPDATE OF po SKIP LOCKED`).
-				WithArgs(repoTestProcessingTimeout.Seconds(), 10).
+			pool.ExpectQuery(`SELECT po.id, po.purpose FROM payment_order po.*po.status = 'pending'.*po.expires_at <= now\(\).*FOR UPDATE OF po SKIP LOCKED`).
+				WithArgs(10).
 				WillReturnRows(pgxmock.NewRows([]string{"id", "purpose"}).AddRow(repoTestOrderID, tt.purpose))
 			pool.ExpectQuery("SELECT status, provider_status").
 				WithArgs(repoTestOrderID).

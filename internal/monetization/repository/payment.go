@@ -641,8 +641,7 @@ func (r *MonetizationRepository) RecordPendingPayment(ctx context.Context, order
 
 		if (currentProviderStatus == models.ProviderStatusSucceeded || orderStatus == models.StatusPaid) ||
 			(currentPaymentID != nil && *currentPaymentID != providerPaymentID) ||
-			(orderStatus != models.StatusProcessing && orderStatus != models.StatusCanceled) ||
-			(currentPaymentID != nil && currentProviderStatus == models.PaymentProviderStatus(providerStatus)) {
+			(orderStatus != models.StatusProcessing && orderStatus != models.StatusCanceled) {
 			return models.ErrPaymentOperationConflict
 		}
 

@@ -77,6 +77,10 @@ type PostRules struct {
 	AllowedPostStatus    map[string]bool `mapstructure:"allowed_post_status"`
 }
 
+type CommentRules struct {
+	MaxTextLen int `mapstructure:"max_text_len"`
+}
+
 type MediaRules struct {
 	MaxImageSize       int64 `mapstructure:"max_image_size"`
 	MaxVideoSize       int64 `mapstructure:"max_video_size"`
@@ -130,6 +134,7 @@ type ValidationConfig struct {
 	Password         PasswordRules         `mapstructure:"password"`
 	Email            EmailRules            `mapstructure:"email"`
 	Post             PostRules             `mapstructure:"post"`
+	Comment          CommentRules          `mapstructure:"comment"`
 	Media            MediaRules            `mapstructure:"media"`
 	Payment          PaymentRules          `mapstructure:"payment"`
 	Donation         DonationRules         `mapstructure:"donation"`
@@ -173,6 +178,7 @@ func DefaultConfig() ValidationConfig {
 			MaxSanitizeExpansion: 10,
 			AllowedPostStatus:    map[string]bool{postPublishedStatus: true, postDraftStatus: true, postArchivedStatus: true},
 		},
+		Comment: CommentRules{MaxTextLen: 4000},
 		Media: MediaRules{
 			MaxImageSize:       25 << 20,
 			MaxVideoSize:       1 << 30,
@@ -233,6 +239,7 @@ func (c ValidationConfig) Validate() error {
 		{"email.max_len", int64(c.Email.MaxLen)},
 		{"post.max_title_len", int64(c.Post.MaxTitleLen)},
 		{"post.max_body_len", int64(c.Post.MaxBodyLen)},
+		{"comment.max_text_len", int64(c.Comment.MaxTextLen)},
 		{"post.max_sanitized_body_len", int64(c.Post.MaxSanitizedBodyLen)},
 		{"post.max_sanitize_expansion", int64(c.Post.MaxSanitizeExpansion)},
 		{"payment.request_key_len", int64(c.Payment.RequestKeyLen)},
@@ -453,6 +460,11 @@ func (v Validator) IsValidPostTitle(title string) bool {
 func (v Validator) IsValidPostBody(body string) bool {
 	length := len([]rune(strings.TrimSpace(body)))
 	return length > 0 && length <= v.cfg.Post.MaxBodyLen
+}
+
+func (v Validator) IsValidCommentText(text string) bool {
+	length := utf8.RuneCountInString(text)
+	return strings.TrimSpace(text) != "" && length <= v.cfg.Comment.MaxTextLen && !strings.ContainsRune(text, 0)
 }
 
 // Проверяет тело поста после санитайзинга: не больше потолка и не больше чем в MaxSanitizeExpansion раз относительно исходного

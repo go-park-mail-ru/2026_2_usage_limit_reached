@@ -17,7 +17,7 @@ type CreateDonationRequest struct {
 	IsAnonymous     bool       `json:"is_anonymous"`
 	AmountMinor     int64      `json:"amount_minor"`
 	Currency        string     `json:"currency"`
-	PaymentMethodID *uuid.UUID `json:"payment_method_id"` // PaymentMethodID — необязательный ID активного сохранённого способа оплаты плательщика у активного провайдера
+	PaymentMethodID *uuid.UUID `json:"payment_method_id,omitempty"`
 }
 
 func (r CreateDonationRequest) Validate(v *validator.Validator) error {

@@ -42,7 +42,7 @@ const (
 type PaymentProviderStatus string
 
 const (
-	PaymentProviderMock                           = "mock"
+	PaymentProviderMock     string                = "mock"
 	ProviderStatusCreated   PaymentProviderStatus = "created"
 	ProviderStatusSucceeded PaymentProviderStatus = paymentprovider.StatusSucceeded
 	ProviderStatusCanceled  PaymentProviderStatus = paymentprovider.StatusCanceled

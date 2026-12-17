@@ -134,7 +134,7 @@ type CreateSubscriptionRequest struct {
 	ExpectedPriceMinor     int64      `json:"expected_price_minor"`
 	PostID                 *uuid.UUID `json:"post_id"`
 	RequestKey             string     `json:"request_key"`
-	SavePaymentMethod      bool       `json:"save_payment_method"` // SavePaymentMethod просит провайдера сохранить использованный способ оплаты; по умолчанию false, сохранение подтверждает провайдер
+	SavePaymentMethod      bool       `json:"save_payment_method"`
 }
 
 func (r CreateSubscriptionRequest) Validate(v *validator.Validator) error {

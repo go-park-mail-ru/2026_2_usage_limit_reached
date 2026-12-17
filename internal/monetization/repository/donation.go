@@ -103,22 +103,27 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 		return nil
 	})
 	if err != nil {
-		if errors.Is(err, models.ErrDonationValidation) ||
-			errors.Is(err, models.ErrDonationNotFound) ||
-			errors.Is(err, models.ErrIdempotencyKeyReused) ||
-			errors.Is(err, models.ErrPaymentOrderValidation) {
-			return nil, nil, err
-		}
-		parsedErr := postgres.ParseError(err)
-		if errors.Is(parsedErr, postgres.ErrFKViolation) ||
-			errors.Is(parsedErr, postgres.ErrCheckViolation) ||
-			errors.Is(parsedErr, postgres.ErrUniqViolation) {
-			return nil, nil, models.ErrDonationValidation
-		}
-		return nil, nil, fmt.Errorf("create donation and payment transaction: %w", err)
+
+		return nil, nil, mapCreateDonationError(err)
 	}
 
 	return donation, order, nil
+}
+
+func mapCreateDonationError(err error) error {
+	if errors.Is(err, models.ErrDonationValidation) ||
+		errors.Is(err, models.ErrDonationNotFound) ||
+		errors.Is(err, models.ErrIdempotencyKeyReused) ||
+		errors.Is(err, models.ErrPaymentOrderValidation) {
+		return err
+	}
+	parsedErr := postgres.ParseError(err)
+	if errors.Is(parsedErr, postgres.ErrFKViolation) ||
+		errors.Is(parsedErr, postgres.ErrCheckViolation) ||
+		errors.Is(parsedErr, postgres.ErrUniqViolation) {
+		return models.ErrDonationValidation
+	}
+	return fmt.Errorf("create donation and payment transaction: %w", err)
 }
 
 func validateExistingDonationOrder(order *models.PaymentOrder, req dto.CreateDonationWithPayment) error {

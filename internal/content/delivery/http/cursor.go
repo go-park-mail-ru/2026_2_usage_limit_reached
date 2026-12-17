@@ -19,10 +19,27 @@ var (
 			return !c.PublishedOrUpdatedAt.IsZero() && c.PostID != uuid.Nil
 		},
 	}
+
 	PopularPostsCursor = cursor.Codec[dto.PopularPostsCursor]{
 		Kind: typePopularPosts,
 		Valid: func(c *dto.PopularPostsCursor) bool {
 			return c.Likes >= 0 && !c.PublishedAt.IsZero() && c.PostID != uuid.Nil
+		},
+	}
+
+	TimedCommentsCursor = cursor.Codec[dto.TimedCommentsCursor]{
+		Kind: "comments",
+		Valid: func(c *dto.TimedCommentsCursor) bool {
+			return c.PostID != uuid.Nil && c.ID != uuid.Nil && !c.CreatedAt.IsZero() &&
+				(c.ParentID == nil || *c.ParentID != uuid.Nil)
+		},
+	}
+
+	PopularCommentsCursor = cursor.Codec[dto.PopularCommentsCursor]{
+		Kind: "popular_comments",
+		Valid: func(c *dto.PopularCommentsCursor) bool {
+			return c.PostID != uuid.Nil && c.ID != uuid.Nil && !c.CreatedAt.IsZero() &&
+				(c.ParentID == nil || *c.ParentID != uuid.Nil) && c.LikesCount != nil && *c.LikesCount >= 0
 		},
 	}
 )

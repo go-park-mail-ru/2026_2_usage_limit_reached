@@ -186,12 +186,7 @@ func (uc *MonetizationUsecase) applyChargeResult(ctx context.Context, orderID uu
 				Saved:            res.PaymentMethod.Saved,
 				ProviderMethodID: res.PaymentMethod.ID,
 				MethodType:       res.PaymentMethod.Type,
-				Title:            res.PaymentMethod.Title,
-				CardFirst6:       res.PaymentMethod.CardFirst6,
-				CardLast4:        res.PaymentMethod.CardLast4,
-				CardType:         res.PaymentMethod.CardType,
-				CardExpiryMonth:  res.PaymentMethod.CardExpiryMonth,
-				CardExpiryYear:   res.PaymentMethod.CardExpiryYear,
+				Details:          res.PaymentMethod.Details,
 			}
 		}
 		_, err := uc.paymentRepo.CompleteSuccessfulPayment(ctx, dto.PaymentToComplete{

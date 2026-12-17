@@ -2,6 +2,7 @@ package usecase_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -157,16 +158,19 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			expectedStatus: models.StatusProcessing,
 		},
 		{
-			name: "Successful charge completes payment and returns final order state",
+			name:       "Successful charge completes payment and returns final order state",
+			saveMethod: true,
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+				details := json.RawMessage(`{"title":"Card *4477","card":{"last4":"4477"}}`)
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
-				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(paymentprovider.ChargeResult{
-					Status:      paymentprovider.ChargeSucceeded,
-					ExternalID:  "provider-payment-2",
-					AmountMinor: amountMinor,
-					Currency:    currency,
-					CompletedAt: completedAt,
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(paymentprovider.ChargeResult{
+					Status:        paymentprovider.ChargeSucceeded,
+					ExternalID:    "provider-payment-2",
+					AmountMinor:   amountMinor,
+					Currency:      currency,
+					CompletedAt:   completedAt,
+					PaymentMethod: &paymentprovider.SavedPaymentMethod{Saved: true, ID: "saved-method", Type: "bank_card", Details: details},
 				}, nil).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
 					Return(order(models.StatusProcessing), true, nil).Once()
@@ -176,7 +180,10 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 						payment.ChargedAmountMinor == amountMinor &&
 						payment.ChargedCurrency == currency &&
 						payment.ProviderStatus == string(paymentprovider.ChargeSucceeded) &&
-						payment.CompletedAt.Equal(completedAt)
+						payment.CompletedAt.Equal(completedAt) &&
+						payment.PaymentMethod != nil && payment.PaymentMethod.Saved &&
+						payment.PaymentMethod.ProviderMethodID == "saved-method" &&
+						string(payment.PaymentMethod.Details) == string(details)
 				})).Return(false, nil).Once()
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(order(models.StatusPaid), nil).Once()

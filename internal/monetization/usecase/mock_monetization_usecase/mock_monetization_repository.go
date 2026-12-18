@@ -1372,69 +1372,6 @@ func (_c *MockMonetizationRepository_ListAccessibleTiers_Call) RunAndReturn(run 
 	return _c
 }
 
-// SetDefaultPaymentMethod provides a mock function for the type MockMonetizationRepository
-func (_mock *MockMonetizationRepository) SetDefaultPaymentMethod(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID) error {
-	ret := _mock.Called(ctx, userID, paymentMethodID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for SetDefaultPaymentMethod")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r0 = returnFunc(ctx, userID, paymentMethodID)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockMonetizationRepository_SetDefaultPaymentMethod_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetDefaultPaymentMethod'
-type MockMonetizationRepository_SetDefaultPaymentMethod_Call struct {
-	*mock.Call
-}
-
-// SetDefaultPaymentMethod is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - paymentMethodID uuid.UUID
-func (_e *MockMonetizationRepository_Expecter) SetDefaultPaymentMethod(ctx any, userID any, paymentMethodID any) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
-	return &MockMonetizationRepository_SetDefaultPaymentMethod_Call{Call: _e.mock.On("SetDefaultPaymentMethod", ctx, userID, paymentMethodID)}
-}
-
-func (_c *MockMonetizationRepository_SetDefaultPaymentMethod_Call) Run(run func(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID)) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockMonetizationRepository_SetDefaultPaymentMethod_Call) Return(err error) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockMonetizationRepository_SetDefaultPaymentMethod_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID) error) *MockMonetizationRepository_SetDefaultPaymentMethod_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // UpdateSubscriptionTier provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) UpdateSubscriptionTier(ctx context.Context, authorID uuid.UUID, tierID uuid.UUID, req dto.UpdateSubscriptionTierRequest) (*models.SubscriptionTier, error) {
 	ret := _mock.Called(ctx, authorID, tierID, req)

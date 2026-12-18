@@ -1,7 +1,6 @@
 package models
 
 import (
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -20,8 +19,6 @@ type PaymentMethod struct {
 	Provider         string
 	ProviderMethodID string
 	MethodType       string
-	Details          json.RawMessage
-	IsDefault        bool
 	DisabledAt       *time.Time
 	CreatedAt        time.Time
 	UpdatedAt        time.Time

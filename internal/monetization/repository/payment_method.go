@@ -30,20 +30,19 @@ type paymentMethodQueryer interface {
 func upsertPaymentMethod(ctx context.Context, queryer paymentMethodQueryer, userID uuid.UUID, provider string, info dto.PaymentMethodInfo) (*models.PaymentMethod, error) {
 	const query = `
 		INSERT INTO payment_method (
-			user_id, provider, provider_method_id, method_type, details
+			user_id, provider, provider_method_id, method_type
 		)
-		VALUES ($1, $2, $3, $4, $5)
+		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (provider, provider_method_id) DO UPDATE SET
-			method_type = EXCLUDED.method_type,
-			details = EXCLUDED.details
+			method_type = EXCLUDED.method_type
 		WHERE payment_method.user_id = EXCLUDED.user_id
 		RETURNING
-			id, user_id, provider, provider_method_id, method_type, details,
-			is_default, disabled_at, created_at, updated_at
+			id, user_id, provider, provider_method_id, method_type,
+			disabled_at, created_at, updated_at
 	`
 
 	method, err := scanPaymentMethod(queryer.QueryRow(ctx, query,
-		userID, provider, info.ProviderMethodID, info.MethodType, info.Details,
+		userID, provider, info.ProviderMethodID, info.MethodType,
 	))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrPaymentMethodConflict
@@ -57,11 +56,11 @@ func upsertPaymentMethod(ctx context.Context, queryer paymentMethodQueryer, user
 func (r *MonetizationRepository) GetPaymentMethodsByUser(ctx context.Context, userID uuid.UUID) ([]*models.PaymentMethod, error) {
 	const query = `
 		SELECT
-			id, user_id, provider, provider_method_id, method_type, details,
-			is_default, disabled_at, created_at, updated_at
+			id, user_id, provider, provider_method_id, method_type,
+			disabled_at, created_at, updated_at
 		FROM payment_method
 		WHERE user_id = $1 AND disabled_at IS NULL
-		ORDER BY is_default DESC, created_at DESC, id
+		ORDER BY created_at DESC, id
 	`
 
 	r.logger.DebugContext(ctx, "executing query",
@@ -92,8 +91,8 @@ func (r *MonetizationRepository) GetPaymentMethodsByUser(ctx context.Context, us
 func (r *MonetizationRepository) GetPaymentMethodByIDForUser(ctx context.Context, userID, paymentMethodID uuid.UUID) (*models.PaymentMethod, error) {
 	const query = `
 		SELECT
-			id, user_id, provider, provider_method_id, method_type, details,
-			is_default, disabled_at, created_at, updated_at
+			id, user_id, provider, provider_method_id, method_type,
+			disabled_at, created_at, updated_at
 		FROM payment_method
 		WHERE id = $1 AND user_id = $2 AND disabled_at IS NULL
 	`
@@ -114,69 +113,10 @@ func (r *MonetizationRepository) GetPaymentMethodByIDForUser(ctx context.Context
 	return method, nil
 }
 
-func (r *MonetizationRepository) SetDefaultPaymentMethod(ctx context.Context, userID, paymentMethodID uuid.UUID) error {
-	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		const lockUser = `SELECT id FROM "user" WHERE id = $1 FOR UPDATE`
-		var lockedUserID uuid.UUID
-		if err := tx.QueryRow(ctx, lockUser, userID).Scan(&lockedUserID); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return models.ErrPaymentMethodNotFound
-			}
-			return fmt.Errorf("lock user for default payment method: %w", err)
-		}
-
-		const getProvider = `
-			SELECT provider
-			FROM payment_method
-			WHERE id = $1 AND user_id = $2 AND disabled_at IS NULL
-			FOR UPDATE
-		`
-		var provider string
-		if err := tx.QueryRow(ctx, getProvider, paymentMethodID, userID).Scan(&provider); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return models.ErrPaymentMethodNotFound
-			}
-			return fmt.Errorf("get payment method to set default: %w", err)
-		}
-
-		const unsetPreviousDefault = `
-			UPDATE payment_method
-			SET is_default = false
-			WHERE user_id = $1 AND provider = $2
-				AND disabled_at IS NULL AND is_default = true AND id <> $3
-		`
-		if _, err := tx.Exec(ctx, unsetPreviousDefault, userID, provider, paymentMethodID); err != nil {
-			return paymentMethodWriteError("unset previous default payment method", err)
-		}
-
-		const setDefault = `
-			UPDATE payment_method
-			SET is_default = true
-			WHERE id = $1 AND user_id = $2 AND disabled_at IS NULL
-		`
-		result, err := tx.Exec(ctx, setDefault, paymentMethodID, userID)
-		if err != nil {
-			return paymentMethodWriteError("set default payment method", err)
-		}
-		if result.RowsAffected() != 1 {
-			return models.ErrPaymentMethodNotFound
-		}
-		return nil
-	})
-	if err != nil {
-		if errors.Is(err, models.ErrPaymentMethodNotFound) || errors.Is(err, models.ErrPaymentMethodConflict) || errors.Is(err, models.ErrPaymentMethodValidation) {
-			return err
-		}
-		return fmt.Errorf("set default payment method: %w", err)
-	}
-	return nil
-}
-
 func (r *MonetizationRepository) DisablePaymentMethod(ctx context.Context, userID, paymentMethodID uuid.UUID) error {
 	const query = `
 		UPDATE payment_method
-		SET disabled_at = COALESCE(disabled_at, now()),
-			is_default = false
+		SET disabled_at = COALESCE(disabled_at, now())
 		WHERE id = $1 AND user_id = $2
 		RETURNING id
 	`
@@ -205,8 +145,7 @@ func scanPaymentMethod(row paymentMethodScanner) (*models.PaymentMethod, error) 
 	method := &models.PaymentMethod{}
 	err := row.Scan(
 		&method.ID, &method.UserID, &method.Provider, &method.ProviderMethodID, &method.MethodType,
-		&method.Details, &method.IsDefault, &method.DisabledAt,
-		&method.CreatedAt, &method.UpdatedAt,
+		&method.DisabledAt, &method.CreatedAt, &method.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err

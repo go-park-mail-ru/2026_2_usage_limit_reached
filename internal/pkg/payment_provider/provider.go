@@ -2,7 +2,6 @@ package paymentprovider
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,10 +35,9 @@ type ChargeResult struct {
 }
 
 type SavedPaymentMethod struct {
-	Saved   bool
-	ID      string
-	Type    string
-	Details json.RawMessage
+	Saved bool
+	ID    string
+	Type  string
 }
 
 type Provider interface {

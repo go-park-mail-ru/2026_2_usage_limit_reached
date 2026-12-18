@@ -1,7 +1,6 @@
 package dto
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,7 +26,6 @@ type PaymentMethodInfo struct {
 	Saved            bool
 	ProviderMethodID string
 	MethodType       string
-	Details          json.RawMessage
 }
 
 type SubscriptionPaymentMethod struct {

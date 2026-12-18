@@ -23,7 +23,7 @@ var (
 	donationUpdatedAt = donationTime.Add(time.Minute)
 	donationMessage   = "Спасибо за посты!"
 
-	technicalErr = errors.New("donation storage unavailable")
+	errTechnical = errors.New("donation storage unavailable")
 
 	receivedQuery = testutils.SQLInOrder(
 		"FROM donation d",
@@ -235,12 +235,12 @@ func TestMonetizationRepository_ListDonations_Errors(t *testing.T) {
 					(*uuid.UUID)(nil),
 					21,
 				).
-				WillReturnError(technicalErr)
+				WillReturnError(errTechnical)
 
 			got, err := m.call(repo, m.userID, nil)
 
 			require.Nil(t, got)
-			require.ErrorIs(t, err, technicalErr)
+			require.ErrorIs(t, err, errTechnical)
 		})
 
 		t.Run(m.name+"/row iteration failure", func(t *testing.T) {
@@ -264,13 +264,13 @@ func TestMonetizationRepository_ListDonations_Errors(t *testing.T) {
 							&donationMessage,
 							false,
 						)...).
-						RowError(0, technicalErr),
+						RowError(0, errTechnical),
 				)
 
 			got, err := m.call(repo, m.userID, nil)
 
 			require.Nil(t, got)
-			require.ErrorIs(t, err, technicalErr)
+			require.ErrorIs(t, err, errTechnical)
 		})
 
 		t.Run(m.name+"/scan failure", func(t *testing.T) {

@@ -32,7 +32,7 @@ var (
 	postID       = uuid.MustParse("00000000-0000-4000-8000-000000000101")
 	postTime     = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
 	anonymous    = (*uuid.UUID)(nil)
-	technicalErr = errors.New("post storage unavailable")
+	errTechnical = errors.New("post storage unavailable")
 
 	postRequest  = dto.PostRequest{Title: "Мой первый пост", Body: "Текст поста", Status: "published"}
 	editRequest  = dto.PostRequest{Title: "Мой первый пост", Body: "Текст поста", Status: "published", LastUpdatedAt: &postTime}
@@ -331,7 +331,7 @@ func TestPostHandler_List_Errors(t *testing.T) {
 	}{
 		{name: "anonymous on private list", ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
 		{name: "unknown author", ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "storage failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "storage failure", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, e := range listEndpoints() {
 		for _, tt := range tests {
@@ -520,7 +520,7 @@ func TestPostHandler_ErrorStatuses(t *testing.T) {
 		{name: "not found", ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
 		{name: "usecase validation", ucErr: contentusecase.ErrValidation, wantStatus: http.StatusBadRequest},
 		{name: "request validation", ucErr: validator.ErrValidation, wantStatus: http.StatusBadRequest},
-		{name: "storage failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "storage failure", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -617,7 +617,7 @@ func TestPostHandler_NewPost_Errors(t *testing.T) {
 	}{
 		{name: "anonymous user", userID: anonymous, ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
 		{name: "reader is not an author", userID: &postUserID, ucErr: contentusecase.ErrForbidden, wantStatus: http.StatusForbidden},
-		{name: "storage failure", userID: &postUserID, ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "storage failure", userID: &postUserID, ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -644,7 +644,7 @@ func TestPostHandler_EditPost(t *testing.T) {
 		{name: "actual version", wantStatus: http.StatusOK},
 		{name: "stale version", ucErr: contentusecase.ErrConflict, wantStatus: http.StatusConflict},
 		{name: "foreign or unknown post", ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "storage failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "storage failure", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -801,7 +801,7 @@ func TestPostHandler_DeletePost(t *testing.T) {
 		{name: "own post", userID: &postUserID, wantStatus: http.StatusOK},
 		{name: "anonymous user", userID: anonymous, ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
 		{name: "foreign or unknown post", userID: &postUserID, ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "storage failure", userID: &postUserID, ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "storage failure", userID: &postUserID, ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -877,7 +877,7 @@ func TestPostHandler_Likes_Errors(t *testing.T) {
 	}{
 		{name: "anonymous user", userID: anonymous, ucErr: contentusecase.ErrUnauthorized, wantStatus: http.StatusUnauthorized},
 		{name: "unavailable post", userID: &postUserID, ucErr: contentusecase.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "storage failure", userID: &postUserID, ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "storage failure", userID: &postUserID, ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, e := range likeEndpoints() {
 		for _, tt := range tests {

@@ -367,7 +367,7 @@ func (v Validator) IsValidUsername(username string) bool {
 	if length < v.cfg.Username.MinLen || length > v.cfg.Username.MaxLen {
 		return false
 	}
-	for _, r := range []rune(username) {
+	for _, r := range username {
 		if _, ok := v.allowedRunes[r]; !ok {
 			return false
 		}

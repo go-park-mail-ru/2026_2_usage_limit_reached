@@ -33,7 +33,7 @@ var (
 	donationMessage  = "Спасибо за посты!"
 	anonymous        = (*uuid.UUID)(nil)
 	noCursor         = (*dto.DonationCursor)(nil)
-	technicalErr     = errors.New("donation storage unavailable")
+	errTechnical     = errors.New("donation storage unavailable")
 
 	donateTarget = "/authors/" + donationAuthorID.String() + "/donations"
 	donateJSON   = `{"request_key":"` + requestKey + `","message":"Спасибо за посты!","is_anonymous":false,"amount_minor":50000,"currency":"RUB"}`
@@ -136,7 +136,7 @@ func TestDonationHandler_SendDonation_Errors(t *testing.T) {
 		{name: "unknown author", ucErr: donationusecase.ErrNotFound, wantStatus: http.StatusNotFound},
 		{name: "invalid donation", ucErr: donationusecase.ErrValidation, wantStatus: http.StatusBadRequest},
 		{name: "request key reused", ucErr: donationusecase.ErrConflict, wantStatus: http.StatusConflict},
-		{name: "payment failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "payment failure", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -322,7 +322,7 @@ func TestDonationHandler_ListDonations_Errors(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "unknown user", ucErr: donationusecase.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "storage failure", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "storage failure", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, e := range listEndpoints() {
 		for _, tt := range tests {
@@ -501,7 +501,7 @@ func TestSubscriptionHandler_CreateSubscriptionTier_Errors(t *testing.T) {
 	}{
 		{name: "price conflict", ucErr: models.ErrSubscriptionTierPriceTaken, wantStatus: http.StatusConflict},
 		{name: "author forbidden", ucErr: donationusecase.ErrForbidden, wantStatus: http.StatusForbidden},
-		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "internal", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -588,7 +588,7 @@ func TestSubscriptionHandler_UpdateSubscriptionTier_Errors(t *testing.T) {
 	}{
 		{name: "not found", ucErr: models.ErrSubscriptionTierNotFound, wantStatus: http.StatusNotFound},
 		{name: "price order conflict", ucErr: models.ErrSubscriptionTierPriceOutOfOrder, wantStatus: http.StatusConflict},
-		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "internal", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -697,7 +697,7 @@ func TestSubscriptionHandler_GetSubscriptionOptions_Errors(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "not found", ucErr: donationusecase.ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "internal", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -813,7 +813,7 @@ func TestSubscriptionHandler_CreateSubscription_Errors(t *testing.T) {
 		{name: "not found", ucErr: donationusecase.ErrNotFound, wantStatus: http.StatusNotFound},
 		{name: "forbidden", ucErr: donationusecase.ErrForbidden, wantStatus: http.StatusForbidden},
 		{name: "conflict", ucErr: donationusecase.ErrConflict, wantStatus: http.StatusConflict},
-		{name: "internal", ucErr: technicalErr, wantStatus: http.StatusInternalServerError},
+		{name: "internal", ucErr: errTechnical, wantStatus: http.StatusInternalServerError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -23,7 +23,7 @@ var (
 	repoTestPayerID       = uuid.MustParse("30000000-0000-4000-8000-000000000001")
 	repoTestAuthorID      = uuid.MustParse("30000000-0000-4000-8000-000000000002")
 	repoTestTime          = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
-	repoTestDBErr         = errors.New("database connection lost")
+	errRepoTestDB         = errors.New("database connection lost")
 	repoTestExternalID    = "external-transaction-1"
 	repoTestFailureReason = "insufficient funds"
 )
@@ -198,14 +198,14 @@ func TestMonetizationRepository_CreateDonationWithPayment_RollsBackOnDonationFai
 	).WillReturnRows(repoOrderRowForRequest(req, nil))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
-	).WillReturnError(repoTestDBErr)
+	).WillReturnError(errRepoTestDB)
 	repoExpectRollback(pool)
 
 	donation, order, err := repo.CreateDonationWithPayment(context.Background(), req)
 
 	require.Nil(t, donation)
 	require.Nil(t, order)
-	require.ErrorIs(t, err, repoTestDBErr)
+	require.ErrorIs(t, err, errRepoTestDB)
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 

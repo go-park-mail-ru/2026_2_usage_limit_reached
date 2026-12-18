@@ -2,8 +2,9 @@ name: CI/CD
 
 on:
   push:
-    branches: ['**']
+    branches: [ "main" ]
   pull_request:
+    branches: [ "main" ]
 
 permissions:
   contents: read
@@ -60,32 +61,37 @@ jobs:
   deploy:
     name: Deploy
     needs: [checks, docker-build]
-    # DEPLOY_BRANCH — именно Repository variable: Environment ещё не загружен.
-    # Пока переменная не задана, deploy пропускается.
-    if: >-
-      github.event_name == 'push' &&
-      vars.DEPLOY_BRANCH != '' &&
-      github.ref == format('refs/heads/{0}', vars.DEPLOY_BRANCH)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' # деплой только на push в main
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    environment: demo
+    environment: deploy # окружение с переменными и секретами для деплоя
     concurrency:
-      group: demo-server-deploy
+      group: main-server-deploy
       cancel-in-progress: false
-    env:
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-      DEPLOY_MODE: ${{ vars.DEPLOY_MODE || 'demo' }}
-      DEPLOY_SMOKE_URL: ${{ vars.DEPLOY_SMOKE_URL }}
-      DEPLOY_BRANCH: ${{ vars.DEPLOY_BRANCH }}
-      DEPLOY_SHA: ${{ github.sha }}
-      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
     steps:
       - uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
       - name: Deploy verified commit over SSH
-        run: bash scripts/deploy-via-ssh.sh
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          DEPLOY_SHA: ${{ github.sha }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }} # указывается в секретах окружения deploy
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }} # указывается в секретах окружения deploy
+        run: |
+          umask 077
+          install -m 700 -d "$HOME/.ssh"
+          trap 'rm -f "$HOME/.ssh/deploy_key"' EXIT
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          printf -v remote_command 'bash -s -- %q %q' "$DEPLOY_PATH" "$DEPLOY_SHA"
+
+          ssh -i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$remote_command" < scripts/deploy.sh

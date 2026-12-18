@@ -85,7 +85,7 @@ func TestRepository_ApplyPaymentWebhook_Success(t *testing.T) {
 					pool.ExpectQuery(`SELECT\s+status, purpose, payer_id, provider`).WithArgs(repoTestOrderID).WillReturnRows(repoPaymentLockRow(order))
 					if tt.writeError {
 						p := event.Payment
-						pool.ExpectExec("UPDATE payment_order").WithArgs(p.OrderID, p.ProviderPaymentID, p.ProviderStatus, p.ChargedAmountMinor, p.ChargedCurrency, p.CompletedAt).WillReturnError(repoTestDBErr)
+						pool.ExpectExec("UPDATE payment_order").WithArgs(p.OrderID, p.ProviderPaymentID, p.ProviderStatus, p.ChargedAmountMinor, p.ChargedCurrency, p.CompletedAt).WillReturnError(errRepoTestDB)
 					} else {
 						expectWebhookSuccessfulWrite(pool, event)
 						if tt.amountMismatch || tt.currencyMismatch {
@@ -95,7 +95,7 @@ func TestRepository_ApplyPaymentWebhook_Success(t *testing.T) {
 							pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, event.Payment.ChargedAmountMinor, event.Payment.ChargedCurrency).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 						}
 						if tt.markError {
-							pool.ExpectExec("UPDATE provider_webhook_event").WithArgs("yookassa", event.EventKind+":"+repoTestExternalID).WillReturnError(repoTestDBErr)
+							pool.ExpectExec("UPDATE provider_webhook_event").WithArgs("yookassa", event.EventKind+":"+repoTestExternalID).WillReturnError(errRepoTestDB)
 						} else {
 							expectWebhookProcessed(pool, event)
 						}
@@ -105,7 +105,7 @@ func TestRepository_ApplyPaymentWebhook_Success(t *testing.T) {
 			if failed {
 				repoExpectRollback(pool)
 			} else if tt.commitError {
-				pool.ExpectCommit().WillReturnError(repoTestDBErr)
+				pool.ExpectCommit().WillReturnError(errRepoTestDB)
 				pool.ExpectRollback()
 			} else {
 				repoExpectCommit(pool)
@@ -116,7 +116,7 @@ func TestRepository_ApplyPaymentWebhook_Success(t *testing.T) {
 			} else if tt.wrongID {
 				require.ErrorIs(t, err, models.ErrPaymentOperationConflict)
 			} else if failed || tt.commitError {
-				require.ErrorIs(t, err, repoTestDBErr)
+				require.ErrorIs(t, err, errRepoTestDB)
 			} else {
 				require.NoError(t, err)
 			}
@@ -248,7 +248,7 @@ func TestRepository_ApplyPaymentWebhook_Subscription(t *testing.T) {
 			pool.ExpectQuery("SELECT subscription_id, activation_processed_at").WithArgs(repoTestOrderID).WillReturnRows(pgxmock.NewRows([]string{"id", "processed_at"}).AddRow(subID, processed))
 			if !tt.alreadyActivated {
 				if tt.activationError {
-					pool.ExpectQuery("FROM payment_order po").WithArgs(repoTestOrderID).WillReturnError(repoTestDBErr)
+					pool.ExpectQuery("FROM payment_order po").WithArgs(repoTestOrderID).WillReturnError(errRepoTestDB)
 				} else if tt.authorUnavailable || tt.canceled || tt.blocked {
 					status := "pending"
 					reason := "author_unavailable"
@@ -291,7 +291,7 @@ func TestRepository_ApplyPaymentWebhook_Subscription(t *testing.T) {
 			}
 			err := repo.ApplyPaymentWebhook(context.Background(), event)
 			if tt.activationError {
-				require.ErrorIs(t, err, repoTestDBErr)
+				require.ErrorIs(t, err, errRepoTestDB)
 			} else {
 				require.NoError(t, err)
 			}

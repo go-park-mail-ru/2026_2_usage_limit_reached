@@ -47,7 +47,7 @@ func (r *Repository) CreateUser(ctx context.Context, u models.User) (*models.Use
 			return nil, models.ErrUserExists
 		}
 
-		return nil, fmt.Errorf("Create user error: %w", err)
+		return nil, fmt.Errorf("create user error: %w", err)
 	}
 
 	return &u, nil
@@ -292,7 +292,7 @@ func (r *Repository) getUser(ctx context.Context, field string, v any) (*models.
 	case EmailField, UsernameField:
 		v = v.(string)
 	default:
-		return nil, fmt.Errorf("Invalid search field")
+		return nil, fmt.Errorf("invalid search field")
 	}
 
 	attrs := []slog.Attr{slog.String("op", "get user by "+field)}

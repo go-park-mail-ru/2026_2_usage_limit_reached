@@ -63,7 +63,7 @@ func TestMonetizationRepository_CreateSubscriptionRenewalOrders(t *testing.T) {
 			}
 			paidQuery := pool.ExpectQuery(`po.origin = 'auto_renewal'.*sp.activation_processed_at IS NULL`).WithArgs(models.PaymentProviderMock, 1)
 			if tt.dbError {
-				paidQuery.WillReturnError(repoTestDBErr)
+				paidQuery.WillReturnError(errRepoTestDB)
 				repoExpectRollback(pool)
 			} else {
 				paidQuery.WillReturnRows(paid)
@@ -91,7 +91,7 @@ func TestMonetizationRepository_CreateSubscriptionRenewalOrders(t *testing.T) {
 			}
 			renewals, err := repo.CreateSubscriptionRenewalOrders(context.Background(), models.PaymentProviderMock, 1)
 			if tt.dbError {
-				require.ErrorIs(t, err, repoTestDBErr)
+				require.ErrorIs(t, err, errRepoTestDB)
 			} else {
 				require.NoError(t, err)
 				if tt.empty {
@@ -185,10 +185,10 @@ func TestMonetizationRepository_CreateSubscriptionRenewalOrders_TermsFailureRoll
 	repoExpectBegin(pool)
 	pool.ExpectQuery(`sp.activation_processed_at IS NULL`).WithArgs(models.PaymentProviderMock, 1).WillReturnRows(pgxmock.NewRows([]string{"order_id", "subscription_id", "author_id"}))
 	pool.ExpectQuery(dueRenewalQuery).WithArgs((*time.Time)(nil), uuid.Nil, 1).WillReturnRows(dueRenewalRows(subscriptionID, previousID))
-	pool.ExpectQuery(renewalTermsQuery).WithArgs(subscriptionID, models.PaymentProviderMock).WillReturnError(repoTestDBErr)
+	pool.ExpectQuery(renewalTermsQuery).WithArgs(subscriptionID, models.PaymentProviderMock).WillReturnError(errRepoTestDB)
 	repoExpectRollback(pool)
 	renewals, err := repo.CreateSubscriptionRenewalOrders(context.Background(), models.PaymentProviderMock, 1)
-	require.ErrorIs(t, err, repoTestDBErr)
+	require.ErrorIs(t, err, errRepoTestDB)
 	require.Nil(t, renewals)
 	require.NoError(t, pool.ExpectationsWereMet())
 }

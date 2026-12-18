@@ -158,12 +158,12 @@ func TestMonetizationRepository_GetSubscriptionTiersByIDs_Errors(t *testing.T) {
 		ids := []uuid.UUID{uuid.New()}
 		pool.ExpectQuery("WHERE st.id = ANY\\(\\$1\\)").
 			WithArgs(ids).
-			WillReturnError(technicalErr)
+			WillReturnError(errTechnical)
 
 		got, err := repo.GetSubscriptionTiersByIDs(context.Background(), ids)
 
 		require.Nil(t, got)
-		require.ErrorIs(t, err, technicalErr)
+		require.ErrorIs(t, err, errTechnical)
 	})
 
 	t.Run("scan error", func(t *testing.T) {
@@ -230,12 +230,12 @@ func TestMonetizationRepository_GetActiveSubscriptions_Errors(t *testing.T) {
 		repo, pool := newRepository(t)
 		pool.ExpectQuery("SELECT DISTINCT ON \\(st.author_id\\)").
 			WithArgs(readerID, authorIDs).
-			WillReturnError(technicalErr)
+			WillReturnError(errTechnical)
 
 		got, err := repo.GetActiveSubscriptions(context.Background(), readerID, authorIDs)
 
 		require.Nil(t, got)
-		require.ErrorIs(t, err, technicalErr)
+		require.ErrorIs(t, err, errTechnical)
 	})
 
 	t.Run("scan error", func(t *testing.T) {
@@ -260,12 +260,12 @@ func TestMonetizationRepository_GetActiveSubscriptions_Errors(t *testing.T) {
 			WithArgs(readerID, authorIDs).
 			WillReturnRows(pgxmock.NewRows([]string{
 				"author_id", "subscription_id", "tier_id", "tier_name", "tier_status", "amount_minor", "currency", "period_end",
-			}).RowError(0, technicalErr))
+			}).RowError(0, errTechnical))
 
 		got, err := repo.GetActiveSubscriptions(context.Background(), readerID, authorIDs)
 
 		require.Nil(t, got)
-		require.ErrorIs(t, err, technicalErr)
+		require.ErrorIs(t, err, errTechnical)
 	})
 }
 
@@ -297,12 +297,12 @@ func TestMonetizationRepository_ListAccessibleTiers_Errors(t *testing.T) {
 		t.Parallel()
 
 		repo, pool := newRepository(t)
-		pool.ExpectQuery("WITH current AS").WithArgs(readerID).WillReturnError(technicalErr)
+		pool.ExpectQuery("WITH current AS").WithArgs(readerID).WillReturnError(errTechnical)
 
 		got, err := repo.ListAccessibleTiers(context.Background(), readerID)
 
 		require.Nil(t, got)
-		require.ErrorIs(t, err, technicalErr)
+		require.ErrorIs(t, err, errTechnical)
 	})
 
 	t.Run("scan error", func(t *testing.T) {
@@ -325,12 +325,12 @@ func TestMonetizationRepository_ListAccessibleTiers_Errors(t *testing.T) {
 		repo, pool := newRepository(t)
 		pool.ExpectQuery("WITH current AS").
 			WithArgs(readerID).
-			WillReturnRows(pgxmock.NewRows([]string{"id"}).RowError(0, technicalErr))
+			WillReturnRows(pgxmock.NewRows([]string{"id"}).RowError(0, errTechnical))
 
 		got, err := repo.ListAccessibleTiers(context.Background(), readerID)
 
 		require.Nil(t, got)
-		require.ErrorIs(t, err, technicalErr)
+		require.ErrorIs(t, err, errTechnical)
 	})
 }
 
@@ -374,12 +374,12 @@ func TestMonetizationRepository_GetLowestOpenTierPrice(t *testing.T) {
 		repo, pool := newRepository(t)
 		pool.ExpectQuery("SELECT min\\(bp.amount_minor\\)").
 			WithArgs(authorID, int64(40000), (*int64)(nil)).
-			WillReturnError(technicalErr)
+			WillReturnError(errTechnical)
 
 		got, err := repo.GetLowestOpenTierPrice(context.Background(), authorID, 40000, nil)
 
 		require.Nil(t, got)
-		require.ErrorIs(t, err, technicalErr)
+		require.ErrorIs(t, err, errTechnical)
 	})
 }
 

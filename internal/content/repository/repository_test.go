@@ -29,7 +29,7 @@ var (
 	noCover          = (*uuid.UUID)(nil)
 	noPublicationEnd = (*time.Time)(nil)
 	previewCoverID   = uuid.MustParse("00000000-0000-4000-8000-000000000303")
-	technicalErr     = errors.New("post storage unavailable")
+	errTechnical     = errors.New("post storage unavailable")
 	likeTxOptions    = pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
 	createPostQuery             = testutils.SQLInOrder("INSERT INTO post (author_id, title, body, search_text, status, published_at, publication_ends_at, cover_media_id)", "RETURNING id")
@@ -363,7 +363,7 @@ func TestRepository_CreatePost_Errors(t *testing.T) {
 	}{
 		{name: "unknown author", dbErr: testutils.PgError("23503"), wantErr: models.ErrInvalidAuthorID},
 		{name: "check constraint", dbErr: testutils.PgError("23514"), wantErr: models.ErrPostValidation},
-		{name: "storage failure", dbErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", dbErr: errTechnical, wantErr: errTechnical},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -434,7 +434,7 @@ func TestRepository_GetPost(t *testing.T) {
 		{name: "anonymous viewer", userID: anonymous, rows: pgxmock.NewRows(postColumns).AddRow(postRow...), want: post},
 		{name: "post with cover", userID: anonymous, rows: pgxmock.NewRows(postColumns).AddRow(coverRow...), want: &postWithCover},
 		{name: "hidden or unknown post", userID: &postUserID, dbErr: pgx.ErrNoRows, wantErr: models.ErrPostNotFound},
-		{name: "storage failure", userID: &postUserID, dbErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", userID: &postUserID, dbErr: errTechnical, wantErr: errTechnical},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -529,13 +529,13 @@ func TestRepository_ListPosts_Errors(t *testing.T) {
 	}{
 		{
 			name:    "query failure",
-			expect:  func(q *pgxmock.ExpectedQuery) { q.WillReturnError(technicalErr) },
-			wantErr: technicalErr,
+			expect:  func(q *pgxmock.ExpectedQuery) { q.WillReturnError(errTechnical) },
+			wantErr: errTechnical,
 		},
 		{
 			name:    "row iteration failure",
-			expect:  func(q *pgxmock.ExpectedQuery) { q.WillReturnRows(previewRows(previews()).RowError(1, technicalErr)) },
-			wantErr: technicalErr,
+			expect:  func(q *pgxmock.ExpectedQuery) { q.WillReturnRows(previewRows(previews()).RowError(1, errTechnical)) },
+			wantErr: errTechnical,
 		},
 		{
 			name:   "unexpected columns",
@@ -607,9 +607,9 @@ func TestRepository_UpdatePost(t *testing.T) {
 		{
 			name: "update storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				updateAttempt(pool).WillReturnError(technicalErr)
+				updateAttempt(pool).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 		{
 			name: "unknown post",
@@ -638,9 +638,9 @@ func TestRepository_UpdatePost(t *testing.T) {
 			name: "version lookup storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				notUpdated(pool)
-				pool.ExpectQuery(postVersionQuery).WithArgs(post.ID).WillReturnError(technicalErr)
+				pool.ExpectQuery(postVersionQuery).WithArgs(post.ID).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 	}
 	for _, tt := range tests {
@@ -804,7 +804,7 @@ func TestRepository_DeletePost(t *testing.T) {
 	}{
 		{name: "own post", deleted: 1},
 		{name: "foreign or unknown post", deleted: 0, wantErr: models.ErrPostNotFound},
-		{name: "storage failure", dbErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", dbErr: errTechnical, wantErr: errTechnical},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -951,33 +951,33 @@ func TestRepository_LikePost_Errors(t *testing.T) {
 			name: "post lookup storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				pool.ExpectBeginTx(likeTxOptions)
-				pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).WillReturnError(technicalErr)
+				pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, ([]uuid.UUID)(nil)).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 		{
 			name: "like insert storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				expectAvailablePost(pool, postAuthorID)
-				pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).WillReturnError(technicalErr)
+				pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 		{
 			name: "notification storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				expectLikeInserted(pool, postAuthorID)
-				pool.ExpectExec(insertNotifyQuery).WithArgs(postAuthorID, postLikeID).WillReturnError(technicalErr)
+				pool.ExpectExec(insertNotifyQuery).WithArgs(postAuthorID, postLikeID).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 		{
 			name: "likes count storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				expectLikeInserted(pool, postUserID)
-				pool.ExpectQuery(likesCountQuery).WithArgs(postID).WillReturnError(technicalErr)
+				pool.ExpectQuery(likesCountQuery).WithArgs(postID).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 	}
 	for _, tt := range tests {
@@ -1000,12 +1000,12 @@ func TestRepository_LikePost_BeginFailure(t *testing.T) {
 	t.Parallel()
 
 	repo, pool := newRepository(t)
-	pool.ExpectBeginTx(likeTxOptions).WillReturnError(technicalErr)
+	pool.ExpectBeginTx(likeTxOptions).WillReturnError(errTechnical)
 
 	got, err := repo.LikePost(context.Background(), &postUserID, nil, postID)
 
 	require.Zero(t, got)
-	require.ErrorIs(t, err, technicalErr)
+	require.ErrorIs(t, err, errTechnical)
 }
 
 func TestRepository_DeletePostLike(t *testing.T) {
@@ -1044,17 +1044,17 @@ func TestRepository_DeletePostLike(t *testing.T) {
 		{
 			name: "delete storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnError(technicalErr)
+				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 		{
 			name: "likes count storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("DELETE", 1))
-				pool.ExpectQuery(likesCountQuery).WithArgs(postID).WillReturnError(technicalErr)
+				pool.ExpectQuery(likesCountQuery).WithArgs(postID).WillReturnError(errTechnical)
 			},
-			wantErr: technicalErr,
+			wantErr: errTechnical,
 		},
 	}
 	for _, tt := range tests {

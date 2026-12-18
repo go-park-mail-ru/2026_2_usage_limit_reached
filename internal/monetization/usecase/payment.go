@@ -260,7 +260,7 @@ func (uc *MonetizationUsecase) reconcilePayment(ctx context.Context, item dto.Pa
 	if order.Provider != item.Provider {
 		return false, ErrValidation
 	}
-	if order.Status != models.StatusProcessing && !(order.Status == models.StatusPaid && order.Purpose == models.PurposeSubscriptionPeriod) {
+	if order.Status != models.StatusProcessing && (order.Status != models.StatusPaid || order.Purpose != models.PurposeSubscriptionPeriod) {
 		return false, nil
 	}
 

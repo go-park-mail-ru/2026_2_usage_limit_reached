@@ -214,7 +214,7 @@ func TestRepository_ApplyPaymentWebhook_Subscription(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			event := repoWebhook(paymentprovider.StatusSucceeded)
 			event.SubscriptionAuthorUnavailable = tt.authorUnavailable
-			info := &dto.PaymentMethodInfo{Saved: true, ProviderMethodID: "saved-token", MethodType: "bank_card", CardLast4: ptr("1234")}
+			info := &dto.PaymentMethodInfo{Saved: true, ProviderMethodID: "saved-token", MethodType: "bank_card"}
 			event.Payment.PaymentMethod = info
 			order := repoWebhookOrder(models.StatusProcessing, models.PurposeSubscriptionPeriod)
 			order.SavePaymentMethod = true
@@ -235,8 +235,8 @@ func TestRepository_ApplyPaymentWebhook_Subscription(t *testing.T) {
 			if !tt.alreadyPaid {
 				expectWebhookSuccessfulWrite(pool, event)
 				pool.ExpectBegin()
-				pool.ExpectQuery("INSERT INTO payment_method").WithArgs(repoTestPayerID, "yookassa", info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear).
-					WillReturnRows(pgxmock.NewRows(repoMethodColumns).AddRow(methodID, repoTestPayerID, "yookassa", info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear, false, nil, repoTestTime, repoTestTime))
+				pool.ExpectQuery("INSERT INTO payment_method").WithArgs(repoTestPayerID, "yookassa", info.ProviderMethodID, info.MethodType).
+					WillReturnRows(pgxmock.NewRows(repoMethodColumns).AddRow(methodID, repoTestPayerID, "yookassa", info.ProviderMethodID, info.MethodType, nil, repoTestTime, repoTestTime))
 				pool.ExpectExec("UPDATE payment_order SET saved_payment_method_id").WithArgs(repoTestOrderID, methodID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 				pool.ExpectCommit()
 				pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, int64(15000), "RUB").WillReturnResult(pgxmock.NewResult("UPDATE", 1))

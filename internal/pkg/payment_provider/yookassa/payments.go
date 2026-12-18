@@ -40,19 +40,9 @@ type PaymentConfirmation struct {
 }
 
 type PaymentMethod struct {
-	ID    string       `json:"id"`
-	Type  string       `json:"type"`
-	Saved bool         `json:"saved"`
-	Title string       `json:"title,omitempty"`
-	Card  *PaymentCard `json:"card,omitempty"`
-}
-
-type PaymentCard struct {
-	First6      string `json:"first6,omitempty"`
-	Last4       string `json:"last4,omitempty"`
-	ExpiryMonth string `json:"expiry_month,omitempty"`
-	ExpiryYear  string `json:"expiry_year,omitempty"`
-	CardType    string `json:"card_type,omitempty"`
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Saved bool   `json:"saved"`
 }
 
 type CancellationDetails struct {

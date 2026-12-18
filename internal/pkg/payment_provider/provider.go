@@ -126,15 +126,9 @@ type ChargeResult struct {
 }
 
 type SavedPaymentMethod struct {
-	Saved           bool
-	ID              string
-	Type            string
-	Title           *string
-	CardFirst6      *string
-	CardLast4       *string
-	CardType        *string
-	CardExpiryMonth *int16
-	CardExpiryYear  *int16
+	Saved bool
+	ID    string
+	Type  string
 }
 
 type Provider interface {

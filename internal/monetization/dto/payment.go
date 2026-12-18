@@ -42,12 +42,6 @@ type PaymentMethodInfo struct {
 	Saved            bool
 	ProviderMethodID string
 	MethodType       string
-	Title            *string
-	CardFirst6       *string
-	CardLast4        *string
-	CardType         *string
-	CardExpiryMonth  *int16
-	CardExpiryYear   *int16
 }
 
 type CreateDonationWithPayment struct {

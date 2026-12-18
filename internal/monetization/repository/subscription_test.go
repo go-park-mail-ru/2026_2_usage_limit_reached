@@ -1105,8 +1105,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment_IdempotentRetry(t 
 		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	pool.ExpectBegin()
 	pool.ExpectQuery("INSERT INTO payment_method").
-		WithArgs(req.ReaderID, req.Provider, info.ProviderMethodID, info.MethodType, info.Title,
-			info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear).
+		WithArgs(req.ReaderID, req.Provider, info.ProviderMethodID, info.MethodType).
 		WillReturnRows(repoMethodRow(methodID, req.ReaderID, info))
 	pool.ExpectExec("UPDATE payment_order SET saved_payment_method_id").
 		WithArgs(repoTestOrderID, methodID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))

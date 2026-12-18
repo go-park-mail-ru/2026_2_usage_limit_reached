@@ -418,12 +418,6 @@ func paymentToComplete(orderID uuid.UUID, res paymentProvider.ChargeResult, prov
 			Saved:            res.PaymentMethod.Saved,
 			ProviderMethodID: res.PaymentMethod.ID,
 			MethodType:       res.PaymentMethod.Type,
-			Title:            res.PaymentMethod.Title,
-			CardFirst6:       res.PaymentMethod.CardFirst6,
-			CardLast4:        res.PaymentMethod.CardLast4,
-			CardType:         res.PaymentMethod.CardType,
-			CardExpiryMonth:  res.PaymentMethod.CardExpiryMonth,
-			CardExpiryYear:   res.PaymentMethod.CardExpiryYear,
 		}
 	}
 	return dto.PaymentToComplete{

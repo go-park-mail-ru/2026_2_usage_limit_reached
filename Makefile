@@ -2,7 +2,6 @@
 
 DOCKER_COMPOSE ?= docker compose
 COMPOSE := $(DOCKER_COMPOSE) -f docker-compose.yaml
-SEED_COMPOSE := $(COMPOSE) -f seed/docker-compose.seed.yml
 SERVICES ?=
 WAIT_TIMEOUT ?= 180
 GOLANGCI_LINT ?= golangci-lint
@@ -19,17 +18,13 @@ export PATH := $(GOBIN):$(PATH)
 
 PROTO_FILES := $(shell find $(PROTO_ROOT) -name '*.proto' | sed 's|^$(PROTO_ROOT)/||' | sort)
 
-.PHONY: help check-env build up up-demo migrate seed seed-data seed-avatars down stop logs ps config
+.PHONY: help check-env build up migrate down stop logs ps config
 .PHONY: lint test test-total check
 .PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content swagger-monetization backfill-search-text
 
 help:
 	@printf '%s\n' \
 	  'make up            Собрать и запустить окружение без загрузки демоданных' \
-	  'make up-demo       Собрать и запустить окружение с демоданными и аватарками' \
-	  'make seed          Применить миграции и загрузить демоданные и аватарки' \
-	  'make seed-data     Применить миграции и загрузить только SQL-демоданные' \
-	  'make seed-avatars  Загрузить только аватарки в S3' \
 	  'make migrate       Применить миграции схемы' \
 	  'make build         Собрать образы сервисов' \
 	  'make lint          Запустить golangci-lint' \
@@ -65,9 +60,6 @@ check-env:
 config: check-env
 	$(COMPOSE) config --quiet
 
-config-demo: check-env
-	$(SEED_COMPOSE) --profile seed config --quiet
-
 build: check-env
 	$(COMPOSE) build
 
@@ -75,30 +67,12 @@ up: build
 	$(MAKE) migrate
 	$(COMPOSE) up -d --no-build
 
-up-demo: build
-	$(MAKE) seed
-	$(COMPOSE) run --rm --no-deps post-search-backfill
-	$(COMPOSE) up -d --no-build
-
 migrate: check-env
 	$(COMPOSE) up -d --wait --wait-timeout $(WAIT_TIMEOUT) db
 	$(COMPOSE) run --rm --no-deps db_migrate
 
-seed: seed-data
-	$(MAKE) seed-avatars
-
-seed-data: migrate
-	$(SEED_COMPOSE) run --rm --no-deps seed-data
-
-seed-avatars: check-env
-	$(COMPOSE) up -d --wait --wait-timeout $(WAIT_TIMEOUT) seaweedfs
-	$(SEED_COMPOSE) run --rm --no-deps seed-avatars
-
 down: check-env
 	$(COMPOSE) down --remove-orphans
-
-down-seed: check-env
-	$(SEED_COMPOSE) --profile seed --profile backfill down --remove-orphans
 
 stop: check-env
 	$(COMPOSE) stop

@@ -68,11 +68,7 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
 	}
-	defer func() {
-		if err := identityConn.Close(); err != nil {
-			appLogger.Error("close identity grpc connection", "error", err)
-		}
-	}()
+	defer func() { _ = identityConn.Close() }()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
 
@@ -84,11 +80,7 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("monetization client initialization error: %w", err)
 	}
-	defer func() {
-		if err := monetizationConn.Close(); err != nil {
-			appLogger.Error("close monetization grpc connection", "error", err)
-		}
-	}()
+	defer func() { _ = monetizationConn.Close() }()
 
 	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
 

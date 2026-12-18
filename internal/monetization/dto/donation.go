@@ -11,12 +11,13 @@ import (
 )
 
 type CreateDonationRequest struct {
-	AuthorID    uuid.UUID `json:"-"`
-	RequestKey  string    `json:"request_key"`
-	Message     *string   `json:"message"`
-	IsAnonymous bool      `json:"is_anonymous"`
-	AmountMinor int64     `json:"amount_minor"`
-	Currency    string    `json:"currency"`
+	SavePaymentMethod bool      `json:"save_payment_method"`
+	AuthorID          uuid.UUID `json:"-"`
+	RequestKey        string    `json:"request_key"`
+	Message           *string   `json:"message"`
+	IsAnonymous       bool      `json:"is_anonymous"`
+	AmountMinor       int64     `json:"amount_minor"`
+	Currency          string    `json:"currency"`
 }
 
 func (r CreateDonationRequest) Validate(v *validator.Validator) error {
@@ -39,8 +40,9 @@ func (r CreateDonationRequest) Validate(v *validator.Validator) error {
 }
 
 type CreateDonationResponse struct {
-	PaymentOrderID uuid.UUID `json:"id"`
-	Status         string    `json:"status"`
+	PaymentOrderID  uuid.UUID `json:"id"`
+	Status          string    `json:"status"`
+	ConfirmationURL *string   `json:"confirmation_url,omitempty"`
 }
 
 type GetDonationResponse struct {
@@ -73,12 +75,13 @@ type DonationPageResponse struct {
 }
 
 type SentDonation struct {
-	PaymentOrderID uuid.UUID
-	Message        *string
-	IsAnonymous    bool
-	AmountMinor    int64
-	Currency       string
-	Status         string
-	CreatedAt      time.Time
-	Author         *DonationUserInfo
+	PaymentOrderID  uuid.UUID
+	Message         *string
+	IsAnonymous     bool
+	AmountMinor     int64
+	Currency        string
+	Status          string
+	ConfirmationURL *string
+	CreatedAt       time.Time
+	Author          *DonationUserInfo
 }

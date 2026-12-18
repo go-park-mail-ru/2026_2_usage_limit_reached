@@ -339,13 +339,7 @@ func (r *MonetizationRepository) GetSubscriptionTiers(ctx context.Context, autho
 	return scanSubscriptionTiers(rows)
 }
 
-func (r *MonetizationRepository) GetSubscriptionOptions(
-	ctx context.Context,
-	readerID, authorID uuid.UUID,
-	postID *uuid.UUID,
-	cursor *dto.SubscriptionTierCursor,
-	limit int,
-) ([]*models.SubscriptionTier, *models.CurrentSubscription, error) {
+func (r *MonetizationRepository) GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) ([]*models.SubscriptionTier, *models.CurrentSubscription, error) {
 	r.logger.DebugContext(ctx, "executing subscription options transaction",
 		slog.String("op", "get subscription options"),
 		slog.String("author_id", authorID.String()),

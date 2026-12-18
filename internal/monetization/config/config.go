@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
-	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	paymentworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_worker"
+	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -32,9 +34,11 @@ type Config struct {
 }
 
 type ServiceConfig struct {
-	HTTP             httpserver.HTTPConfig   `mapstructure:"http"`
-	GRPC             grpcserver.GRPCConfig   `mapstructure:"grpc"`
-	ExpirationWorker expirationworker.Config `mapstructure:"expiration_worker"`
+	Payouts       payoutprovider.Config           `mapstructure:"payouts"`
+	HTTP          httpserver.HTTPConfig           `mapstructure:"http"`
+	GRPC          grpcserver.GRPCConfig           `mapstructure:"grpc"`
+	PaymentWorker paymentworker.Config            `mapstructure:"payment_worker"`
+	Providers     paymentprovider.ProvidersConfig `mapstructure:"providers"`
 }
 
 func DefaultConfig() Config {
@@ -46,9 +50,11 @@ func DefaultConfig() Config {
 
 	return Config{
 		Monetization: ServiceConfig{
-			HTTP:             httpCfg,
-			GRPC:             grpcserver.DefaultConfig(),
-			ExpirationWorker: expirationworker.DefaultConfig(),
+			HTTP:          httpCfg,
+			GRPC:          grpcserver.DefaultConfig(),
+			PaymentWorker: paymentworker.DefaultConfig(),
+			Providers:     paymentprovider.DefaultConfig(),
+			Payouts:       payoutprovider.DefaultConfig(),
 		},
 		Identity:   identityclient.DefaultConfig(),
 		Postgres:   postgres.DefaultConfig(),
@@ -64,7 +70,9 @@ func (c Config) Validate() error {
 	return errors.Join(
 		c.Monetization.HTTP.Validate(),
 		c.Monetization.GRPC.Validate(),
-		c.Monetization.ExpirationWorker.Validate(),
+		c.Monetization.PaymentWorker.Validate(),
+		c.Monetization.Providers.Validate(),
+		c.Monetization.Payouts.Validate(),
 		c.Identity.Validate(),
 		c.Postgres.Validate(),
 		c.Log.Validate(),

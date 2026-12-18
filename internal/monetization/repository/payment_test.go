@@ -25,7 +25,7 @@ var (
 	repoTestPayerID       = uuid.MustParse("30000000-0000-4000-8000-000000000001")
 	repoTestAuthorID      = uuid.MustParse("30000000-0000-4000-8000-000000000002")
 	repoTestTime          = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
-	repoTestDBErr         = errors.New("database connection lost")
+	errRepoTestDB         = errors.New("database connection lost")
 	repoTestExternalID    = "external-transaction-1"
 	repoTestFailureReason = "insufficient funds"
 )
@@ -204,14 +204,14 @@ func TestMonetizationRepository_CreateDonationWithPayment_RollsBackOnDonationFai
 		0).WillReturnRows(repoOrderRowForRequest(req, nil))
 	pool.ExpectQuery("INSERT INTO donation").WithArgs(
 		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
-	).WillReturnError(repoTestDBErr)
+	).WillReturnError(errRepoTestDB)
 	repoExpectRollback(pool)
 
 	donation, order, err := repo.CreateDonationWithPayment(context.Background(), req)
 
 	require.Nil(t, donation)
 	require.Nil(t, order)
-	require.ErrorIs(t, err, repoTestDBErr)
+	require.ErrorIs(t, err, errRepoTestDB)
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 
@@ -462,7 +462,7 @@ func TestFailPaymentDisablesRejectedMethod(t *testing.T) {
 				call := pool.ExpectExec("UPDATE payment_method pm").
 					WithArgs(repoTestOrderID)
 				if tt.writeError {
-					call.WillReturnError(repoTestDBErr)
+					call.WillReturnError(errRepoTestDB)
 				} else {
 					call.WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 				}
@@ -478,7 +478,7 @@ func TestFailPaymentDisablesRejectedMethod(t *testing.T) {
 				return repo.failPayment(context.Background(), tx, repoTestOrderID, paymentprovider.StatusCanceled, tt.reason)
 			})
 			if tt.writeError {
-				require.ErrorIs(t, err, repoTestDBErr)
+				require.ErrorIs(t, err, errRepoTestDB)
 			} else {
 				require.NoError(t, err)
 			}
@@ -516,7 +516,7 @@ func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {
 					WillReturnRows(pgxmock.NewRows([]string{"id", "status"}).AddRow(subID, models.SubscriptionStatusPending))
 				call := pool.ExpectExec("UPDATE subscription_period SET revoked_at").WithArgs(repoTestOrderID)
 				if tt.cleanupError {
-					call.WillReturnError(repoTestDBErr)
+					call.WillReturnError(errRepoTestDB)
 				} else {
 					call.WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 					pool.ExpectExec("UPDATE subscription SET status = 'canceled'").WithArgs(subID).
@@ -532,7 +532,7 @@ func TestMonetizationRepository_CancelExpiredOrders(t *testing.T) {
 			count, err := repo.CancelExpiredOrders(context.Background(), 10)
 
 			if tt.cleanupError {
-				require.ErrorIs(t, err, repoTestDBErr)
+				require.ErrorIs(t, err, errRepoTestDB)
 				require.Zero(t, count)
 			} else {
 				require.NoError(t, err)
@@ -569,7 +569,7 @@ func TestMonetizationRepository_GetProcessingOrders(t *testing.T) {
 			} else {
 				query := pool.ExpectQuery(reconciliationClaimQuery).WithArgs(limit)
 				if tt.dbError {
-					query.WillReturnError(repoTestDBErr)
+					query.WillReturnError(errRepoTestDB)
 				} else {
 					rows := pgxmock.NewRows([]string{"id", "provider", "provider_payment_id"})
 					if tt.scanError {
@@ -578,7 +578,7 @@ func TestMonetizationRepository_GetProcessingOrders(t *testing.T) {
 						rows.AddRow(repoTestOrderID, "yookassa", externalID)
 					}
 					if tt.rowError {
-						rows.RowError(0, repoTestDBErr)
+						rows.RowError(0, errRepoTestDB)
 					}
 					query.WillReturnRows(rows)
 				}
@@ -711,11 +711,11 @@ func repoPaymentLockRow(order *models.PaymentOrder) *pgxmock.Rows {
 		order.SavePaymentMethod, order.PaymentMethodID, order.SavedPaymentMethodID)
 }
 
-var repoMethodColumns = []string{"id", "user_id", "provider", "provider_method_id", "method_type", "title", "card_first6", "card_last4", "card_type", "card_expiry_month", "card_expiry_year", "is_default", "disabled_at", "created_at", "updated_at"}
+var repoMethodColumns = []string{"id", "user_id", "provider", "provider_method_id", "method_type", "disabled_at", "created_at", "updated_at"}
 
 func repoMethodRow(id, userID uuid.UUID, info dto.PaymentMethodInfo) *pgxmock.Rows {
 	return pgxmock.NewRows(repoMethodColumns).AddRow(id, userID, models.PaymentProviderMock, info.ProviderMethodID, info.MethodType,
-		info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear, false, nil, repoTestTime, repoTestTime)
+		nil, repoTestTime, repoTestTime)
 }
 
 func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing.T) {
@@ -732,7 +732,7 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 		checkError bool
 	}{
 		{name: "save after donation", purpose: models.PurposeDonation, consent: true, saved: true, wantSave: true},
-		{name: "malformed card preserves payment", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true, checkError: true},
+		{name: "method constraint failure preserves payment", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true, checkError: true},
 		{name: "save after subscription", purpose: models.PurposeSubscriptionPeriod, consent: true, saved: true, wantSave: true},
 		{name: "provider saved without user consent", purpose: models.PurposeSubscriptionPeriod, saved: true},
 		{name: "provider refused to save", purpose: models.PurposeSubscriptionPeriod, consent: true},
@@ -744,7 +744,7 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 		t.Run(tt.name, func(t *testing.T) {
 			repo, pool := newPaymentRepositoryTest(t)
 			localID := uuid.New()
-			info := dto.PaymentMethodInfo{Saved: tt.saved, ProviderMethodID: "saved-provider-method", MethodType: "bank_card", Title: ptr("Card **** 1234"), CardFirst6: ptr("123456"), CardLast4: ptr("1234"), CardType: ptr("Visa"), CardExpiryMonth: ptr(int16(12)), CardExpiryYear: ptr(int16(2030))}
+			info := dto.PaymentMethodInfo{Saved: tt.saved, ProviderMethodID: "saved-provider-method", MethodType: "bank_card"}
 			if tt.invalid {
 				info.ProviderMethodID = ""
 			}
@@ -770,7 +770,7 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 				pool.ExpectBegin()
 			}
 			if tt.wantSave {
-				expectation := pool.ExpectQuery(`INSERT INTO payment_method.*ON CONFLICT \(provider, provider_method_id\).*WHERE payment_method.user_id = EXCLUDED.user_id`).WithArgs(repoTestPayerID, models.PaymentProviderMock, info.ProviderMethodID, info.MethodType, info.Title, info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear)
+				expectation := pool.ExpectQuery(`INSERT INTO payment_method.*ON CONFLICT \(provider, provider_method_id\).*WHERE payment_method.user_id = EXCLUDED.user_id`).WithArgs(repoTestPayerID, models.PaymentProviderMock, info.ProviderMethodID, info.MethodType)
 				if tt.checkError {
 					expectation.WillReturnError(&pgconn.PgError{Code: "23514"})
 				} else if tt.otherOwner {

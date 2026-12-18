@@ -158,26 +158,34 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 			expectedStatus: models.StatusProcessing,
 		},
 		{
-			name: "Successful charge completes payment and returns final order state",
+			name:       "Successful charge completes payment and returns final order state",
+			saveMethod: true,
 			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
-				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(&paymentprovider.ChargeResult{
-					Status:      paymentprovider.ChargeSucceeded,
-					ExternalID:  "provider-payment-2",
-					AmountMinor: amountMinor,
-					Currency:    currency,
-					CompletedAt: completedAt,
+				provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).Return(&paymentprovider.ChargeResult{
+					Status:        paymentprovider.ChargeSucceeded,
+					ExternalID:    "provider-payment-2",
+					AmountMinor:   amountMinor,
+					Currency:      currency,
+					CompletedAt:   completedAt,
+					PaymentMethod: &paymentprovider.SavedPaymentMethod{Saved: true, ID: "saved-method", Type: "bank_card"},
 				}, nil).Once()
+				started := order(models.StatusProcessing)
+				started.SavePaymentMethod = true
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
-					Return(order(models.StatusProcessing), true, nil).Once()
+					Return(started, true, nil).Once()
 				repo.EXPECT().CompleteSuccessfulPayment(mock.Anything, mock.MatchedBy(func(payment dto.PaymentToComplete) bool {
 					return payment.OrderID == orderID &&
 						payment.ProviderPaymentID == "provider-payment-2" &&
 						payment.ChargedAmountMinor == amountMinor &&
 						payment.ChargedCurrency == currency &&
 						payment.ProviderStatus == string(paymentprovider.ChargeSucceeded) &&
-						payment.CompletedAt.Equal(completedAt)
+						payment.CompletedAt.Equal(completedAt) &&
+						payment.PaymentMethod != nil && payment.PaymentMethod.Saved &&
+						payment.PaymentMethod.ProviderMethodID == "saved-method" &&
+						payment.PaymentMethod.MethodType == "bank_card"
 				})).Return(false, nil).Once()
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(order(models.StatusPaid), nil).Once()
@@ -651,7 +659,7 @@ func TestPaymentUsecase_Pay_SavedMethod(t *testing.T) {
 			payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
 			provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 			token := "subscription-card-token"
-			method := &models.PaymentMethod{ID: uuid.New(), UserID: current.PayerID, Provider: models.PaymentProviderMock, ProviderMethodID: token, IsDefault: false}
+			method := &models.PaymentMethod{ID: uuid.New(), UserID: current.PayerID, Provider: models.PaymentProviderMock, ProviderMethodID: token}
 			if tt.foreign {
 				method.UserID = uuid.New()
 			}
@@ -714,7 +722,7 @@ func TestPaymentUsecase_Pay_SavedMethodRetryAfterTimeout(t *testing.T) {
 	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(processing, nil).Once()
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
 	token := "subscription-card"
-	repo.EXPECT().GetPaymentMethodByIDForUser(mock.Anything, userID, methodID).Return(&models.PaymentMethod{ID: methodID, UserID: userID, Provider: models.PaymentProviderMock, ProviderMethodID: token, IsDefault: false}, nil).Twice()
+	repo.EXPECT().GetPaymentMethodByIDForUser(mock.Anything, userID, methodID).Return(&models.PaymentMethod{ID: methodID, UserID: userID, Provider: models.PaymentProviderMock, ProviderMethodID: token}, nil).Twice()
 	payments.EXPECT().StartPayment(mock.Anything, orderID).Return(processing, true, nil).Twice()
 	req := chargeRequest(false)
 	req.ProviderMethodID = &token

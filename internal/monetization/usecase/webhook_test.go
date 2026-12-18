@@ -45,7 +45,7 @@ func TestUsecase_HandleYooKassaWebhook(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			uc, repo, payments, p, identity := newUsecase(t)
 			res := webhookResult(tt.status)
-			res.PaymentMethod = &provider.SavedPaymentMethod{Saved: true, ID: "saved-token", Type: "bank_card", CardLast4: ptr("1234")}
+			res.PaymentMethod = &provider.SavedPaymentMethod{Saved: true, ID: "saved-token", Type: "bank_card"}
 			current := order(models.StatusProcessing)
 			current.Provider = "yookassa"
 			if tt.subscription {

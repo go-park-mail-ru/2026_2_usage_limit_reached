@@ -398,7 +398,7 @@ func (v Validator) IsValidUsername(username string) bool {
 	if length < v.cfg.Username.MinLen || length > v.cfg.Username.MaxLen {
 		return false
 	}
-	for _, r := range []rune(username) {
+	for _, r := range username {
 		if _, ok := v.allowedRunes[r]; !ok {
 			return false
 		}
@@ -607,7 +607,7 @@ func (v Validator) IsValidPayoutCardType(value string) bool {
 		return false
 	}
 	for _, r := range value {
-		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == ' ' || r == '-') {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && r != ' ' && r != '-' {
 			return false
 		}
 	}

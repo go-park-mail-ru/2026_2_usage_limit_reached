@@ -20,28 +20,19 @@ type paymentMethodQueryer interface {
 func upsertPaymentMethod(ctx context.Context, queryer paymentMethodQueryer, userID uuid.UUID, provider string, info dto.PaymentMethodInfo) (*models.PaymentMethod, error) {
 	const query = `
 		INSERT INTO payment_method (
-			user_id, provider, provider_method_id, method_type, title,
-			card_first6, card_last4, card_type, card_expiry_month, card_expiry_year
+			user_id, provider, provider_method_id, method_type
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (provider, provider_method_id) DO UPDATE SET
-			method_type = EXCLUDED.method_type,
-			title = EXCLUDED.title,
-			card_first6 = EXCLUDED.card_first6,
-			card_last4 = EXCLUDED.card_last4,
-			card_type = EXCLUDED.card_type,
-			card_expiry_month = EXCLUDED.card_expiry_month,
-			card_expiry_year = EXCLUDED.card_expiry_year
+			method_type = EXCLUDED.method_type
 		WHERE payment_method.user_id = EXCLUDED.user_id
 		RETURNING
-			id, user_id, provider, provider_method_id, method_type, title,
-			card_first6, card_last4, card_type, card_expiry_month, card_expiry_year,
-			is_default, disabled_at, created_at, updated_at
+			id, user_id, provider, provider_method_id, method_type,
+			disabled_at, created_at, updated_at
 	`
 
 	method, err := scanPaymentMethod(queryer.QueryRow(ctx, query,
-		userID, provider, info.ProviderMethodID, info.MethodType, info.Title,
-		info.CardFirst6, info.CardLast4, info.CardType, info.CardExpiryMonth, info.CardExpiryYear,
+		userID, provider, info.ProviderMethodID, info.MethodType,
 	))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrPaymentMethodConflict
@@ -55,9 +46,8 @@ func upsertPaymentMethod(ctx context.Context, queryer paymentMethodQueryer, user
 func (r *MonetizationRepository) GetPaymentMethodByIDForUser(ctx context.Context, userID, paymentMethodID uuid.UUID) (*models.PaymentMethod, error) {
 	const query = `
 		SELECT
-			id, user_id, provider, provider_method_id, method_type, title,
-			card_first6, card_last4, card_type, card_expiry_month, card_expiry_year,
-			is_default, disabled_at, created_at, updated_at
+			id, user_id, provider, provider_method_id, method_type,
+			disabled_at, created_at, updated_at
 		FROM payment_method
 		WHERE id = $1 AND user_id = $2 AND disabled_at IS NULL
 	`
@@ -86,9 +76,7 @@ func scanPaymentMethod(row paymentMethodScanner) (*models.PaymentMethod, error) 
 	method := &models.PaymentMethod{}
 	err := row.Scan(
 		&method.ID, &method.UserID, &method.Provider, &method.ProviderMethodID, &method.MethodType,
-		&method.Title, &method.CardFirst6, &method.CardLast4, &method.CardType,
-		&method.CardExpiryMonth, &method.CardExpiryYear, &method.IsDefault, &method.DisabledAt,
-		&method.CreatedAt, &method.UpdatedAt,
+		&method.DisabledAt, &method.CreatedAt, &method.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err

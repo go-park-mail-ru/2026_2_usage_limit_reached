@@ -44,7 +44,7 @@ func TestYooKassaWebhookHandler(t *testing.T) {
 		{name: "provider verification failed", body: valid, invoke: true, ucErr: uc.ErrValidation, status: 400},
 		{name: "payment not found", body: valid, invoke: true, ucErr: uc.ErrNotFound, status: 404},
 		{name: "conflicting result must be retried", body: valid, invoke: true, ucErr: uc.ErrConflict, status: 409},
-		{name: "database or API unavailable", body: valid, invoke: true, ucErr: technicalErr, status: 500},
+		{name: "database or API unavailable", body: valid, invoke: true, ucErr: errTechnical, status: 500},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			router, m := newRouter(t)

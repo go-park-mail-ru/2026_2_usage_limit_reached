@@ -33,13 +33,13 @@ func TestRepository_ClaimRefunds(t *testing.T) {
 			id, started := uuid.New(), repoTestTime
 			query := pool.ExpectQuery(`WITH candidates AS.*r.status IN \('pending', 'processing'\).*po.provider = \$1.*FOR UPDATE OF r SKIP LOCKED.*UPDATE refund r.*processing_started_at = COALESCE\(r.processing_started_at, now\(\)\).*reconcile_after = now\(\) \+ interval '1 minute'.*FROM claimed r`).WithArgs("yookassa", 10)
 			if fail {
-				query.WillReturnError(repoTestDBErr)
+				query.WillReturnError(errRepoTestDB)
 			} else {
 				query.WillReturnRows(pgxmock.NewRows([]string{"id", "order_id", "provider", "payment_id", "external_id", "amount", "currency", "reason", "status", "provider_status", "started_at"}).AddRow(id, repoTestOrderID, "yookassa", repoTestExternalID, nil, int64(15000), "RUB", "author_unavailable", models.RefundProcessing, "created", &started))
 			}
 			refunds, err := repo.ClaimRefunds(context.Background(), "yookassa", 10)
 			if fail {
-				require.ErrorIs(t, err, repoTestDBErr)
+				require.ErrorIs(t, err, errRepoTestDB)
 			} else {
 				require.NoError(t, err)
 				require.Len(t, refunds, 1)
@@ -96,7 +96,7 @@ func TestRepository_UpdateRefund(t *testing.T) {
 			} else {
 				write := pool.ExpectExec("UPDATE refund SET external_refund_id").WithArgs(id, "refund", tt.raw, tt.next, refundCompletionArgument{present: tt.completed}, "")
 				if tt.dbError {
-					write.WillReturnError(repoTestDBErr)
+					write.WillReturnError(errRepoTestDB)
 					repoExpectRollback(pool)
 				} else {
 					write.WillReturnResult(pgxmock.NewResult("UPDATE", 1))
@@ -114,7 +114,7 @@ func TestRepository_UpdateRefund(t *testing.T) {
 			} else if tt.mismatch {
 				require.ErrorIs(t, err, models.ErrPaymentOrderValidation)
 			} else if tt.dbError {
-				require.ErrorIs(t, err, repoTestDBErr)
+				require.ErrorIs(t, err, errRepoTestDB)
 			} else {
 				require.NoError(t, err)
 			}

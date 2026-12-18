@@ -443,7 +443,6 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 // @Router /posts [post]
 func (h *PostHandler) NewPost(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	defer r.Body.Close()
 	var postReq dto.PostRequest
 	if err := response.DecodeJSON(w, r, &postReq); err != nil {
 		handleError(ctx, h.logger, w, "create new post", fmt.Errorf("invalid request body: %w: %w", validator.ErrValidation, err))
@@ -492,7 +491,7 @@ func (h *PostHandler) EditPost(w http.ResponseWriter, r *http.Request) {
 		handleError(ctx, h.logger, w, "edit post", fmt.Errorf("invalid post id: %w: %w", validator.ErrValidation, err))
 		return
 	}
-	defer r.Body.Close()
+
 	var postReq dto.PostRequest
 	if err := response.DecodeJSON(w, r, &postReq); err != nil {
 		handleError(ctx, h.logger, w, "edit post", fmt.Errorf("invalid request body: %w: %w", validator.ErrValidation, err))

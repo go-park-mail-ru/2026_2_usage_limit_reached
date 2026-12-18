@@ -10,7 +10,6 @@ import (
 	"time"
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 )
 
@@ -126,7 +125,11 @@ func mapPayment(payment *Payment) (*paymentprovider.ChargeResult, error) {
 		}
 	}
 	if payment.PaymentMethod != nil {
-		result.PaymentMethod = mapPaymentMethod(payment.PaymentMethod)
+		result.PaymentMethod = &paymentprovider.SavedPaymentMethod{
+			Saved: payment.PaymentMethod.Saved,
+			ID:    payment.PaymentMethod.ID,
+			Type:  payment.PaymentMethod.Type,
+		}
 	}
 
 	switch payment.Status {
@@ -141,25 +144,6 @@ func mapPayment(payment *Payment) (*paymentprovider.ChargeResult, error) {
 	}
 
 	return result, nil
-}
-
-func mapPaymentMethod(method *PaymentMethod) *paymentprovider.SavedPaymentMethod {
-	result := &paymentprovider.SavedPaymentMethod{
-		Saved: method.Saved,
-		ID:    method.ID,
-		Type:  method.Type,
-		Title: util.StringPointer(method.Title),
-	}
-	if method.Card == nil {
-		return result
-	}
-
-	result.CardFirst6 = util.StringPointer(method.Card.First6)
-	result.CardLast4 = util.StringPointer(method.Card.Last4)
-	result.CardType = util.StringPointer(method.Card.CardType)
-	result.CardExpiryMonth = util.ParseOptionalInt16(method.Card.ExpiryMonth)
-	result.CardExpiryYear = util.ParseOptionalInt16(method.Card.ExpiryYear)
-	return result
 }
 
 func formatAmount(amountMinor int64, currency string) (Amount, error) {

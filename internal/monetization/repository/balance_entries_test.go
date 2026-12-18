@@ -91,7 +91,7 @@ func TestSuccessfulPaymentRollsBackWhenIncomeCannotBeCredited(t *testing.T) {
 	pool.ExpectQuery(`SELECT id FROM author WHERE id = \$1 FOR UPDATE`).WithArgs(repoTestAuthorID).
 		WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(repoTestAuthorID))
 	pool.ExpectExec(`INSERT INTO author_balance_entry`).WithArgs(repoTestAuthorID, repoTestOrderID, int64(14550)).
-		WillReturnError(repoTestDBErr)
+		WillReturnError(errRepoTestDB)
 	repoExpectRollback(pool)
 	_, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{
 		OrderID:            repoTestOrderID,
@@ -101,6 +101,6 @@ func TestSuccessfulPaymentRollsBackWhenIncomeCannotBeCredited(t *testing.T) {
 		ChargedCurrency:    "RUB",
 		CompletedAt:        repoTestTime,
 	})
-	require.ErrorIs(t, err, repoTestDBErr)
+	require.ErrorIs(t, err, errRepoTestDB)
 	require.NoError(t, pool.ExpectationsWereMet())
 }

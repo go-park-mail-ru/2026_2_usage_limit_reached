@@ -267,7 +267,7 @@ func (uc *MonetizationUsecase) reconcilePayment(ctx context.Context, item dto.Pa
 	if order.Provider != item.Provider {
 		return false, ErrValidation
 	}
-	if order.Status != models.StatusProcessing && !(order.Status == models.StatusPaid && order.Purpose == models.PurposeSubscriptionPeriod) {
+	if order.Status != models.StatusProcessing && (order.Status != models.StatusPaid || order.Purpose != models.PurposeSubscriptionPeriod) {
 		return false, nil
 	}
 
@@ -425,12 +425,6 @@ func paymentToComplete(orderID uuid.UUID, res paymentProvider.ChargeResult, prov
 			Saved:            res.PaymentMethod.Saved,
 			ProviderMethodID: res.PaymentMethod.ID,
 			MethodType:       res.PaymentMethod.Type,
-			Title:            res.PaymentMethod.Title,
-			CardFirst6:       res.PaymentMethod.CardFirst6,
-			CardLast4:        res.PaymentMethod.CardLast4,
-			CardType:         res.PaymentMethod.CardType,
-			CardExpiryMonth:  res.PaymentMethod.CardExpiryMonth,
-			CardExpiryYear:   res.PaymentMethod.CardExpiryYear,
 		}
 	}
 	return dto.PaymentToComplete{

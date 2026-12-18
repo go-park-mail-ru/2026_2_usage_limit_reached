@@ -208,8 +208,8 @@ func TestRepository_GetMediaForAccess(t *testing.T) {
 		{
 			name:    "storage failure",
 			userID:  &postUserID,
-			dbErr:   technicalErr,
-			wantErr: technicalErr,
+			dbErr:   errTechnical,
+			wantErr: errTechnical,
 		},
 	}
 	for _, tt := range tests {

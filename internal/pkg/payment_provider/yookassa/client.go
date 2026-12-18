@@ -158,7 +158,7 @@ func (c *Client) doJSON(req *http.Request, target any) (requestErr error) {
 	if err != nil {
 		return fmt.Errorf("yookassa client: %s %s: %w", req.Method, req.URL.Path, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	status = resp.StatusCode
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodySize+1))

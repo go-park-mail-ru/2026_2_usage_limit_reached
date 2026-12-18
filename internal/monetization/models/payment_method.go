@@ -19,13 +19,6 @@ type PaymentMethod struct {
 	Provider         string
 	ProviderMethodID string
 	MethodType       string
-	Title            *string
-	CardFirst6       *string
-	CardLast4        *string
-	CardType         *string
-	CardExpiryMonth  *int16
-	CardExpiryYear   *int16
-	IsDefault        bool
 	DisabledAt       *time.Time
 	CreatedAt        time.Time
 	UpdatedAt        time.Time

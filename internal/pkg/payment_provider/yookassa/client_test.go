@@ -187,7 +187,7 @@ func TestMapPayment(t *testing.T) {
 			result, err := mapPayment(&Payment{
 				ID: "payment-1", Status: tt.status, Paid: tt.status == paymentprovider.StatusSucceeded, Amount: Amount{Value: "250.00", Currency: "RUB"}, CapturedAt: &captured,
 				CancellationDetails: &CancellationDetails{Party: "yoo_money", Reason: "insufficient_funds"},
-				PaymentMethod:       &PaymentMethod{ID: "method-1", Type: "bank_card", Saved: true, Title: "Bank card", Card: &PaymentCard{First6: "123456", Last4: "1234", CardType: "Visa", ExpiryMonth: "12", ExpiryYear: "2030"}},
+				PaymentMethod:       &PaymentMethod{ID: "method-1", Type: "bank_card", Saved: true},
 			})
 			require.NoError(t, err)
 			require.Equal(t, tt.want, result.Status)
@@ -198,10 +198,8 @@ func TestMapPayment(t *testing.T) {
 			require.Equal(t, "insufficient_funds", result.FailureReason)
 			require.True(t, result.PaymentMethod.Saved)
 			require.Equal(t, "method-1", result.PaymentMethod.ID)
-			require.Equal(t, "123456", *result.PaymentMethod.CardFirst6)
-			require.Equal(t, "1234", *result.PaymentMethod.CardLast4)
-			require.Equal(t, int16(12), *result.PaymentMethod.CardExpiryMonth)
-			require.Equal(t, int16(2030), *result.PaymentMethod.CardExpiryYear)
+			require.Equal(t, "bank_card", result.PaymentMethod.Type)
+
 		})
 	}
 }

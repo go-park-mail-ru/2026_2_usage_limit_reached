@@ -875,7 +875,7 @@ func disableRejectedPaymentMethod(ctx context.Context, tx pgx.Tx, orderID uuid.U
 
 	const query = `
 		UPDATE payment_method pm
-		SET disabled_at = COALESCE(pm.disabled_at, now()), is_default = false
+		SET disabled_at = COALESCE(pm.disabled_at, now())
 		FROM payment_order po
 		WHERE po.id = $1 AND po.provider = 'yookassa'
 			AND pm.id = po.payment_method_id AND pm.user_id = po.payer_id

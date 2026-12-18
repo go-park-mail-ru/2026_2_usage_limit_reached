@@ -24,6 +24,16 @@ var (
 	ErrSubscriptionTierValidation      = errors.New("subscription tier validation error")
 )
 
+const (
+	SubscriptionStatusPending  = "pending"
+	SubscriptionStatusActive   = "active"
+	SubscriptionStatusPaused   = "paused"
+	SubscriptionStatusCanceled = "canceled"
+	SubscriptionStatusExpired  = "expired"
+	TierStatusOpen             = "open"
+	TierStatusArchived         = "archived"
+)
+
 type SubscriptionTier struct {
 	ID          uuid.UUID
 	AuthorID    uuid.UUID
@@ -40,6 +50,7 @@ type Subscription struct {
 	ID                 uuid.UUID
 	UserID             uuid.UUID
 	BillingPlanID      uuid.UUID
+	PaymentMethodID    *uuid.UUID
 	Status             string
 	StartedAt          time.Time
 	PeriodStartedAt    time.Time

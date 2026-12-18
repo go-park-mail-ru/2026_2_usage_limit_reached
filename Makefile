@@ -49,4 +49,4 @@ backfill-search-text:
 
 swagger-monetization:
 	@mkdir -p docs/monetization
-	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions
+	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions,payments,payouts

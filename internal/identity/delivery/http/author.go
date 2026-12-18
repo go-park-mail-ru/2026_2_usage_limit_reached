@@ -111,7 +111,6 @@ func normalizeCategories(categories []string) []string {
 // @Router /authors [post]
 func (h *AuthorHandler) BecomeAuthor(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	defer r.Body.Close()
 
 	userID, ok := userIDFromContext(r)
 	if !ok {

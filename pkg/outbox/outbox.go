@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type Event struct {
+type EventToEnqueue struct {
 	Type       string
 	OccurredAt time.Time
 	Payload    any
@@ -28,7 +28,7 @@ func NewWriter(table string) *Writer {
 	}
 }
 
-func (w *Writer) Enqueue(ctx context.Context, tx pgx.Tx, event Event) (uuid.UUID, error) {
+func (w *Writer) Enqueue(ctx context.Context, tx pgx.Tx, event EventToEnqueue) (uuid.UUID, error) {
 	if event.OccurredAt.IsZero() {
 		return uuid.Nil, fmt.Errorf("outbox: occurred_at is required")
 	}

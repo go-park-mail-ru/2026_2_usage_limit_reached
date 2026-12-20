@@ -22,6 +22,15 @@
       "auto_delete": false,
       "internal": false,
       "arguments": {}
+    },
+    {
+      "name": "notification.retry",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
     }
   ],
   "queues": [
@@ -43,6 +52,15 @@
       "arguments": {
         "x-queue-type": "quorum"
       }
+    },
+    {
+      "name": "notification.retry",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
     }
   ],
   "policies": [
@@ -55,6 +73,20 @@
       "definition": {
         "dead-letter-exchange": "notification.errors",
         "dead-letter-routing-key": "notification.errors",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "notification-retry",
+      "pattern": "^notification\\.retry$",
+      "apply-to": "quorum_queues",
+      "priority": 0,
+      "definition": {
+        "message-ttl": 10000,
+        "dead-letter-exchange": "",
+        "dead-letter-routing-key": "notification.events",
         "dead-letter-strategy": "at-least-once",
         "overflow": "reject-publish"
       }
@@ -139,6 +171,14 @@
       "destination": "notification.errors",
       "destination_type": "queue",
       "routing_key": "notification.errors",
+      "arguments": {}
+    },
+    {
+      "source": "notification.retry",
+      "vhost": "/",
+      "destination": "notification.retry",
+      "destination_type": "queue",
+      "routing_key": "notification.retry",
       "arguments": {}
     }
   ]

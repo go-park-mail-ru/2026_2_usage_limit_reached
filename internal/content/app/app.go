@@ -13,6 +13,7 @@ import (
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
 	contentrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/repository"
 	contentuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker"
 	postexpirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
@@ -21,6 +22,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/s3"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/gorilla/mux"
@@ -137,6 +139,16 @@ func Run(configPath string) error {
 
 	g.Go(func() error {
 		postexpirationworker.RunExpirationWorker(gctx, postRepo, appLogger)
+		return nil
+	})
+
+	g.Go(func() error {
+		publisher := rabbitmq.NewPublisher(cfg.RabbitMQ, "domain.events")
+		defer publisher.Close()
+
+		worker := outboxworker.NewPublishWorker(postRepo, "content", publisher, cfg.Content.OutboxWorker, appLogger)
+		worker.Run(gctx)
+
 		return nil
 	})
 

@@ -10,12 +10,14 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/config"
+	amqpdelivery "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/delivery/amqp"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/repository"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 )
 
 func Run(configPath string) error {
@@ -25,17 +27,16 @@ func Run(configPath string) error {
 	}
 
 	appLogger := logger.New(cfg.Log)
+
 	db, err := postgres.NewClient(cfg.Postgres)
 	if err != nil {
 		return fmt.Errorf("database pool initialization error: %w", err)
 	}
 	defer db.Close()
 
-	broker, err := rabbitmq.NewClient(cfg.RabbitMQ)
-	if err != nil {
-		return fmt.Errorf("rabbitmq client initialization error: %w", err)
-	}
-	defer broker.Close()
+	notificationRepo := repository.NewRepository(db)
+	notificationUC := usecase.New(notificationRepo)
+	notificationConsumer := amqpdelivery.NewConsumer(cfg.RabbitMQ, notificationUC, appLogger)
 
 	collector := metrics.New()
 
@@ -52,6 +53,7 @@ func Run(configPath string) error {
 	metricsRouter.Handle(cfg.Metrics.Path, collector.Handler())
 	metricsConfig := cfg.Notification.HTTP
 	metricsConfig.Port = cfg.Metrics.Port
+
 	metricsSrv, err := httpserver.New(metricsConfig, appLogger)
 	if err != nil {
 		return fmt.Errorf("metrics server initialization error: %w", err)
@@ -63,6 +65,12 @@ func Run(configPath string) error {
 	g, ctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return httpSrv.Run(ctx, router) })
 	g.Go(func() error { return metricsSrv.Run(ctx, metricsRouter) })
+
+	g.Go(func() error {
+		notificationConsumer.Run(ctx)
+
+		return nil
+	})
 
 	return g.Wait()
 }

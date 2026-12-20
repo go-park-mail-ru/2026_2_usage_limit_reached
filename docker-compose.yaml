@@ -136,6 +136,9 @@ services:
       - "9102"
     env_file:
       - .env
+    environment:
+      RABBITMQ_USER: ${RABBITMQ_USER:-notification}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-rabbitmq-local}
     depends_on:
       db_migrate:
         condition: service_completed_successfully

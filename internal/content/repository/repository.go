@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
@@ -18,7 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const contentOutboxTable = "content_event_outbox"
+const outboxTable = "content_event_outbox"
 
 type Repository struct {
 	pool   postgres.DB
@@ -30,7 +31,7 @@ func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
 	return &Repository{
 		pool:   db.Pool,
 		logger: logger,
-		outbox: outbox.NewWriter(contentOutboxTable),
+		outbox: outbox.NewWriter(outboxTable),
 	}
 }
 
@@ -991,14 +992,18 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 			AND ` + livePostExpr + `
 			AND ` + visibleExpr(1, 3) + `
 		FOR KEY SHARE OF p`
+
 	const insertLike = `
 		INSERT INTO post_like (post_id, user_id)
 		VALUES ($1, $2)
 		ON CONFLICT (post_id, user_id) DO NOTHING
-		RETURNING id`
-	const insertNotification = `
-		INSERT INTO notification (user_id, event_kind, post_like_id)
-		VALUES ($1, 'post_liked', $2)`
+		RETURNING created_at`
+
+	const insertLikeFact = `
+		INSERT INTO post_like_notification_fact (post_id, user_id)
+		VALUES ($1, $2)
+		ON CONFLICT (post_id, user_id) DO NOTHING`
+
 	const getLikesCount = `SELECT likes_count FROM post WHERE id = $1`
 
 	r.logger.DebugContext(ctx, "executing transaction",
@@ -1008,21 +1013,24 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 	)
 
 	var likesCount int64
+
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		var authorID uuid.UUID
+
 		err := tx.QueryRow(ctx, getPostAuthor, userID, postID, tiers).Scan(&authorID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return models.ErrPostNotFound
 		}
+
 		if err != nil {
 			return fmt.Errorf("like post error: get post: %w", err)
 		}
 
-		var likeID uuid.UUID
-		err = tx.QueryRow(ctx, insertLike, postID, userID).Scan(&likeID)
+		var occurredAt time.Time
+
+		err = tx.QueryRow(ctx, insertLike, postID, userID).Scan(&occurredAt)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			// ничего не делаем при дупликате лайков
 			r.logger.DebugContext(ctx, "like post: duplicate like (no-op)",
 				slog.String("op", "like post"),
 				slog.String("postID", postID.String()),
@@ -1031,19 +1039,37 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 		case err != nil:
 			return fmt.Errorf("like post error: insert like: %w", err)
 		case authorID != *userID:
-			if _, err := tx.Exec(ctx, insertNotification, authorID, likeID); err != nil {
-				return fmt.Errorf("like post error: insert notification: %w", err)
+			fact, err := tx.Exec(ctx, insertLikeFact, postID, userID)
+			if err != nil {
+				return fmt.Errorf("like post error: insert notification fact: %w", err)
+			}
+
+			if fact.RowsAffected() == 1 {
+				_, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
+					Type:       contentcontract.PostLikedType,
+					OccurredAt: occurredAt,
+					Payload: contentcontract.PostLiked{
+						PostID:       postID,
+						PostAuthorID: authorID,
+						LikerID:      *userID,
+					},
+				})
+				if err != nil {
+					return fmt.Errorf("like post error: enqueue notification: %w", err)
+				}
 			}
 		}
 
 		if err := tx.QueryRow(ctx, getLikesCount, postID).Scan(&likesCount); err != nil {
 			return fmt.Errorf("like post error: count likes: %w", err)
 		}
+
 		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
+
 	return likesCount, nil
 }
 

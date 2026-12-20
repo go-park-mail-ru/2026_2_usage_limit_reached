@@ -8,6 +8,8 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -68,7 +70,22 @@ func (r *Repository) CreateComment(ctx context.Context, comment models.Comment, 
 			return fmt.Errorf("insert comment: %w", err)
 		}
 
-		return nil
+		if comment.ParentID != nil {
+			return nil
+		}
+
+		_, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
+			Type:       contentcontract.CommentCreatedType,
+			OccurredAt: comment.CreatedAt,
+			Payload: contentcontract.CommentCreated{
+				PostID:          comment.PostID,
+				CommentID:       comment.ID,
+				PostAuthorID:    access.AuthorID,
+				CommentAuthorID: comment.UserID,
+			},
+		})
+
+		return err
 	})
 
 	if err != nil {

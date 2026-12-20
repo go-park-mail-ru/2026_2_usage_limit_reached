@@ -3,6 +3,9 @@ content:
     port: "8082"
     read_header_timeout: 5s
     shutdown_timeout: 5s
+  outbox_worker:
+    interval: 1s
+    batch_size: 100
 
 metrics:
   port: "9102"
@@ -27,6 +30,12 @@ postgres:
   max_conns: 10
   max_conn_lifetime: 1h
   max_conn_idle_time: 30m
+
+rabbitmq:
+  host: rabbitmq
+  port: 5672
+  vhost: "/"
+  user: notification
 
 s3:
   endpoint: http://seaweedfs:8333

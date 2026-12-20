@@ -260,9 +260,9 @@ func scanDonations(rows pgx.Rows) ([]*models.Donation, error) {
 
 func (r *MonetizationRepository) enqueueDonationReceived(ctx context.Context, tx pgx.Tx, order models.PaymentOrder) error {
 	const query = `
-  SELECT author_id, is_anonymous, statement_timestamp()
-  FROM donation
-  WHERE payment_order_id = $1`
+		SELECT author_id, is_anonymous, statement_timestamp()
+		FROM donation
+		WHERE payment_order_id = $1`
 
 	payload := monetizationcontract.DonationReceived{
 		AmountMinor: order.ExpectedAmountMinor,

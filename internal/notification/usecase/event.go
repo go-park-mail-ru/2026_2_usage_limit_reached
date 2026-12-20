@@ -43,46 +43,57 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 		ID:         input.ID,
 		OccurredAt: input.OccurredAt,
 	}
-	var enabled func(*models.Settings) bool
+
+	var isEnabled func(*models.Settings) bool
 
 	switch payload := input.Payload.(type) {
 	case *contentcontract.CommentCreated:
 		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil || payload.CommentID == uuid.Nil {
 			return fmt.Errorf("%w: invalid comment_created payload or source", models.ErrInvalidEvent)
 		}
+
 		event.ActorID, event.RecipientID = &payload.CommentAuthorID, payload.PostAuthorID
 		event.PostID, event.CommentID = &payload.PostID, &payload.CommentID
-		enabled = func(s *models.Settings) bool { return s.CommentsEnabled && s.CommentsOnMyPosts }
+
+		isEnabled = func(s *models.Settings) bool { return s.CommentsEnabled && s.CommentsOnMyPosts }
 	case *contentcontract.CommentReplied:
 		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil || payload.CommentID == uuid.Nil {
 			return fmt.Errorf("%w: invalid comment_replied payload or source", models.ErrInvalidEvent)
 		}
+
 		event.ActorID, event.RecipientID = &payload.CommentAuthorID, payload.ParentAuthorID
 		event.PostID, event.CommentID = &payload.PostID, &payload.CommentID
-		enabled = func(s *models.Settings) bool { return s.CommentsEnabled && s.CommentsRepliesToMe }
+
+		isEnabled = func(s *models.Settings) bool { return s.CommentsEnabled && s.CommentsRepliesToMe }
 	case *contentcontract.PostLiked:
 		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil {
 			return fmt.Errorf("%w: invalid post_liked payload or source", models.ErrInvalidEvent)
 		}
+
 		event.ActorID, event.RecipientID = &payload.LikerID, payload.PostAuthorID
 		event.PostID = &payload.PostID
-		enabled = func(s *models.Settings) bool { return s.LikesOnMyPosts }
+
+		isEnabled = func(s *models.Settings) bool { return s.LikesOnMyPosts }
 	case *monetizationcontract.SubscriberJoined:
 		if payload == nil || input.Source != "monetization" || strings.TrimSpace(payload.TierName) == "" {
 			return fmt.Errorf("%w: invalid subscriber_joined payload or source", models.ErrInvalidEvent)
 		}
+
 		event.ActorID, event.RecipientID = &payload.ReaderID, payload.AuthorID
 		event.TierName = &payload.TierName
-		enabled = func(s *models.Settings) bool { return s.NewSubscribersEnabled }
+
+		isEnabled = func(s *models.Settings) bool { return s.NewSubscribersEnabled }
 	case *monetizationcontract.DonationReceived:
 		if payload == nil || input.Source != "monetization" || payload.AmountMinor <= 0 ||
 			!validCurrency(payload.Currency) || (payload.DonorID == nil) != payload.IsAnonymous {
 			return fmt.Errorf("%w: invalid donation_received payload or source", models.ErrInvalidEvent)
 		}
+
 		event.ActorID, event.RecipientID = payload.DonorID, payload.AuthorID
 		event.IsAnonymous = payload.IsAnonymous
 		event.AmountMinor, event.Currency = &payload.AmountMinor, &payload.Currency
-		enabled = func(s *models.Settings) bool { return s.DonationsEnabled }
+
+		isEnabled = func(s *models.Settings) bool { return s.DonationsEnabled }
 	default:
 		return fmt.Errorf("%w: unsupported payload %T", models.ErrInvalidEvent, input.Payload)
 	}
@@ -90,6 +101,7 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 	if event.RecipientID == uuid.Nil || (event.ActorID != nil && *event.ActorID == uuid.Nil) {
 		return fmt.Errorf("%w: missing actor or recipient ID", models.ErrInvalidEvent)
 	}
+
 	event.Type = input.Payload.EventType()
 
 	return u.tx.WithinTx(ctx, func(tx EventTx) error {
@@ -107,7 +119,7 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 			return err
 		}
 
-		if !enabled(settings) {
+		if !isEnabled(settings) {
 			return nil
 		}
 

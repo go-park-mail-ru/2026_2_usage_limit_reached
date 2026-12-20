@@ -161,7 +161,8 @@ func Run(configPath string) error {
 		publisher := rabbitmq.NewPublisher(cfg.RabbitMQ, "domain.events")
 		defer publisher.Close()
 
-		worker := outboxworker.NewPublishWorker(outboxworker.NewOutboxRepository(postgresClient.Pool, "content_event_outbox"), "content", publisher, cfg.Content.OutboxWorker, appLogger)
+		repo := outboxworker.NewOutboxRepository(postgresClient.Pool, "content_event_outbox")
+		worker := outboxworker.NewPublishWorker(repo, "content", publisher, cfg.Content.OutboxWorker, appLogger)
 		worker.Run(gctx)
 
 		return nil

@@ -48,7 +48,7 @@ func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, req dto.Auth
 
 	buckets := make(map[string]dto.IncomeBucket, len(data.Buckets))
 	for _, bucket := range data.Buckets {
-		buckets[bucket.Date] = bucket
+		buckets[bucket.Date.Format(time.DateOnly)] = bucket
 	}
 
 	var (

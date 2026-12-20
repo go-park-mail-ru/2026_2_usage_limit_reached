@@ -9,7 +9,7 @@ import (
 
 func (r *MonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error) {
 	const query = `
-		SELECT date_trunc($5::text, po.paid_at AT TIME ZONE $4)::date::text AS bucket,
+		SELECT date_trunc($5::text, po.paid_at AT TIME ZONE $4)::date AS bucket,
 			COALESCE(SUM(e.amount_minor) FILTER (WHERE po.purpose = 'subscription_period'), 0)::bigint AS subscriptions_minor,
 			COALESCE(SUM(e.amount_minor) FILTER (WHERE po.purpose = 'donation' AND d.post_id IS NOT NULL), 0)::bigint AS post_donations_minor,
 			COALESCE(SUM(e.amount_minor) FILTER (WHERE po.purpose = 'donation' AND d.post_id IS NULL), 0)::bigint AS profile_donations_minor

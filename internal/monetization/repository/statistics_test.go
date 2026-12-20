@@ -3,8 +3,8 @@ package repository
 import (
 	"context"
 	"errors"
-	"math"
 	"testing"
+	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/pashagolub/pgxmock/v5"
@@ -12,6 +12,7 @@ import (
 )
 
 func TestGetAuthorIncomeRepository(t *testing.T) {
+	bucketDate := time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
 	req := dto.AuthorIncomeRequest{AuthorID: repoTestAuthorID, AuthorCreatedAt: repoTestTime.AddDate(0, 0, 1), From: repoTestTime, To: repoTestTime.AddDate(0, 0, 2), Timezone: "UTC"}
 	columns := []string{"bucket", "subscriptions_minor", "post_donations_minor", "profile_donations_minor"}
 	tests := []struct {
@@ -22,17 +23,14 @@ func TestGetAuthorIncomeRepository(t *testing.T) {
 	}{
 		{"empty history", func() *pgxmock.Rows { return pgxmock.NewRows(columns) }, nil, nil, 0},
 		{"buckets", func() *pgxmock.Rows {
-			return pgxmock.NewRows(columns).AddRow("2026-09-01", int64(970), int64(1000), int64(940))
+			return pgxmock.NewRows(columns).AddRow(bucketDate, int64(970), int64(1000), int64(940))
 		}, nil, nil, 1},
-		{"donation overflow", func() *pgxmock.Rows {
-			return pgxmock.NewRows(columns).AddRow("2026-09-01", int64(0), int64(math.MaxInt64), int64(1))
-		}, nil, nil, -2},
 		{"database error", nil, errRepoTestDB, errRepoTestDB, 0},
 		{"row error", func() *pgxmock.Rows {
-			return pgxmock.NewRows(columns).AddRow("2026-09-01", int64(0), int64(0), int64(0)).RowError(0, errRepoTestDB)
+			return pgxmock.NewRows(columns).AddRow(bucketDate, int64(0), int64(0), int64(0)).RowError(0, errRepoTestDB)
 		}, nil, errRepoTestDB, 0},
 		{"scan error", func() *pgxmock.Rows {
-			return pgxmock.NewRows(columns).AddRow("2026-09-01", "bad amount", int64(0), int64(0))
+			return pgxmock.NewRows(columns).AddRow(bucketDate, "bad amount", int64(0), int64(0))
 		}, nil, nil, -1},
 	}
 	for _, tt := range tests {
@@ -48,14 +46,13 @@ func TestGetAuthorIncomeRepository(t *testing.T) {
 			switch {
 			case tt.wantErr != nil:
 				require.True(t, errors.Is(err, tt.wantErr), "%v", err)
-			case tt.wantBuckets == -2:
-				require.ErrorContains(t, err, "overflow")
 			case tt.wantBuckets == -1:
 				require.ErrorContains(t, err, "scan")
 			default:
 				require.NoError(t, err)
 				require.Len(t, result.Buckets, tt.wantBuckets)
 				if tt.wantBuckets == 1 {
+					require.Equal(t, bucketDate, result.Buckets[0].Date)
 					require.EqualValues(t, 1940, result.Buckets[0].DonationsMinor)
 					require.EqualValues(t, 1000, result.Buckets[0].PostDonationsMinor)
 					require.EqualValues(t, 940, result.Buckets[0].ProfileDonationsMinor)

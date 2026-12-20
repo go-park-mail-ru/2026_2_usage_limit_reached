@@ -45,7 +45,7 @@ type AuthorIncome struct {
 }
 
 type IncomeBucket struct {
-	Date                  string
+	Date                  time.Time
 	SubscriptionsMinor    int64
 	DonationsMinor        int64
 	PostDonationsMinor    int64

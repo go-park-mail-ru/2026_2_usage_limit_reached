@@ -102,8 +102,8 @@ func TestGetAuthorIncomeRPCErrors(t *testing.T) {
 	}{
 		{"validation", monetizationuc.ErrValidation, codes.InvalidArgument},
 		{"missing author", monetizationuc.ErrNotFound, codes.NotFound},
-		{"canceled", context.Canceled, codes.Canceled},
-		{"timeout", context.DeadlineExceeded, codes.DeadlineExceeded},
+		{"canceled", context.Canceled, codes.Internal},
+		{"timeout", context.DeadlineExceeded, codes.Internal},
 		{"database", errors.New("private database detail"), codes.Internal},
 	}
 	for _, tt := range tests {

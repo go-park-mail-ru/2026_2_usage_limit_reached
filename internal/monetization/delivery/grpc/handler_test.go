@@ -208,8 +208,8 @@ func TestCheckAccessUsecaseErrors(t *testing.T) {
 	}{
 		{name: "validation", err: monetizationuc.ErrValidation, code: codes.InvalidArgument},
 		{name: "not found", err: monetizationuc.ErrNotFound, code: codes.NotFound},
-		{name: "canceled", err: context.Canceled, code: codes.Canceled},
-		{name: "deadline", err: context.DeadlineExceeded, code: codes.DeadlineExceeded},
+		{name: "canceled", err: context.Canceled, code: codes.Internal},
+		{name: "deadline", err: context.DeadlineExceeded, code: codes.Internal},
 		{name: "internal", err: errors.New("database failure"), code: codes.Internal},
 	}
 

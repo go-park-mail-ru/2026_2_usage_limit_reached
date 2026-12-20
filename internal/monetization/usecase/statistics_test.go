@@ -31,8 +31,8 @@ func incomeTime(t *testing.T, value string) time.Time {
 
 func TestAuthorIncomeCalendarAndTotals(t *testing.T) {
 	req := dto.AuthorIncomeRequest{
-		AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2026-12-02T10:00:00Z"), From: incomeTime(t, "2026-11-30T21:00:00Z"),
-		To: incomeTime(t, "2026-12-03T21:00:00Z"), Timezone: "Europe/Moscow",
+		AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2026-12-02T10:00:00Z"), From: incomeTime(t, "2026-12-01T05:00:00Z"),
+		To: incomeTime(t, "2026-12-04T05:00:00Z"), Timezone: "America/New_York",
 	}
 	uc := &MonetizationUsecase{repo: incomeRepositoryStub{get: func(_ context.Context, got dto.AuthorIncomeRequest, group string) (*dto.AuthorIncomeData, error) {
 		require.Equal(t, req.AuthorID, got.AuthorID)
@@ -42,7 +42,7 @@ func TestAuthorIncomeCalendarAndTotals(t *testing.T) {
 		require.True(t, req.To.Equal(got.To))
 		require.Equal(t, "day", group)
 		return &dto.AuthorIncomeData{
-			Buckets: []dto.IncomeBucket{{Date: "2026-12-02", SubscriptionsMinor: 9700, DonationsMinor: 1940, PostDonationsMinor: 1000, ProfileDonationsMinor: 940}},
+			Buckets: []dto.IncomeBucket{{Date: incomeTime(t, "2026-12-02T00:00:00Z"), SubscriptionsMinor: 9700, DonationsMinor: 1940, PostDonationsMinor: 1000, ProfileDonationsMinor: 940}},
 		}, nil
 	}}}
 	result, err := uc.GetAuthorIncome(context.Background(), req)
@@ -121,7 +121,7 @@ func TestAuthorIncomeGrouping(t *testing.T) {
 func TestAuthorIncomePartialMonths(t *testing.T) {
 	uc := &MonetizationUsecase{repo: incomeRepositoryStub{get: func(_ context.Context, got dto.AuthorIncomeRequest, group string) (*dto.AuthorIncomeData, error) {
 		require.Equal(t, "month", group)
-		return &dto.AuthorIncomeData{Buckets: []dto.IncomeBucket{{Date: "2026-10-01", DonationsMinor: 100, ProfileDonationsMinor: 100}, {Date: "2026-12-01", DonationsMinor: 200, PostDonationsMinor: 200}}}, nil
+		return &dto.AuthorIncomeData{Buckets: []dto.IncomeBucket{{Date: incomeTime(t, "2026-10-01T00:00:00Z"), DonationsMinor: 100, ProfileDonationsMinor: 100}, {Date: incomeTime(t, "2026-12-01T00:00:00Z"), DonationsMinor: 200, PostDonationsMinor: 200}}}, nil
 	}}}
 	result, err := uc.GetAuthorIncome(context.Background(), dto.AuthorIncomeRequest{
 		AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2020-01-01T00:00:00Z"), From: incomeTime(t, "2026-10-15T00:00:00Z"), To: incomeTime(t, "2026-12-19T00:00:00Z"),
@@ -168,7 +168,7 @@ func TestAuthorIncomeRepositoryErrorsAndOverflow(t *testing.T) {
 	}
 	uc := &MonetizationUsecase{repo: incomeRepositoryStub{get: func(context.Context, dto.AuthorIncomeRequest, string) (*dto.AuthorIncomeData, error) {
 		return &dto.AuthorIncomeData{Buckets: []dto.IncomeBucket{
-			{Date: "2026-12-01", DonationsMinor: math.MaxInt64}, {Date: "2026-12-02", DonationsMinor: 1},
+			{Date: incomeTime(t, "2026-12-01T00:00:00Z"), DonationsMinor: math.MaxInt64}, {Date: incomeTime(t, "2026-12-02T00:00:00Z"), DonationsMinor: 1},
 		}}, nil
 	}}}
 	_, err := uc.GetAuthorIncome(context.Background(), req)

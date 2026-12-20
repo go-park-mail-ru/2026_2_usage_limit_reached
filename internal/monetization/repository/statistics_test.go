@@ -104,7 +104,7 @@ func TestPostStatisticsByIDsRepository(t *testing.T) {
 
 type statisticsRepositoryMethod struct {
 	sort, query, secondaryQuery string
-	call                        func(*MonetizationRepository, context.Context, dto.PostStatisticsRequest, *int64, *uuid.UUID, int) ([]dto.PostStatistics, error)
+	call                        func(*MonetizationRepository, context.Context, dto.PostStatisticsRequest, int) ([]dto.PostStatistics, error)
 }
 
 func statisticsRepositoryMethods() []statisticsRepositoryMethod {
@@ -114,29 +114,19 @@ func statisticsRepositoryMethods() []statisticsRepositoryMethod {
 		if order == "asc" {
 			comparison = ">"
 		}
-		sqlOrder := strings.ToUpper(order)
+		page := `.*COALESCE\(t.value, 0\) AS value FROM author_post p LEFT JOIN totals t ON t.post_id = p.post_id WHERE p.author_id = \$1` +
+			`.*WHERE \$4::bigint IS NULL OR value ` + comparison + ` \$4 OR \(value = \$4 AND post_id < \$5::uuid\)` +
+			regexp.QuoteMeta(" ORDER BY value "+strings.ToUpper(order)+", post_id DESC LIMIT $6")
 		methods = append(methods, statisticsRepositoryMethod{
 			sort:           "donations_" + order,
-			query:          `WITH donations AS .*paid_at >= \$2 AND po.paid_at < \$3.*NOT EXISTS .*refund.*GROUP BY d.post_id.*HAVING SUM\(e.amount_minor\) > 0.*WHERE \$4::bigint IS NULL OR amount_minor ` + comparison + ` \$4.*post_id < \$5::uuid.*` + regexp.QuoteMeta("ORDER BY amount_minor "+sqlOrder+", post_id DESC") + `.*LIMIT \$6`,
+			query:          `WITH totals.*paid_at >= \$2 AND po.paid_at < \$3.*NOT EXISTS .*refund.*GROUP BY d.post_id` + page,
 			secondaryQuery: subscribersByIDsPattern,
-			call: func(repo *MonetizationRepository, ctx context.Context, req dto.PostStatisticsRequest, value *int64, id *uuid.UUID, limit int) ([]dto.PostStatistics, error) {
-				var after *dto.PostDonationsCursor
-				if value != nil {
-					after = &dto.PostDonationsCursor{AmountMinor: *value, PostID: *id}
-				}
-				return repo.GetPostStatisticsByDonations(ctx, req, after, limit)
-			},
+			call:           (*MonetizationRepository).GetPostStatisticsByDonations,
 		}, statisticsRepositoryMethod{
 			sort:           "subscribers_" + order,
-			query:          `WITH first_subscriptions AS .*SELECT DISTINCT ON \(s.user_id\).*ORDER BY s.user_id, started_at, sp.payment_order_id.*WHERE post_id IS NOT NULL AND started_at >= \$2 AND started_at < \$3.*GROUP BY post_id.*HAVING \$4::bigint IS NULL OR COUNT\(\*\) ` + comparison + ` \$4.*post_id < \$5::uuid.*` + regexp.QuoteMeta("ORDER BY subscribers_count "+sqlOrder+", post_id DESC") + `.*LIMIT \$6`,
+			query:          `WITH first_subscriptions AS .*SELECT DISTINCT ON \(s.user_id\).*ORDER BY s.user_id, started_at, sp.payment_order_id.*WHERE post_id IS NOT NULL AND started_at >= \$2 AND started_at < \$3.*GROUP BY post_id` + page,
 			secondaryQuery: donationsByIDsPattern,
-			call: func(repo *MonetizationRepository, ctx context.Context, req dto.PostStatisticsRequest, value *int64, id *uuid.UUID, limit int) ([]dto.PostStatistics, error) {
-				var after *dto.PostSubscribersCursor
-				if value != nil {
-					after = &dto.PostSubscribersCursor{Count: *value, PostID: *id}
-				}
-				return repo.GetPostStatisticsBySubscribers(ctx, req, after, limit)
-			},
+			call:           (*MonetizationRepository).GetPostStatisticsBySubscribers,
 		})
 	}
 	return methods
@@ -145,20 +135,25 @@ func statisticsRepositoryMethods() []statisticsRepositoryMethod {
 func TestPostStatisticsFinancialRepository(t *testing.T) {
 	for _, method := range statisticsRepositoryMethods() {
 		for _, size := range []int{0, 2} {
-			for _, withCursor := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/size=%d/cursor=%t", method.sort, size, withCursor), func(t *testing.T) {
+			for _, cursorValue := range []int64{-1, 0, 10} {
+				t.Run(fmt.Sprintf("%s/size=%d/cursor=%d", method.sort, size, cursorValue), func(t *testing.T) {
 					repo, pool := newRepository(t)
 					req := dto.PostStatisticsRequest{AuthorID: repoTestAuthorID, From: repoTestTime, To: repoTestTime.AddDate(0, 0, 1), Sort: method.sort, PostIDs: []uuid.UUID{uuid.New()}}
 					var value *int64
 					var id *uuid.UUID
-					if withCursor {
-						v, p := int64(10), uuid.New()
+					if cursorValue >= 0 {
+						v, p := cursorValue, uuid.New()
 						value, id = &v, &p
+						req.After = &dto.PostStatisticsCursor{PostID: p, Value: v}
 					}
 					first, second := uuid.New(), uuid.New()
+					primary := int64(3)
+					if cursorValue == 0 {
+						primary = 0
+					}
 					rows := pgxmock.NewRows([]string{"post_id", "value"})
 					if size > 0 {
-						rows.AddRow(first, int64(3)).AddRow(second, int64(3))
+						rows.AddRow(first, primary).AddRow(second, primary)
 					}
 					pool.ExpectQuery(method.query).WithArgs(req.AuthorID, req.From, req.To, value, id, 21).WillReturnRows(rows).RowsWillBeClosed()
 					if size > 0 {
@@ -171,16 +166,16 @@ func TestPostStatisticsFinancialRepository(t *testing.T) {
 						}
 						extra.WillReturnRows(pgxmock.NewRows([]string{"post_id", "value"}).AddRow(second, int64(9700))).RowsWillBeClosed()
 					}
-					got, err := method.call(repo, context.Background(), req, value, id, 21)
+					got, err := method.call(repo, context.Background(), req, 21)
 					require.NoError(t, err)
 					require.Len(t, got, size)
 					if size == 0 {
 						return
 					}
-					three, zero, amount := int64(3), int64(0), int64(9700)
-					expected := []dto.PostStatistics{{PostID: first, DonationsMinor: &zero, NewSubscribersCount: &three}, {PostID: second, DonationsMinor: &amount, NewSubscribersCount: &three}}
+					zero, amount := int64(0), int64(9700)
+					expected := []dto.PostStatistics{{PostID: first, DonationsMinor: &zero, NewSubscribersCount: &primary}, {PostID: second, DonationsMinor: &amount, NewSubscribersCount: &primary}}
 					if strings.HasPrefix(method.sort, "donations_") {
-						expected = []dto.PostStatistics{{PostID: first, DonationsMinor: &three, NewSubscribersCount: &zero}, {PostID: second, DonationsMinor: &three, NewSubscribersCount: &amount}}
+						expected = []dto.PostStatistics{{PostID: first, DonationsMinor: &primary, NewSubscribersCount: &zero}, {PostID: second, DonationsMinor: &primary, NewSubscribersCount: &amount}}
 					}
 					require.Equal(t, expected, got)
 				})
@@ -220,7 +215,7 @@ func TestPostStatisticsFinancialRepositoryErrors(t *testing.T) {
 						}
 					}
 					expectStatisticsQueryFailure(failed, failure, postID)
-					got, err := method.call(repo, context.Background(), req, nil, nil, 21)
+					got, err := method.call(repo, context.Background(), req, 21)
 					require.Nil(t, got)
 					if failure == "scan" {
 						require.ErrorContains(t, err, "scan")
@@ -256,4 +251,16 @@ func TestPostStatisticsByIDsRepositoryErrors(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestRegisterAuthorPost(t *testing.T) {
+	repo, pool := newRepository(t)
+	authorID, postID := uuid.New(), uuid.New()
+	const query = `INSERT INTO author_post .*ON CONFLICT \(post_id\) DO NOTHING`
+	for _, result := range []string{"INSERT 0 1", "INSERT 0 0"} {
+		pool.ExpectExec(query).WithArgs(authorID, postID).WillReturnResult(pgxmock.NewResult(result, 0))
+		require.NoError(t, repo.RegisterAuthorPost(t.Context(), authorID, postID))
+	}
+	pool.ExpectExec(query).WithArgs(authorID, postID).WillReturnError(errRepoTestDB)
+	require.ErrorIs(t, repo.RegisterAuthorPost(t.Context(), authorID, postID), errRepoTestDB)
 }

@@ -26,6 +26,7 @@ type IdentityClient interface {
 }
 
 type MonetizationRepository interface {
+	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
 	GetSubscriptionAuthorByPayment(ctx context.Context, orderID uuid.UUID) (uuid.UUID, error)
 	CreateSubscriptionRenewalOrders(ctx context.Context, provider string, limit int) ([]dto.SubscriptionRenewal, error)
 	CreateDonationWithPayment(ctx context.Context, req dto.CreateDonationWithPayment) (*models.Donation, *models.PaymentOrder, error)
@@ -46,8 +47,8 @@ type MonetizationRepository interface {
 	GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error)
 
 	GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error)
-	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostDonationsCursor, limit int) ([]dto.PostStatistics, error)
-	GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostSubscribersCursor, limit int) ([]dto.PostStatistics, error)
+	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error)
+	GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error)
 	GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error)
 }
 

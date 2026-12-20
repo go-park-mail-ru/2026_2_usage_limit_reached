@@ -15,6 +15,7 @@ import (
 )
 
 type MonetizationUsecase interface {
+	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
 	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error)

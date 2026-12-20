@@ -56,13 +56,26 @@ type AuthorIncomeData struct {
 	Buckets []IncomeBucket
 }
 
+const (
+	PostStatisticsSortNew             = "new"
+	PostStatisticsSortOld             = "old"
+	PostStatisticsSortDonationsDesc   = "donations_desc"
+	PostStatisticsSortDonationsAsc    = "donations_asc"
+	PostStatisticsSortSubscribersDesc = "subscribers_desc"
+	PostStatisticsSortSubscribersAsc  = "subscribers_asc"
+	PostStatisticsSortViewsDesc       = "views_desc"
+	PostStatisticsSortViewsAsc        = "views_asc"
+	PostStatisticsSortLikesDesc       = "likes_desc"
+	PostStatisticsSortLikesAsc        = "likes_asc"
+)
+
 type PostStatisticsRequest struct {
 	AuthorID uuid.UUID
 	From     time.Time
 	To       time.Time
 	PostIDs  []uuid.UUID
 	Sort     string
-	Cursor   string
+	After    *PostStatisticsCursor
 }
 
 type PostStatistics struct {
@@ -72,16 +85,11 @@ type PostStatistics struct {
 }
 
 type PostStatisticsPage struct {
-	Items      []PostStatistics
-	NextCursor *string
+	Items   []PostStatistics
+	HasMore bool
 }
 
-type PostDonationsCursor struct {
-	AmountMinor int64     `json:"amount_minor"`
-	PostID      uuid.UUID `json:"post_id"`
-}
-
-type PostSubscribersCursor struct {
-	Count  int64     `json:"count"`
-	PostID uuid.UUID `json:"post_id"`
+type PostStatisticsCursor struct {
+	PostID uuid.UUID
+	Value  int64
 }

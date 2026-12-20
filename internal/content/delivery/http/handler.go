@@ -47,6 +47,7 @@ type ContentUsecase interface {
 	DeleteComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) error
 	CreateComment(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, req dto.CreateCommentRequest) (*dto.CommentResponse, error)
 
+	GetPostStatistics(ctx context.Context, userID *uuid.UUID, params dto.PostStatisticsParams) (*dto.PostStatisticsPage, error)
 	CreatePostView(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error
 }
 

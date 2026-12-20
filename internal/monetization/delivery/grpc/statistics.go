@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 func (h *Handler) GetAuthorIncome(ctx context.Context, req *monetizationpb.GetAuthorIncomeRequest) (*monetizationpb.GetAuthorIncomeResponse, error) {
@@ -49,9 +50,9 @@ func (h *Handler) GetPostStatistics(ctx context.Context, req *monetizationpb.Get
 
 	result := &dto.PostStatisticsPage{}
 	switch params.Sort {
-	case "donations_desc", "donations_asc":
+	case dto.PostStatisticsSortDonationsDesc, dto.PostStatisticsSortDonationsAsc:
 		result, err = h.monetization.GetPostStatisticsByDonations(ctx, params)
-	case "subscribers_desc", "subscribers_asc":
+	case dto.PostStatisticsSortSubscribersDesc, dto.PostStatisticsSortSubscribersAsc:
 		result, err = h.monetization.GetPostStatisticsBySubscribers(ctx, params)
 	default:
 		result.Items, err = h.monetization.GetPostStatisticsByIDs(ctx, params)
@@ -79,21 +80,30 @@ func (h *Handler) parsePostStatisticsRequest(ctx context.Context, req *monetizat
 		From:     req.GetFrom().AsTime(),
 		To:       req.GetTo().AsTime(),
 		Sort:     req.GetSortBy(),
-		Cursor:   req.GetCursor(),
 		PostIDs:  make([]uuid.UUID, 0, len(req.GetPostIds())),
 	}
 	if params.Sort == "" {
-		params.Sort = "donations_desc"
+		params.Sort = dto.PostStatisticsSortDonationsDesc
 	}
 
 	financial := false
 	switch params.Sort {
-	case "donations_desc", "donations_asc", "subscribers_desc", "subscribers_asc":
+	case dto.PostStatisticsSortDonationsDesc, dto.PostStatisticsSortDonationsAsc,
+		dto.PostStatisticsSortSubscribersDesc, dto.PostStatisticsSortSubscribersAsc:
 		financial = true
-	case "new", "old", "views_desc", "views_asc", "likes_desc", "likes_asc":
-		params.Cursor = "" // курсор здесь нужен только для сортировки по донатам/подписчикам
+	case dto.PostStatisticsSortNew, dto.PostStatisticsSortOld,
+		dto.PostStatisticsSortViewsDesc, dto.PostStatisticsSortViewsAsc,
+		dto.PostStatisticsSortLikesDesc, dto.PostStatisticsSortLikesAsc:
 	default:
 		return params, false, status.Error(codes.InvalidArgument, "invalid sort")
+	}
+
+	if after := req.GetAfter(); financial && after != nil {
+		postID, err := uuid.Parse(after.PostId)
+		if err != nil || postID == uuid.Nil || after.Value < 0 {
+			return params, false, status.Error(codes.InvalidArgument, "invalid post statistics cursor")
+		}
+		params.After = &dto.PostStatisticsCursor{PostID: postID, Value: after.Value}
 	}
 
 	seen := make(map[uuid.UUID]struct{}, len(req.GetPostIds()))
@@ -112,4 +122,19 @@ func (h *Handler) parsePostStatisticsRequest(ctx context.Context, req *monetizat
 		}
 	}
 	return params, financial, nil
+}
+
+func (h *Handler) RegisterAuthorPost(ctx context.Context, req *monetizationpb.RegisterAuthorPostRequest) (*emptypb.Empty, error) {
+	authorID, err := uuid.Parse(req.GetAuthorId())
+	if err != nil || authorID == uuid.Nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid author_id")
+	}
+	postID, err := uuid.Parse(req.GetPostId())
+	if err != nil || postID == uuid.Nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid post_id")
+	}
+	if err := h.monetization.RegisterAuthorPost(ctx, authorID, postID); err != nil {
+		return nil, h.toStatus(ctx, "register author post", err)
+	}
+	return &emptypb.Empty{}, nil
 }

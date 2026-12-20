@@ -9,6 +9,7 @@ package monetizationpb
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 	reflect "reflect"
 	sync "sync"
 )
@@ -19,6 +20,61 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type RegisterAuthorPostRequest struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	AuthorId string `protobuf:"bytes,1,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`
+	PostId   string `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+}
+
+func (x *RegisterAuthorPostRequest) Reset() {
+	*x = RegisterAuthorPostRequest{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *RegisterAuthorPostRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterAuthorPostRequest) ProtoMessage() {}
+
+func (x *RegisterAuthorPostRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterAuthorPostRequest.ProtoReflect.Descriptor instead.
+func (*RegisterAuthorPostRequest) Descriptor() ([]byte, []int) {
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *RegisterAuthorPostRequest) GetAuthorId() string {
+	if x != nil {
+		return x.AuthorId
+	}
+	return ""
+}
+
+func (x *RegisterAuthorPostRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
 
 type ListAccessibleTiersRequest struct {
 	state         protoimpl.MessageState
@@ -31,7 +87,7 @@ type ListAccessibleTiersRequest struct {
 func (x *ListAccessibleTiersRequest) Reset() {
 	*x = ListAccessibleTiersRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[1]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -44,7 +100,7 @@ func (x *ListAccessibleTiersRequest) String() string {
 func (*ListAccessibleTiersRequest) ProtoMessage() {}
 
 func (x *ListAccessibleTiersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[1]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +113,7 @@ func (x *ListAccessibleTiersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccessibleTiersRequest.ProtoReflect.Descriptor instead.
 func (*ListAccessibleTiersRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{0}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListAccessibleTiersRequest) GetViewerId() string {
@@ -78,7 +134,7 @@ type ListAccessibleTiersResponse struct {
 func (x *ListAccessibleTiersResponse) Reset() {
 	*x = ListAccessibleTiersResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[1]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[2]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -91,7 +147,7 @@ func (x *ListAccessibleTiersResponse) String() string {
 func (*ListAccessibleTiersResponse) ProtoMessage() {}
 
 func (x *ListAccessibleTiersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[1]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[2]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -104,7 +160,7 @@ func (x *ListAccessibleTiersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccessibleTiersResponse.ProtoReflect.Descriptor instead.
 func (*ListAccessibleTiersResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{1}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListAccessibleTiersResponse) GetTierIds() []string {
@@ -129,7 +185,7 @@ type CheckAccessRequest struct {
 func (x *CheckAccessRequest) Reset() {
 	*x = CheckAccessRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[2]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[3]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -142,7 +198,7 @@ func (x *CheckAccessRequest) String() string {
 func (*CheckAccessRequest) ProtoMessage() {}
 
 func (x *CheckAccessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[2]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[3]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -155,7 +211,7 @@ func (x *CheckAccessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckAccessRequest.ProtoReflect.Descriptor instead.
 func (*CheckAccessRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{2}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CheckAccessRequest) GetViewerId() string {
@@ -192,7 +248,7 @@ type AccessQuery struct {
 func (x *AccessQuery) Reset() {
 	*x = AccessQuery{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[3]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[4]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -205,7 +261,7 @@ func (x *AccessQuery) String() string {
 func (*AccessQuery) ProtoMessage() {}
 
 func (x *AccessQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[3]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[4]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -218,7 +274,7 @@ func (x *AccessQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessQuery.ProtoReflect.Descriptor instead.
 func (*AccessQuery) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{3}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AccessQuery) GetPostId() string {
@@ -253,7 +309,7 @@ type CheckAccessResponse struct {
 func (x *CheckAccessResponse) Reset() {
 	*x = CheckAccessResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[4]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[5]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -266,7 +322,7 @@ func (x *CheckAccessResponse) String() string {
 func (*CheckAccessResponse) ProtoMessage() {}
 
 func (x *CheckAccessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[4]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[5]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -279,7 +335,7 @@ func (x *CheckAccessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckAccessResponse.ProtoReflect.Descriptor instead.
 func (*CheckAccessResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{4}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CheckAccessResponse) GetDecisions() []*AccessDecision {
@@ -303,7 +359,7 @@ type AccessDecision struct {
 func (x *AccessDecision) Reset() {
 	*x = AccessDecision{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[5]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[6]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -316,7 +372,7 @@ func (x *AccessDecision) String() string {
 func (*AccessDecision) ProtoMessage() {}
 
 func (x *AccessDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[5]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[6]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +385,7 @@ func (x *AccessDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessDecision.ProtoReflect.Descriptor instead.
 func (*AccessDecision) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{5}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AccessDecision) GetPostId() string {
@@ -367,7 +423,7 @@ type TierRef struct {
 func (x *TierRef) Reset() {
 	*x = TierRef{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[6]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[7]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -380,7 +436,7 @@ func (x *TierRef) String() string {
 func (*TierRef) ProtoMessage() {}
 
 func (x *TierRef) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[6]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[7]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -393,7 +449,7 @@ func (x *TierRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TierRef.ProtoReflect.Descriptor instead.
 func (*TierRef) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{6}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TierRef) GetId() string {
@@ -432,7 +488,7 @@ type AccessRestriction struct {
 func (x *AccessRestriction) Reset() {
 	*x = AccessRestriction{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[7]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[8]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -445,7 +501,7 @@ func (x *AccessRestriction) String() string {
 func (*AccessRestriction) ProtoMessage() {}
 
 func (x *AccessRestriction) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[7]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[8]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -458,7 +514,7 @@ func (x *AccessRestriction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessRestriction.ProtoReflect.Descriptor instead.
 func (*AccessRestriction) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{7}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AccessRestriction) GetReason() string {
@@ -508,7 +564,7 @@ type ValidateTiersRequest struct {
 func (x *ValidateTiersRequest) Reset() {
 	*x = ValidateTiersRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[8]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[9]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -521,7 +577,7 @@ func (x *ValidateTiersRequest) String() string {
 func (*ValidateTiersRequest) ProtoMessage() {}
 
 func (x *ValidateTiersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[8]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[9]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -534,7 +590,7 @@ func (x *ValidateTiersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTiersRequest.ProtoReflect.Descriptor instead.
 func (*ValidateTiersRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{8}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ValidateTiersRequest) GetAuthorId() string {
@@ -562,7 +618,7 @@ type ValidateTiersResponse struct {
 func (x *ValidateTiersResponse) Reset() {
 	*x = ValidateTiersResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[9]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[10]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -575,7 +631,7 @@ func (x *ValidateTiersResponse) String() string {
 func (*ValidateTiersResponse) ProtoMessage() {}
 
 func (x *ValidateTiersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[9]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[10]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -588,7 +644,7 @@ func (x *ValidateTiersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTiersResponse.ProtoReflect.Descriptor instead.
 func (*ValidateTiersResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{9}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ValidateTiersResponse) GetTiers() []*TierValidation {
@@ -612,7 +668,7 @@ type TierValidation struct {
 func (x *TierValidation) Reset() {
 	*x = TierValidation{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_monetization_proto_msgTypes[10]
+		mi := &file_monetization_v1_monetization_proto_msgTypes[11]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -625,7 +681,7 @@ func (x *TierValidation) String() string {
 func (*TierValidation) ProtoMessage() {}
 
 func (x *TierValidation) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[10]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[11]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -638,7 +694,7 @@ func (x *TierValidation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TierValidation.ProtoReflect.Descriptor instead.
 func (*TierValidation) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{10}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TierValidation) GetTierId() string {
@@ -668,9 +724,16 @@ var file_monetization_v1_monetization_proto_rawDesc = []byte{
 	0x0a, 0x22, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2f, 0x76,
 	0x31, 0x2f, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x70,
 	0x72, 0x6f, 0x74, 0x6f, 0x12, 0x0f, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69,
-	0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x1a, 0x20, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74,
-	0x69, 0x6f, 0x6e, 0x2f, 0x76, 0x31, 0x2f, 0x73, 0x74, 0x61, 0x74, 0x69, 0x73, 0x74, 0x69, 0x63,
-	0x73, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x22, 0x39, 0x0a, 0x1a, 0x4c, 0x69, 0x73, 0x74, 0x41,
+	0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x1a, 0x1b, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2f, 0x70, 0x72,
+	0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2f, 0x65, 0x6d, 0x70, 0x74, 0x79, 0x2e, 0x70, 0x72, 0x6f,
+	0x74, 0x6f, 0x1a, 0x20, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e,
+	0x2f, 0x76, 0x31, 0x2f, 0x73, 0x74, 0x61, 0x74, 0x69, 0x73, 0x74, 0x69, 0x63, 0x73, 0x2e, 0x70,
+	0x72, 0x6f, 0x74, 0x6f, 0x22, 0x51, 0x0a, 0x19, 0x52, 0x65, 0x67, 0x69, 0x73, 0x74, 0x65, 0x72,
+	0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x50, 0x6f, 0x73, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73,
+	0x74, 0x12, 0x1b, 0x0a, 0x09, 0x61, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x5f, 0x69, 0x64, 0x18, 0x01,
+	0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x61, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x49, 0x64, 0x12, 0x17,
+	0x0a, 0x07, 0x70, 0x6f, 0x73, 0x74, 0x5f, 0x69, 0x64, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52,
+	0x06, 0x70, 0x6f, 0x73, 0x74, 0x49, 0x64, 0x22, 0x39, 0x0a, 0x1a, 0x4c, 0x69, 0x73, 0x74, 0x41,
 	0x63, 0x63, 0x65, 0x73, 0x73, 0x69, 0x62, 0x6c, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x52, 0x65,
 	0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x1b, 0x0a, 0x09, 0x76, 0x69, 0x65, 0x77, 0x65, 0x72, 0x5f,
 	0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x76, 0x69, 0x65, 0x77, 0x65, 0x72,
@@ -750,46 +813,52 @@ var file_monetization_v1_monetization_proto_rawDesc = []byte{
 	0x72, 0x18, 0x02, 0x20, 0x01, 0x28, 0x08, 0x52, 0x0f, 0x62, 0x65, 0x6c, 0x6f, 0x6e, 0x67, 0x73,
 	0x54, 0x6f, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x12, 0x16, 0x0a, 0x06, 0x73, 0x74, 0x61, 0x74,
 	0x75, 0x73, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73,
-	0x32, 0x93, 0x04, 0x0a, 0x13, 0x4d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f,
-	0x6e, 0x53, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x12, 0x64, 0x0a, 0x0f, 0x47, 0x65, 0x74, 0x41,
-	0x75, 0x74, 0x68, 0x6f, 0x72, 0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x12, 0x27, 0x2e, 0x6d, 0x6f,
-	0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x47, 0x65,
-	0x74, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x52, 0x65, 0x71,
-	0x75, 0x65, 0x73, 0x74, 0x1a, 0x28, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74,
-	0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x47, 0x65, 0x74, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72,
-	0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x6a,
-	0x0a, 0x11, 0x47, 0x65, 0x74, 0x50, 0x6f, 0x73, 0x74, 0x53, 0x74, 0x61, 0x74, 0x69, 0x73, 0x74,
-	0x69, 0x63, 0x73, 0x12, 0x29, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69,
-	0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x47, 0x65, 0x74, 0x50, 0x6f, 0x73, 0x74, 0x53, 0x74, 0x61,
-	0x74, 0x69, 0x73, 0x74, 0x69, 0x63, 0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x2a,
+	0x32, 0xed, 0x04, 0x0a, 0x13, 0x4d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f,
+	0x6e, 0x53, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x12, 0x58, 0x0a, 0x12, 0x52, 0x65, 0x67, 0x69,
+	0x73, 0x74, 0x65, 0x72, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x50, 0x6f, 0x73, 0x74, 0x12, 0x2a,
 	0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31,
-	0x2e, 0x47, 0x65, 0x74, 0x50, 0x6f, 0x73, 0x74, 0x53, 0x74, 0x61, 0x74, 0x69, 0x73, 0x74, 0x69,
-	0x63, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x58, 0x0a, 0x0b, 0x43, 0x68,
-	0x65, 0x63, 0x6b, 0x41, 0x63, 0x63, 0x65, 0x73, 0x73, 0x12, 0x23, 0x2e, 0x6d, 0x6f, 0x6e, 0x65,
-	0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x43, 0x68, 0x65, 0x63,
-	0x6b, 0x41, 0x63, 0x63, 0x65, 0x73, 0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x24,
+	0x2e, 0x52, 0x65, 0x67, 0x69, 0x73, 0x74, 0x65, 0x72, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x50,
+	0x6f, 0x73, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x16, 0x2e, 0x67, 0x6f, 0x6f,
+	0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x45, 0x6d, 0x70,
+	0x74, 0x79, 0x12, 0x64, 0x0a, 0x0f, 0x47, 0x65, 0x74, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x49,
+	0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x12, 0x27, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61,
+	0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x47, 0x65, 0x74, 0x41, 0x75, 0x74, 0x68, 0x6f,
+	0x72, 0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x28,
 	0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31,
-	0x2e, 0x43, 0x68, 0x65, 0x63, 0x6b, 0x41, 0x63, 0x63, 0x65, 0x73, 0x73, 0x52, 0x65, 0x73, 0x70,
-	0x6f, 0x6e, 0x73, 0x65, 0x12, 0x5e, 0x0a, 0x0d, 0x56, 0x61, 0x6c, 0x69, 0x64, 0x61, 0x74, 0x65,
-	0x54, 0x69, 0x65, 0x72, 0x73, 0x12, 0x25, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61,
-	0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x56, 0x61, 0x6c, 0x69, 0x64, 0x61, 0x74, 0x65,
-	0x54, 0x69, 0x65, 0x72, 0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x26, 0x2e, 0x6d,
-	0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x56,
-	0x61, 0x6c, 0x69, 0x64, 0x61, 0x74, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x52, 0x65, 0x73, 0x70,
-	0x6f, 0x6e, 0x73, 0x65, 0x12, 0x70, 0x0a, 0x13, 0x4c, 0x69, 0x73, 0x74, 0x41, 0x63, 0x63, 0x65,
-	0x73, 0x73, 0x69, 0x62, 0x6c, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x12, 0x2b, 0x2e, 0x6d, 0x6f,
-	0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x4c, 0x69,
-	0x73, 0x74, 0x41, 0x63, 0x63, 0x65, 0x73, 0x73, 0x69, 0x62, 0x6c, 0x65, 0x54, 0x69, 0x65, 0x72,
-	0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x2c, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74,
-	0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x4c, 0x69, 0x73, 0x74, 0x41,
-	0x63, 0x63, 0x65, 0x73, 0x73, 0x69, 0x62, 0x6c, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x52, 0x65,
-	0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x42, 0x60, 0x5a, 0x5e, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62,
-	0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x67, 0x6f, 0x2d, 0x70, 0x61, 0x72, 0x6b, 0x2d, 0x6d, 0x61, 0x69,
-	0x6c, 0x2d, 0x72, 0x75, 0x2f, 0x32, 0x30, 0x32, 0x36, 0x5f, 0x32, 0x5f, 0x75, 0x73, 0x61, 0x67,
-	0x65, 0x5f, 0x6c, 0x69, 0x6d, 0x69, 0x74, 0x5f, 0x72, 0x65, 0x61, 0x63, 0x68, 0x65, 0x64, 0x2f,
-	0x70, 0x6b, 0x67, 0x2f, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x2f, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69,
-	0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2f, 0x76, 0x31, 0x3b, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69,
-	0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x70, 0x62, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
+	0x2e, 0x47, 0x65, 0x74, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65,
+	0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x6a, 0x0a, 0x11, 0x47, 0x65, 0x74, 0x50,
+	0x6f, 0x73, 0x74, 0x53, 0x74, 0x61, 0x74, 0x69, 0x73, 0x74, 0x69, 0x63, 0x73, 0x12, 0x29, 0x2e,
+	0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e,
+	0x47, 0x65, 0x74, 0x50, 0x6f, 0x73, 0x74, 0x53, 0x74, 0x61, 0x74, 0x69, 0x73, 0x74, 0x69, 0x63,
+	0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x2a, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74,
+	0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x47, 0x65, 0x74, 0x50, 0x6f,
+	0x73, 0x74, 0x53, 0x74, 0x61, 0x74, 0x69, 0x73, 0x74, 0x69, 0x63, 0x73, 0x52, 0x65, 0x73, 0x70,
+	0x6f, 0x6e, 0x73, 0x65, 0x12, 0x58, 0x0a, 0x0b, 0x43, 0x68, 0x65, 0x63, 0x6b, 0x41, 0x63, 0x63,
+	0x65, 0x73, 0x73, 0x12, 0x23, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69,
+	0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x43, 0x68, 0x65, 0x63, 0x6b, 0x41, 0x63, 0x63, 0x65, 0x73,
+	0x73, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x24, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74,
+	0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x43, 0x68, 0x65, 0x63, 0x6b,
+	0x41, 0x63, 0x63, 0x65, 0x73, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x5e,
+	0x0a, 0x0d, 0x56, 0x61, 0x6c, 0x69, 0x64, 0x61, 0x74, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x12,
+	0x25, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76,
+	0x31, 0x2e, 0x56, 0x61, 0x6c, 0x69, 0x64, 0x61, 0x74, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x52,
+	0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x1a, 0x26, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a,
+	0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x56, 0x61, 0x6c, 0x69, 0x64, 0x61, 0x74,
+	0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x70,
+	0x0a, 0x13, 0x4c, 0x69, 0x73, 0x74, 0x41, 0x63, 0x63, 0x65, 0x73, 0x73, 0x69, 0x62, 0x6c, 0x65,
+	0x54, 0x69, 0x65, 0x72, 0x73, 0x12, 0x2b, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61,
+	0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x4c, 0x69, 0x73, 0x74, 0x41, 0x63, 0x63, 0x65,
+	0x73, 0x73, 0x69, 0x62, 0x6c, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x52, 0x65, 0x71, 0x75, 0x65,
+	0x73, 0x74, 0x1a, 0x2c, 0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f,
+	0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x4c, 0x69, 0x73, 0x74, 0x41, 0x63, 0x63, 0x65, 0x73, 0x73, 0x69,
+	0x62, 0x6c, 0x65, 0x54, 0x69, 0x65, 0x72, 0x73, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65,
+	0x42, 0x60, 0x5a, 0x5e, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x67,
+	0x6f, 0x2d, 0x70, 0x61, 0x72, 0x6b, 0x2d, 0x6d, 0x61, 0x69, 0x6c, 0x2d, 0x72, 0x75, 0x2f, 0x32,
+	0x30, 0x32, 0x36, 0x5f, 0x32, 0x5f, 0x75, 0x73, 0x61, 0x67, 0x65, 0x5f, 0x6c, 0x69, 0x6d, 0x69,
+	0x74, 0x5f, 0x72, 0x65, 0x61, 0x63, 0x68, 0x65, 0x64, 0x2f, 0x70, 0x6b, 0x67, 0x2f, 0x70, 0x72,
+	0x6f, 0x74, 0x6f, 0x2f, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e,
+	0x2f, 0x76, 0x31, 0x3b, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e,
+	0x70, 0x62, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
@@ -804,43 +873,47 @@ func file_monetization_v1_monetization_proto_rawDescGZIP() []byte {
 	return file_monetization_v1_monetization_proto_rawDescData
 }
 
-var file_monetization_v1_monetization_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_monetization_v1_monetization_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_monetization_v1_monetization_proto_goTypes = []interface{}{
-	(*ListAccessibleTiersRequest)(nil),  // 0: monetization.v1.ListAccessibleTiersRequest
-	(*ListAccessibleTiersResponse)(nil), // 1: monetization.v1.ListAccessibleTiersResponse
-	(*CheckAccessRequest)(nil),          // 2: monetization.v1.CheckAccessRequest
-	(*AccessQuery)(nil),                 // 3: monetization.v1.AccessQuery
-	(*CheckAccessResponse)(nil),         // 4: monetization.v1.CheckAccessResponse
-	(*AccessDecision)(nil),              // 5: monetization.v1.AccessDecision
-	(*TierRef)(nil),                     // 6: monetization.v1.TierRef
-	(*AccessRestriction)(nil),           // 7: monetization.v1.AccessRestriction
-	(*ValidateTiersRequest)(nil),        // 8: monetization.v1.ValidateTiersRequest
-	(*ValidateTiersResponse)(nil),       // 9: monetization.v1.ValidateTiersResponse
-	(*TierValidation)(nil),              // 10: monetization.v1.TierValidation
-	(*GetAuthorIncomeRequest)(nil),      // 11: monetization.v1.GetAuthorIncomeRequest
-	(*GetPostStatisticsRequest)(nil),    // 12: monetization.v1.GetPostStatisticsRequest
-	(*GetAuthorIncomeResponse)(nil),     // 13: monetization.v1.GetAuthorIncomeResponse
-	(*GetPostStatisticsResponse)(nil),   // 14: monetization.v1.GetPostStatisticsResponse
+	(*RegisterAuthorPostRequest)(nil),   // 0: monetization.v1.RegisterAuthorPostRequest
+	(*ListAccessibleTiersRequest)(nil),  // 1: monetization.v1.ListAccessibleTiersRequest
+	(*ListAccessibleTiersResponse)(nil), // 2: monetization.v1.ListAccessibleTiersResponse
+	(*CheckAccessRequest)(nil),          // 3: monetization.v1.CheckAccessRequest
+	(*AccessQuery)(nil),                 // 4: monetization.v1.AccessQuery
+	(*CheckAccessResponse)(nil),         // 5: monetization.v1.CheckAccessResponse
+	(*AccessDecision)(nil),              // 6: monetization.v1.AccessDecision
+	(*TierRef)(nil),                     // 7: monetization.v1.TierRef
+	(*AccessRestriction)(nil),           // 8: monetization.v1.AccessRestriction
+	(*ValidateTiersRequest)(nil),        // 9: monetization.v1.ValidateTiersRequest
+	(*ValidateTiersResponse)(nil),       // 10: monetization.v1.ValidateTiersResponse
+	(*TierValidation)(nil),              // 11: monetization.v1.TierValidation
+	(*GetAuthorIncomeRequest)(nil),      // 12: monetization.v1.GetAuthorIncomeRequest
+	(*GetPostStatisticsRequest)(nil),    // 13: monetization.v1.GetPostStatisticsRequest
+	(*emptypb.Empty)(nil),               // 14: google.protobuf.Empty
+	(*GetAuthorIncomeResponse)(nil),     // 15: monetization.v1.GetAuthorIncomeResponse
+	(*GetPostStatisticsResponse)(nil),   // 16: monetization.v1.GetPostStatisticsResponse
 }
 var file_monetization_v1_monetization_proto_depIdxs = []int32{
-	3,  // 0: monetization.v1.CheckAccessRequest.queries:type_name -> monetization.v1.AccessQuery
-	5,  // 1: monetization.v1.CheckAccessResponse.decisions:type_name -> monetization.v1.AccessDecision
-	7,  // 2: monetization.v1.AccessDecision.restriction:type_name -> monetization.v1.AccessRestriction
-	6,  // 3: monetization.v1.AccessRestriction.required_tier:type_name -> monetization.v1.TierRef
-	6,  // 4: monetization.v1.AccessRestriction.current_tier:type_name -> monetization.v1.TierRef
-	10, // 5: monetization.v1.ValidateTiersResponse.tiers:type_name -> monetization.v1.TierValidation
-	11, // 6: monetization.v1.MonetizationService.GetAuthorIncome:input_type -> monetization.v1.GetAuthorIncomeRequest
-	12, // 7: monetization.v1.MonetizationService.GetPostStatistics:input_type -> monetization.v1.GetPostStatisticsRequest
-	2,  // 8: monetization.v1.MonetizationService.CheckAccess:input_type -> monetization.v1.CheckAccessRequest
-	8,  // 9: monetization.v1.MonetizationService.ValidateTiers:input_type -> monetization.v1.ValidateTiersRequest
-	0,  // 10: monetization.v1.MonetizationService.ListAccessibleTiers:input_type -> monetization.v1.ListAccessibleTiersRequest
-	13, // 11: monetization.v1.MonetizationService.GetAuthorIncome:output_type -> monetization.v1.GetAuthorIncomeResponse
-	14, // 12: monetization.v1.MonetizationService.GetPostStatistics:output_type -> monetization.v1.GetPostStatisticsResponse
-	4,  // 13: monetization.v1.MonetizationService.CheckAccess:output_type -> monetization.v1.CheckAccessResponse
-	9,  // 14: monetization.v1.MonetizationService.ValidateTiers:output_type -> monetization.v1.ValidateTiersResponse
-	1,  // 15: monetization.v1.MonetizationService.ListAccessibleTiers:output_type -> monetization.v1.ListAccessibleTiersResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
+	4,  // 0: monetization.v1.CheckAccessRequest.queries:type_name -> monetization.v1.AccessQuery
+	6,  // 1: monetization.v1.CheckAccessResponse.decisions:type_name -> monetization.v1.AccessDecision
+	8,  // 2: monetization.v1.AccessDecision.restriction:type_name -> monetization.v1.AccessRestriction
+	7,  // 3: monetization.v1.AccessRestriction.required_tier:type_name -> monetization.v1.TierRef
+	7,  // 4: monetization.v1.AccessRestriction.current_tier:type_name -> monetization.v1.TierRef
+	11, // 5: monetization.v1.ValidateTiersResponse.tiers:type_name -> monetization.v1.TierValidation
+	0,  // 6: monetization.v1.MonetizationService.RegisterAuthorPost:input_type -> monetization.v1.RegisterAuthorPostRequest
+	12, // 7: monetization.v1.MonetizationService.GetAuthorIncome:input_type -> monetization.v1.GetAuthorIncomeRequest
+	13, // 8: monetization.v1.MonetizationService.GetPostStatistics:input_type -> monetization.v1.GetPostStatisticsRequest
+	3,  // 9: monetization.v1.MonetizationService.CheckAccess:input_type -> monetization.v1.CheckAccessRequest
+	9,  // 10: monetization.v1.MonetizationService.ValidateTiers:input_type -> monetization.v1.ValidateTiersRequest
+	1,  // 11: monetization.v1.MonetizationService.ListAccessibleTiers:input_type -> monetization.v1.ListAccessibleTiersRequest
+	14, // 12: monetization.v1.MonetizationService.RegisterAuthorPost:output_type -> google.protobuf.Empty
+	15, // 13: monetization.v1.MonetizationService.GetAuthorIncome:output_type -> monetization.v1.GetAuthorIncomeResponse
+	16, // 14: monetization.v1.MonetizationService.GetPostStatistics:output_type -> monetization.v1.GetPostStatisticsResponse
+	5,  // 15: monetization.v1.MonetizationService.CheckAccess:output_type -> monetization.v1.CheckAccessResponse
+	10, // 16: monetization.v1.MonetizationService.ValidateTiers:output_type -> monetization.v1.ValidateTiersResponse
+	2,  // 17: monetization.v1.MonetizationService.ListAccessibleTiers:output_type -> monetization.v1.ListAccessibleTiersResponse
+	12, // [12:18] is the sub-list for method output_type
+	6,  // [6:12] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name
@@ -854,7 +927,7 @@ func file_monetization_v1_monetization_proto_init() {
 	file_monetization_v1_statistics_proto_init()
 	if !protoimpl.UnsafeEnabled {
 		file_monetization_v1_monetization_proto_msgTypes[0].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ListAccessibleTiersRequest); i {
+			switch v := v.(*RegisterAuthorPostRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -866,7 +939,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[1].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ListAccessibleTiersResponse); i {
+			switch v := v.(*ListAccessibleTiersRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -878,7 +951,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[2].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*CheckAccessRequest); i {
+			switch v := v.(*ListAccessibleTiersResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -890,7 +963,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[3].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*AccessQuery); i {
+			switch v := v.(*CheckAccessRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -902,7 +975,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[4].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*CheckAccessResponse); i {
+			switch v := v.(*AccessQuery); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -914,7 +987,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[5].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*AccessDecision); i {
+			switch v := v.(*CheckAccessResponse); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -926,7 +999,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[6].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*TierRef); i {
+			switch v := v.(*AccessDecision); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -938,7 +1011,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[7].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*AccessRestriction); i {
+			switch v := v.(*TierRef); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -950,7 +1023,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[8].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ValidateTiersRequest); i {
+			switch v := v.(*AccessRestriction); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -962,7 +1035,7 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[9].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ValidateTiersResponse); i {
+			switch v := v.(*ValidateTiersRequest); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -974,6 +1047,18 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 		file_monetization_v1_monetization_proto_msgTypes[10].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*ValidateTiersResponse); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_monetization_v1_monetization_proto_msgTypes[11].Exporter = func(v interface{}, i int) interface{} {
 			switch v := v.(*TierValidation); i {
 			case 0:
 				return &v.state
@@ -986,15 +1071,15 @@ func file_monetization_v1_monetization_proto_init() {
 			}
 		}
 	}
-	file_monetization_v1_monetization_proto_msgTypes[2].OneofWrappers = []interface{}{}
-	file_monetization_v1_monetization_proto_msgTypes[7].OneofWrappers = []interface{}{}
+	file_monetization_v1_monetization_proto_msgTypes[3].OneofWrappers = []interface{}{}
+	file_monetization_v1_monetization_proto_msgTypes[8].OneofWrappers = []interface{}{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_monetization_v1_monetization_proto_rawDesc,
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

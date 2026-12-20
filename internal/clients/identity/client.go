@@ -104,6 +104,10 @@ func (c *Client) GetUserByUsername(ctx context.Context, username string) (*ident
 		AvatarURL: resp.GetAvatarUrl(),
 		Status:    resp.GetStatus(),
 	}
+	if created := resp.GetAuthorCreatedAt(); created != nil {
+		t := created.AsTime()
+		info.AuthorCreatedAt = &t
+	}
 	if created := resp.GetCreatedAt(); created != nil {
 		c := created.AsTime()
 		info.CreatedAt = &c
@@ -154,13 +158,20 @@ func (c *Client) GetUsers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*
 			}
 		}
 
+		var authorCreatedAt *time.Time
+		if timestamp := user.GetAuthorCreatedAt(); timestamp != nil {
+			t := timestamp.AsTime()
+			authorCreatedAt = &t
+		}
+
 		result[id] = &identitycontracts.UserInfo{
-			ID:        id,
-			Username:  user.GetUsername(),
-			Nickname:  user.GetNickname(),
-			AvatarURL: user.GetAvatarUrl(),
-			CreatedAt: createdAt,
-			Status:    user.GetStatus(),
+			AuthorCreatedAt: authorCreatedAt,
+			ID:              id,
+			Username:        user.GetUsername(),
+			Nickname:        user.GetNickname(),
+			AvatarURL:       user.GetAvatarUrl(),
+			CreatedAt:       createdAt,
+			Status:          user.GetStatus(),
 		}
 	}
 

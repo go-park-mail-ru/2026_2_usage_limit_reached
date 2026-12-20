@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/google/uuid"
 )
 
@@ -137,60 +135,27 @@ func incomeGroupBounds(start, to time.Time, groupBy string) (time.Time, string) 
 
 const limit = 20
 
+func newPostStatisticsPage(items []dto.PostStatistics) *dto.PostStatisticsPage {
+	return &dto.PostStatisticsPage{
+		Items:   items[:min(len(items), limit)],
+		HasMore: len(items) > limit,
+	}
+}
+
 func (uc *MonetizationUsecase) GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error) {
-	codec := cursor.Codec[dto.PostDonationsCursor]{
-		Kind: cursor.CursorType("post_statistics_" + req.Sort),
-		Valid: func(c *dto.PostDonationsCursor) bool {
-			return c.AmountMinor > 0 && c.PostID != uuid.Nil
-		},
-	}
-
-	after, err := codec.Decode(req.Cursor)
-	if err != nil {
-		return nil, fmt.Errorf("invalid post donations cursor: %w", ErrValidation)
-	}
-
-	items, err := uc.repo.GetPostStatisticsByDonations(ctx, req, after, limit+1)
+	items, err := uc.repo.GetPostStatisticsByDonations(ctx, req, limit+1)
 	if err != nil {
 		return nil, mapRepoError("get post statistics by donations", err)
 	}
-	page := feed.Paginate(items, limit, func(item dto.PostStatistics) dto.PostDonationsCursor {
-		return dto.PostDonationsCursor{AmountMinor: *item.DonationsMinor, PostID: item.PostID}
-	})
-	next, err := codec.Encode(page.Next)
-
-	if err != nil {
-		return nil, fmt.Errorf("encode post donations cursor: %w", err)
-	}
-	return &dto.PostStatisticsPage{Items: page.Items, NextCursor: next}, nil
+	return newPostStatisticsPage(items), nil
 }
 
 func (uc *MonetizationUsecase) GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error) {
-	codec := cursor.Codec[dto.PostSubscribersCursor]{
-		Kind: cursor.CursorType("post_statistics_" + req.Sort),
-		Valid: func(c *dto.PostSubscribersCursor) bool {
-			return c.Count > 0 && c.PostID != uuid.Nil
-		},
-	}
-
-	after, err := codec.Decode(req.Cursor)
-	if err != nil {
-		return nil, fmt.Errorf("invalid post subscribers cursor: %w", ErrValidation)
-	}
-
-	items, err := uc.repo.GetPostStatisticsBySubscribers(ctx, req, after, limit+1)
+	items, err := uc.repo.GetPostStatisticsBySubscribers(ctx, req, limit+1)
 	if err != nil {
 		return nil, mapRepoError("get post statistics by subscribers", err)
 	}
-	page := feed.Paginate(items, limit, func(item dto.PostStatistics) dto.PostSubscribersCursor {
-		return dto.PostSubscribersCursor{Count: *item.NewSubscribersCount, PostID: item.PostID}
-	})
-	next, err := codec.Encode(page.Next)
-
-	if err != nil {
-		return nil, fmt.Errorf("encode post subscribers cursor: %w", err)
-	}
-	return &dto.PostStatisticsPage{Items: page.Items, NextCursor: next}, nil
+	return newPostStatisticsPage(items), nil
 }
 
 func (uc *MonetizationUsecase) GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error) {
@@ -199,4 +164,11 @@ func (uc *MonetizationUsecase) GetPostStatisticsByIDs(ctx context.Context, req d
 		return nil, mapRepoError("get post statistics by ids", err)
 	}
 	return statistics, nil
+}
+
+func (uc *MonetizationUsecase) RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error {
+	if err := uc.repo.RegisterAuthorPost(ctx, authorID, postID); err != nil {
+		return mapRepoError("register author post", err)
+	}
+	return nil
 }

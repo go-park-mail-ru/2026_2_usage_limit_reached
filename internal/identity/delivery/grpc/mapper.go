@@ -27,6 +27,10 @@ func newUserInfo(user *dto.UserInfo) *identitypb.UserInfo {
 		info.CreatedAt = timestamppb.New(user.CreatedAt)
 	}
 
+	if user.AuthorCreatedAt != nil {
+		info.AuthorCreatedAt = timestamppb.New(*user.AuthorCreatedAt)
+	}
+
 	return info
 }
 

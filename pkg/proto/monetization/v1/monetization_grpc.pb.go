@@ -7,6 +7,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -18,6 +19,7 @@ const _ = grpc.SupportPackageIsVersion7
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type MonetizationServiceClient interface {
+	RegisterAuthorPost(ctx context.Context, in *RegisterAuthorPostRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	GetAuthorIncome(ctx context.Context, in *GetAuthorIncomeRequest, opts ...grpc.CallOption) (*GetAuthorIncomeResponse, error)
 	GetPostStatistics(ctx context.Context, in *GetPostStatisticsRequest, opts ...grpc.CallOption) (*GetPostStatisticsResponse, error)
 	CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
@@ -31,6 +33,15 @@ type monetizationServiceClient struct {
 
 func NewMonetizationServiceClient(cc grpc.ClientConnInterface) MonetizationServiceClient {
 	return &monetizationServiceClient{cc}
+}
+
+func (c *monetizationServiceClient) RegisterAuthorPost(ctx context.Context, in *RegisterAuthorPostRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, "/monetization.v1.MonetizationService/RegisterAuthorPost", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *monetizationServiceClient) GetAuthorIncome(ctx context.Context, in *GetAuthorIncomeRequest, opts ...grpc.CallOption) (*GetAuthorIncomeResponse, error) {
@@ -82,6 +93,7 @@ func (c *monetizationServiceClient) ListAccessibleTiers(ctx context.Context, in 
 // All implementations must embed UnimplementedMonetizationServiceServer
 // for forward compatibility
 type MonetizationServiceServer interface {
+	RegisterAuthorPost(context.Context, *RegisterAuthorPostRequest) (*emptypb.Empty, error)
 	GetAuthorIncome(context.Context, *GetAuthorIncomeRequest) (*GetAuthorIncomeResponse, error)
 	GetPostStatistics(context.Context, *GetPostStatisticsRequest) (*GetPostStatisticsResponse, error)
 	CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error)
@@ -94,6 +106,9 @@ type MonetizationServiceServer interface {
 type UnimplementedMonetizationServiceServer struct {
 }
 
+func (UnimplementedMonetizationServiceServer) RegisterAuthorPost(context.Context, *RegisterAuthorPostRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RegisterAuthorPost not implemented")
+}
 func (UnimplementedMonetizationServiceServer) GetAuthorIncome(context.Context, *GetAuthorIncomeRequest) (*GetAuthorIncomeResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetAuthorIncome not implemented")
 }
@@ -120,6 +135,24 @@ type UnsafeMonetizationServiceServer interface {
 
 func RegisterMonetizationServiceServer(s grpc.ServiceRegistrar, srv MonetizationServiceServer) {
 	s.RegisterService(&MonetizationService_ServiceDesc, srv)
+}
+
+func _MonetizationService_RegisterAuthorPost_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterAuthorPostRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MonetizationServiceServer).RegisterAuthorPost(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/monetization.v1.MonetizationService/RegisterAuthorPost",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MonetizationServiceServer).RegisterAuthorPost(ctx, req.(*RegisterAuthorPostRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _MonetizationService_GetAuthorIncome_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -219,6 +252,10 @@ var MonetizationService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "monetization.v1.MonetizationService",
 	HandlerType: (*MonetizationServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "RegisterAuthorPost",
+			Handler:    _MonetizationService_RegisterAuthorPost_Handler,
+		},
 		{
 			MethodName: "GetAuthorIncome",
 			Handler:    _MonetizationService_GetAuthorIncome_Handler,

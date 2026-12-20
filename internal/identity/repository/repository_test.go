@@ -19,7 +19,7 @@ import (
 var (
 	testUserID = uuid.MustParse("00000000-0000-4000-8000-000000000001")
 	testTime   = time.Date(2026, time.September, 1, 12, 0, 0, 0, time.UTC)
-	userCols   = []string{"id", "username", "nickname", "email", "password_hash", "avatar_key", "status", "created_at", "updated_at"}
+	userCols   = []string{"id", "username", "nickname", "email", "password_hash", "avatar_key", "status", "created_at", "updated_at", "author_created_at"}
 	errDB      = errors.New("connection lost")
 )
 
@@ -42,7 +42,7 @@ func testUser() *models.User {
 
 func userRow() *pgxmock.Rows {
 	return pgxmock.NewRows(userCols).
-		AddRow(testUserID, "ivan001", "Иван", "ivan@example.test", "hash", nil, models.StatusActive, testTime, testTime)
+		AddRow(testUserID, "ivan001", "Иван", "ivan@example.test", "hash", nil, models.StatusActive, testTime, testTime, nil)
 }
 
 func TestRepository_CreateUser(t *testing.T) {
@@ -277,4 +277,18 @@ func TestRepository_UpdateProfile_KeepsCategoryWhenOmitted(t *testing.T) {
 		Nickname: "Новый",
 		Author:   &models.ProfileAuthor{Bio: bio, Category: category},
 	}, got)
+}
+
+func TestRepository_GetUsersByIDsAuthorCreatedAt(t *testing.T) {
+	for _, authorCreatedAt := range []*time.Time{nil, &testTime} {
+		repo, pool := newTestRepository(t)
+		pool.ExpectQuery(`SELECT id, username.*SELECT a.created_at FROM author a.*WHERE id = ANY`).WithArgs([]uuid.UUID{testUserID}).WillReturnRows(
+			pgxmock.NewRows(userCols).AddRow(testUserID, "ivan001", "Иван", "ivan@example.test", "hash", nil, models.StatusActive, testTime, testTime, authorCreatedAt),
+		).RowsWillBeClosed()
+		users, err := repo.GetUsersByIDs(context.Background(), []uuid.UUID{testUserID})
+		require.NoError(t, err)
+		require.Len(t, users, 1)
+		require.Equal(t, authorCreatedAt, users[0].AuthorCreatedAt)
+		require.NoError(t, pool.ExpectationsWereMet())
+	}
 }

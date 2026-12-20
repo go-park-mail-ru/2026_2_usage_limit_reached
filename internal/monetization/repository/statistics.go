@@ -178,31 +178,40 @@ func (r *MonetizationRepository) getPostNewSubscribers(ctx context.Context, req 
 	return subscribers, nil
 }
 
-func (r *MonetizationRepository) GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostDonationsCursor, limit int) ([]dto.PostStatistics, error) {
+func authorPostPageQuery(ascending bool) string {
 	order, comparison := "DESC", "<"
-	if req.Sort == "donations_asc" {
+	if ascending {
 		order, comparison = "ASC", ">"
 	}
-	query := `
-		WITH donations AS (` + postDonationsQuery + `
-			AND d.post_id IS NOT NULL
-			GROUP BY d.post_id
-			HAVING SUM(e.amount_minor) > 0
+	return `
+		, statistics AS (
+			SELECT p.post_id, COALESCE(t.value, 0) AS value
+			FROM author_post p
+			LEFT JOIN totals t ON t.post_id = p.post_id
+			WHERE p.author_id = $1
 		)
-		SELECT post_id, amount_minor
-		FROM donations
-		WHERE $4::bigint IS NULL OR amount_minor ` + comparison + ` $4
-			OR (amount_minor = $4 AND post_id < $5::uuid)
-		ORDER BY amount_minor ` + order + `, post_id DESC
+		SELECT post_id, value
+		FROM statistics
+		WHERE $4::bigint IS NULL OR value ` + comparison + ` $4
+			OR (value = $4 AND post_id < $5::uuid)
+		ORDER BY value ` + order + `, post_id DESC
 		LIMIT $6
 	`
+}
+
+func (r *MonetizationRepository) GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error) {
+	query := `
+		WITH totals(post_id, value) AS (` + postDonationsQuery + `
+			AND d.post_id IS NOT NULL
+			GROUP BY d.post_id
+		)` + authorPostPageQuery(req.Sort == dto.PostStatisticsSortDonationsAsc)
 
 	var (
 		amount *int64
 		postID *uuid.UUID
 	)
-	if cursor != nil {
-		amount, postID = &cursor.AmountMinor, &cursor.PostID
+	if req.After != nil {
+		amount, postID = &req.After.Value, &req.After.PostID
 	}
 
 	rows, err := r.pool.Query(ctx, query, req.AuthorID, req.From, req.To, amount, postID, limit)
@@ -243,28 +252,21 @@ func (r *MonetizationRepository) GetPostStatisticsByDonations(ctx context.Contex
 	return statistics, nil
 }
 
-func (r *MonetizationRepository) GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostSubscribersCursor, limit int) ([]dto.PostStatistics, error) {
-	order, comparison := "DESC", "<"
-	if req.Sort == "subscribers_asc" {
-		order, comparison = "ASC", ">"
-	}
+func (r *MonetizationRepository) GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error) {
 	query := firstSubscriptionsQuery + `
-		SELECT post_id, COUNT(*)::bigint AS subscribers_count
-		FROM first_subscriptions
-		WHERE post_id IS NOT NULL AND started_at >= $2 AND started_at < $3
-		GROUP BY post_id
-		HAVING $4::bigint IS NULL OR COUNT(*) ` + comparison + ` $4
-			OR (COUNT(*) = $4 AND post_id < $5::uuid)
-		ORDER BY subscribers_count ` + order + `, post_id DESC
-		LIMIT $6
-	`
+		, totals(post_id, value) AS (
+			SELECT post_id, COUNT(*)
+			FROM first_subscriptions
+			WHERE post_id IS NOT NULL AND started_at >= $2 AND started_at < $3
+			GROUP BY post_id
+		)` + authorPostPageQuery(req.Sort == dto.PostStatisticsSortSubscribersAsc)
 
 	var (
 		count  *int64
 		postID *uuid.UUID
 	)
-	if cursor != nil {
-		count, postID = &cursor.Count, &cursor.PostID
+	if req.After != nil {
+		count, postID = &req.After.Value, &req.After.PostID
 	}
 
 	rows, err := r.pool.Query(ctx, query, req.AuthorID, req.From, req.To, count, postID, limit)
@@ -303,4 +305,16 @@ func (r *MonetizationRepository) GetPostStatisticsBySubscribers(ctx context.Cont
 		statistics[i].DonationsMinor = &amount
 	}
 	return statistics, nil
+}
+
+func (r *MonetizationRepository) RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error {
+	const query = `
+		INSERT INTO author_post (author_id, post_id)
+		VALUES ($1, $2)
+		ON CONFLICT (post_id) DO NOTHING
+	`
+	if _, err := r.pool.Exec(ctx, query, authorID, postID); err != nil {
+		return fmt.Errorf("insert author post: %w", err)
+	}
+	return nil
 }

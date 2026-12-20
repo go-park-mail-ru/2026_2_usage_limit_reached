@@ -19,6 +19,7 @@ import (
 )
 
 type stubMonetization struct {
+	registerAuthorPost  func(context.Context, uuid.UUID, uuid.UUID) error
 	byDonations         func(context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	bySubscribers       func(context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	byIDs               func(context.Context, dto.PostStatisticsRequest) ([]dto.PostStatistics, error)

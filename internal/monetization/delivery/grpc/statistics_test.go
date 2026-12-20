@@ -147,26 +147,24 @@ func TestGetPostStatisticsDispatchAndResponse(t *testing.T) {
 			}
 			var called string
 			var got dto.PostStatisticsRequest
-			next := "next-page"
 			record := func(method string, params dto.PostStatisticsRequest) {
 				called, got = method, params
 			}
 			uc := stubMonetization{
 				byDonations: func(_ context.Context, params dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error) {
 					record("donations", params)
-					return &dto.PostStatisticsPage{Items: items, NextCursor: &next}, nil
+					return &dto.PostStatisticsPage{Items: items, HasMore: true}, nil
 				},
 				bySubscribers: func(_ context.Context, params dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error) {
 					record("subscribers", params)
-					return &dto.PostStatisticsPage{Items: items, NextCursor: &next}, nil
+					return &dto.PostStatisticsPage{Items: items, HasMore: true}, nil
 				},
 				byIDs: func(_ context.Context, params dto.PostStatisticsRequest) ([]dto.PostStatistics, error) {
 					record("ids", params)
 					return items, nil
 				},
 			}
-			cursor := "previous-page"
-			req.Cursor = &cursor
+			req.After = &monetizationpb.PostStatisticsCursor{PostId: first.String(), Value: 123}
 			response, err := newTestClient(t, uc).GetPostStatistics(context.Background(), req)
 			require.NoError(t, err)
 			require.Equal(t, tt.method, called)
@@ -180,9 +178,9 @@ func TestGetPostStatisticsDispatchAndResponse(t *testing.T) {
 				require.Equal(t, tt.sort, got.Sort)
 			}
 			if tt.method == "ids" {
-				require.Empty(t, got.Cursor)
+				require.Empty(t, got.After)
 			} else {
-				require.Equal(t, req.GetCursor(), got.Cursor)
+				require.Equal(t, &dto.PostStatisticsCursor{PostID: first, Value: 123}, got.After)
 			}
 			require.Len(t, response.Items, 2)
 			require.Equal(t, first.String(), response.Items[0].PostId)
@@ -193,11 +191,7 @@ func TestGetPostStatisticsDispatchAndResponse(t *testing.T) {
 			require.NotNil(t, response.Items[1].NewSubscribersCount)
 			require.Equal(t, zero, *response.Items[1].NewSubscribersCount)
 			require.Equal(t, "RUB", response.Currency)
-			if tt.method == "ids" {
-				require.Nil(t, response.NextCursor)
-			} else {
-				require.Equal(t, next, *response.NextCursor)
-			}
+			require.Equal(t, tt.method != "ids", response.HasMore)
 		})
 	}
 }
@@ -212,7 +206,7 @@ func TestGetPostStatisticsWithoutIDs(t *testing.T) {
 		response, err := client.GetPostStatistics(context.Background(), req)
 		require.NoError(t, err)
 		require.Empty(t, response.Items)
-		require.Nil(t, response.NextCursor)
+		require.False(t, response.HasMore)
 	})
 	t.Run("empty batch does not fall back to all posts", func(t *testing.T) {
 		req := postStatisticsRequest()
@@ -220,8 +214,28 @@ func TestGetPostStatisticsWithoutIDs(t *testing.T) {
 		response, err := newTestClient(t, stubMonetization{}).GetPostStatistics(context.Background(), req)
 		require.NoError(t, err)
 		require.Empty(t, response.Items)
-		require.Nil(t, response.NextCursor)
+		require.False(t, response.HasMore)
 	})
+}
+
+func TestGetPostStatisticsZeroCursor(t *testing.T) {
+	for _, sort := range []string{"donations_asc", "donations_desc", "subscribers_asc", "subscribers_desc"} {
+		t.Run(sort, func(t *testing.T) {
+			id := uuid.New()
+			req := postStatisticsRequest()
+			req.SortBy = sort
+			req.After = &monetizationpb.PostStatisticsCursor{PostId: id.String(), Value: 0}
+			var after *dto.PostStatisticsCursor
+			record := func(_ context.Context, params dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error) {
+				after = params.After
+				return &dto.PostStatisticsPage{}, nil
+			}
+			client := newTestClient(t, stubMonetization{byDonations: record, bySubscribers: record})
+			_, err := client.GetPostStatistics(t.Context(), req)
+			require.NoError(t, err)
+			require.Equal(t, &dto.PostStatisticsCursor{PostID: id, Value: 0}, after)
+		})
+	}
 }
 
 func TestGetPostStatisticsValidation(t *testing.T) {
@@ -233,7 +247,16 @@ func TestGetPostStatisticsValidation(t *testing.T) {
 		"invalid timestamp": func(r *monetizationpb.GetPostStatisticsRequest) { r.From.Nanos = -1 },
 		"empty interval":    func(r *monetizationpb.GetPostStatisticsRequest) { r.To = r.From },
 		"reversed interval": func(r *monetizationpb.GetPostStatisticsRequest) { r.From, r.To = r.To, r.From },
-		"invalid sort":      func(r *monetizationpb.GetPostStatisticsRequest) { r.SortBy = "popular" },
+		"invalid post": func(r *monetizationpb.GetPostStatisticsRequest) {
+			r.After = &monetizationpb.PostStatisticsCursor{PostId: "bad", Value: 1}
+		},
+		"zero post": func(r *monetizationpb.GetPostStatisticsRequest) {
+			r.After = &monetizationpb.PostStatisticsCursor{PostId: uuid.Nil.String(), Value: 1}
+		},
+		"negative value": func(r *monetizationpb.GetPostStatisticsRequest) {
+			r.After = &monetizationpb.PostStatisticsCursor{PostId: uuid.NewString(), Value: -1}
+		},
+		"invalid sort": func(r *monetizationpb.GetPostStatisticsRequest) { r.SortBy = "popular" },
 	}
 	client := newTestClient(t, stubMonetization{})
 	for name, mutate := range tests {
@@ -335,8 +358,35 @@ func TestGetPostStatisticsEmptyBatchSkipsUsecase(t *testing.T) {
 		response, err := h.GetPostStatistics(context.Background(), req)
 		require.NoError(t, err)
 		require.Empty(t, response.Items)
-		require.Nil(t, response.NextCursor)
+		require.False(t, response.HasMore)
 	}
 	_, err := h.GetPostStatistics(context.Background(), nil)
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
+}
+
+func (s stubMonetization) RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error {
+	return s.registerAuthorPost(ctx, authorID, postID)
+}
+
+func TestRegisterAuthorPost(t *testing.T) {
+	authorID, postID := uuid.New(), uuid.New()
+	client := newTestClient(t, stubMonetization{
+		registerAuthorPost: func(_ context.Context, author, post uuid.UUID) error {
+			if author != authorID || post != postID {
+				return errors.New("unexpected author or post")
+			}
+			return nil
+		},
+	})
+	_, err := client.RegisterAuthorPost(t.Context(), &monetizationpb.RegisterAuthorPostRequest{
+		AuthorId: authorID.String(), PostId: postID.String(),
+	})
+	require.NoError(t, err)
+	for _, req := range []*monetizationpb.RegisterAuthorPostRequest{
+		{AuthorId: "bad", PostId: postID.String()},
+		{AuthorId: authorID.String(), PostId: uuid.Nil.String()},
+	} {
+		_, err := client.RegisterAuthorPost(t.Context(), req)
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
+	}
 }

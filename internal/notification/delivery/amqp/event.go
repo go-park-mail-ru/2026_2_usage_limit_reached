@@ -28,10 +28,20 @@ func decodeEvent(body []byte) (*dto.EventInput, error) {
 		if err := json.Unmarshal(message.Payload, &payload); err != nil {
 			return nil, fmt.Errorf("decode comment_created payload: %w", err)
 		}
-		
+
 		input.PostID = payload.PostID
 		input.CommentID = &payload.CommentID
-		input.PostAuthorID = payload.PostAuthorID
+		input.RecipientID = payload.PostAuthorID
+		input.ActorID = payload.CommentAuthorID
+	case contentcontract.CommentRepliedType:
+		var payload contentcontract.CommentReplied
+		if err := json.Unmarshal(message.Payload, &payload); err != nil {
+			return nil, fmt.Errorf("decode comment_replied payload: %w", err)
+		}
+
+		input.PostID = payload.PostID
+		input.CommentID = &payload.CommentID
+		input.RecipientID = payload.ParentAuthorID
 		input.ActorID = payload.CommentAuthorID
 	case contentcontract.PostLikedType:
 		var payload contentcontract.PostLiked
@@ -40,7 +50,7 @@ func decodeEvent(body []byte) (*dto.EventInput, error) {
 		}
 
 		input.PostID = payload.PostID
-		input.PostAuthorID = payload.PostAuthorID
+		input.RecipientID = payload.PostAuthorID
 		input.ActorID = payload.LikerID
 	default:
 		return nil, fmt.Errorf("unsupported event type %q", message.Type)

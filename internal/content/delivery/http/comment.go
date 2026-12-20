@@ -358,3 +358,42 @@ func (h *PostHandler) UnlikeComment(w http.ResponseWriter, r *http.Request) {
 		LikedByMe:  false,
 	})
 }
+
+// CommentContext возвращает комментарий и цепочку его родителей.
+// @Summary Получить контекст комментария
+// @Tags posts
+// @Produce json
+// @Param id path string true "ID поста" Format(uuid)
+// @Param comment_id path string true "ID комментария" Format(uuid)
+// @Success 200 {object} dto.CommentContextResponse
+// @Failure 400 {object} response.ErrorResponse "Некорректный ID"
+// @Failure 403 {object} response.ErrorResponse "Нет доступа к посту"
+// @Failure 404 {object} response.ErrorResponse "Пост или комментарий не найден"
+// @Failure 409 {object} response.ErrorResponse "Изменился доступ к посту"
+// @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
+// @Failure 503 {object} response.ErrorResponse "Проверка доступа временно недоступна"
+// @Router /posts/{id}/comments/{comment_id}/context [get]
+func (h *PostHandler) CommentContext(w http.ResponseWriter, r *http.Request) {
+	const action = "get comment context"
+
+	ctx := r.Context()
+	postID, err := commentPathID(r, pathKeyID)
+	if err != nil {
+		handleError(ctx, h.logger, w, action, err)
+		return
+	}
+
+	commentID, err := commentPathID(r, "comment_id")
+	if err != nil {
+		handleError(ctx, h.logger, w, action, err)
+		return
+	}
+
+	result, err := h.uc.GetCommentContext(ctx, h.getUserIDFromContext(ctx), postID, commentID)
+	if err != nil {
+		handleError(ctx, h.logger, w, action, err)
+		return
+	}
+
+	response.WriteJSON(w, http.StatusOK, result)
+}

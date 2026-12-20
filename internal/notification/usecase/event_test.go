@@ -46,7 +46,7 @@ func TestProcessEventNotificationDecision(t *testing.T) {
 	input := &dto.EventInput{
 		ID: uuid.New(), Source: "content", Type: "comment_created",
 		OccurredAt: time.Now(), PostID: post, CommentID: &comment,
-		PostAuthorID: owner, ActorID: actor,
+		RecipientID: owner, ActorID: actor,
 	}
 
 	tests := []struct {

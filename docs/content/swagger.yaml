@@ -56,6 +56,24 @@ components:
       - MediaTypeVideo
       - MediaTypeAudio
       - MediaTypeFile
+    dto.CommentContextResponse:
+      properties:
+        ancestors:
+          items:
+            $ref: '#/components/schemas/dto.CommentItem'
+          type: array
+          uniqueItems: false
+        ancestors_truncated:
+          type: boolean
+        comment:
+          $ref: '#/components/schemas/dto.CommentItem'
+        depth:
+          type: integer
+        reply_to:
+          $ref: '#/components/schemas/dto.CommentItem'
+        root:
+          $ref: '#/components/schemas/dto.CommentItem'
+      type: object
     dto.CommentItem:
       properties:
         author:
@@ -1248,6 +1266,69 @@ paths:
       security:
       - CookieAuth: []
       summary: Создать комментарий
+      tags:
+      - posts
+  /posts/{id}/comments/{comment_id}/context:
+    get:
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: ID комментария
+        in: path
+        name: comment_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentContextResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост или комментарий не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Изменился доступ к посту
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка доступа временно недоступна
+      summary: Получить контекст комментария
       tags:
       - posts
   /posts/{id}/comments/{comment_id}/replies:

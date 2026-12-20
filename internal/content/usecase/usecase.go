@@ -79,6 +79,7 @@ type Repository interface {
 	GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)
 	GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)
 	GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)
+	GetCommentContext(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess) (*models.CommentContext, error)
 	GetCommentPostAccess(ctx context.Context, postID uuid.UUID) (*models.CommentPostAccess, error)
 	CreateComment(ctx context.Context, comment models.Comment, access models.CommentPostAccess) (*models.Comment, error)
 	GetCommentPostID(ctx context.Context, commentID uuid.UUID) (uuid.UUID, error)

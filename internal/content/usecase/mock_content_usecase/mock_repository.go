@@ -611,6 +611,80 @@ func (_c *MockRepository_DeletePostLike_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// GetCommentContext provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetCommentContext(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess) (*models.CommentContext, error) {
+	ret := _mock.Called(ctx, params, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCommentContext")
+	}
+
+	var r0 *models.CommentContext
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentContextParams, models.CommentPostAccess) (*models.CommentContext, error)); ok {
+		return returnFunc(ctx, params, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentContextParams, models.CommentPostAccess) *models.CommentContext); ok {
+		r0 = returnFunc(ctx, params, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentContext)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentContextParams, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetCommentContext_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCommentContext'
+type MockRepository_GetCommentContext_Call struct {
+	*mock.Call
+}
+
+// GetCommentContext is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentContextParams
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetCommentContext(ctx any, params any, access any) *MockRepository_GetCommentContext_Call {
+	return &MockRepository_GetCommentContext_Call{Call: _e.mock.On("GetCommentContext", ctx, params, access)}
+}
+
+func (_c *MockRepository_GetCommentContext_Call) Run(run func(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess)) *MockRepository_GetCommentContext_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentContextParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentContextParams)
+		}
+		var arg2 models.CommentPostAccess
+		if args[2] != nil {
+			arg2 = args[2].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetCommentContext_Call) Return(commentContext *models.CommentContext, err error) *MockRepository_GetCommentContext_Call {
+	_c.Call.Return(commentContext, err)
+	return _c
+}
+
+func (_c *MockRepository_GetCommentContext_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess) (*models.CommentContext, error)) *MockRepository_GetCommentContext_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetCommentPostAccess provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetCommentPostAccess(ctx context.Context, postID uuid.UUID) (*models.CommentPostAccess, error) {
 	ret := _mock.Called(ctx, postID)

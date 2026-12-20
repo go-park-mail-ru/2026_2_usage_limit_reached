@@ -45,6 +45,7 @@ type ContentUsecase interface {
 	DeleteCommentLike(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
 	UpdateComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID, req dto.UpdateCommentRequest) (*dto.CommentResponse, error)
 	DeleteComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) error
+	GetCommentContext(ctx context.Context, userID *uuid.UUID, postID, commentID uuid.UUID) (*dto.CommentContextResponse, error)
 	CreateComment(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, req dto.CreateCommentRequest) (*dto.CommentResponse, error)
 }
 

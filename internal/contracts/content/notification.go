@@ -8,6 +8,7 @@ import (
 
 const (
 	CommentCreatedType = "comment_created"
+	CommentRepliedType = "comment_replied"
 	PostLikedType      = "post_liked"
 )
 
@@ -22,6 +23,13 @@ type CommentCreated struct {
 	CommentID       uuid.UUID `json:"comment_id"`
 	PostAuthorID    uuid.UUID `json:"post_author_id"`
 	CommentAuthorID uuid.UUID `json:"comment_author_id"`
+}
+
+type CommentReplied struct {
+	PostID          uuid.UUID `json:"post_id"`
+	CommentID       uuid.UUID `json:"comment_id"`
+	CommentAuthorID uuid.UUID `json:"comment_author_id"`
+	ParentAuthorID  uuid.UUID `json:"parent_author_id"`
 }
 
 type PostLiked struct {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestCreateCommentOutbox(t *testing.T) {
-	id, parent := uuid.New(), uuid.New()
+	id, parent, parentAuthorID := uuid.New(), uuid.New(), uuid.New()
 
 	for _, tc := range []struct {
 		name      string
@@ -36,29 +37,33 @@ func TestCreateCommentOutbox(t *testing.T) {
 				WillReturnRows(pgxmock.NewRows([]string{"author_id", "tier"}).AddRow(postAuthorID, nil))
 
 			if tc.parent != nil {
-				pool.ExpectQuery("SELECT deleted_at").WithArgs(parent, postID).
-					WillReturnRows(pgxmock.NewRows([]string{"deleted"}).AddRow(false))
+				pool.ExpectQuery("SELECT user_id, deleted_at").WithArgs(parent, postID).
+					WillReturnRows(pgxmock.NewRows([]string{"user_id", "deleted"}).AddRow(parentAuthorID, false))
 			}
 
 			pool.ExpectQuery("INSERT INTO comments").WithArgs(postID, postUserID, tc.parent, comment.Text).
 				WillReturnRows(pgxmock.NewRows([]string{"id", "created_at", "updated_at"}).AddRow(id, postTime, postTime))
 
-			if tc.parent == nil {
-				payload := fmt.Sprintf(`{"post_id":"%s","comment_id":"%s","post_author_id":"%s","comment_author_id":"%s"}`, postID, id, postAuthorID, postUserID)
-				matchPayload := pgxmock.ArgumentFunc(func(value any) bool {
-					body, ok := value.(json.RawMessage)
-					require.True(t, ok)
-					require.JSONEq(t, payload, string(body))
+			eventType := contentcontract.CommentCreatedType
+			payload := fmt.Sprintf(`{"post_id":"%s","comment_id":"%s","post_author_id":"%s","comment_author_id":"%s"}`, postID, id, postAuthorID, postUserID)
+			if tc.parent != nil {
+				eventType = contentcontract.CommentRepliedType
+				payload = fmt.Sprintf(`{"post_id":"%s","comment_id":"%s","parent_author_id":"%s","comment_author_id":"%s"}`, postID, id, parentAuthorID, postUserID)
+			}
 
-					return true
-				})
+			matchPayload := pgxmock.ArgumentFunc(func(value any) bool {
+				body, ok := value.(json.RawMessage)
+				require.True(t, ok)
+				require.JSONEq(t, payload, string(body))
 
-				insert := pool.ExpectExec(`INSERT INTO "content_event_outbox"`).WithArgs(pgxmock.AnyArg(), "comment_created", postTime, matchPayload)
-				if tc.outboxErr != nil {
-					insert.WillReturnError(tc.outboxErr)
-				} else {
-					insert.WillReturnResult(pgxmock.NewResult("INSERT", 1))
-				}
+				return true
+			})
+
+			insert := pool.ExpectExec(`INSERT INTO "content_event_outbox"`).WithArgs(pgxmock.AnyArg(), eventType, postTime, matchPayload)
+			if tc.outboxErr != nil {
+				insert.WillReturnError(tc.outboxErr)
+			} else {
+				insert.WillReturnResult(pgxmock.NewResult("INSERT", 1))
 			}
 
 			if tc.outboxErr != nil {

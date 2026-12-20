@@ -14,7 +14,7 @@ func TestDecodeEvent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "comment_created", event.Type)
 	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000003"), *event.CommentID)
-	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000004"), event.PostAuthorID)
+	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000004"), event.RecipientID)
 	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000005"), event.ActorID)
 
 	_, err = decodeEvent([]byte(`{"type":"unsupported","payload":{}}`))

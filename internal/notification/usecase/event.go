@@ -44,11 +44,11 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 		ActorID:     input.ActorID,
 		PostID:      input.PostID,
 		CommentID:   input.CommentID,
-		RecipientID: input.PostAuthorID,
+		RecipientID: input.RecipientID,
 	}
 
 	switch input.Type {
-	case contentcontract.CommentCreatedType:
+	case contentcontract.CommentCreatedType, contentcontract.CommentRepliedType:
 		if input.CommentID == nil || *input.CommentID == uuid.Nil {
 			return fmt.Errorf("%w: comment_id is required", models.ErrInvalidEvent)
 		}
@@ -91,6 +91,8 @@ func shouldNotify(eventType string, settings *models.Settings) bool {
 	switch eventType {
 	case contentcontract.CommentCreatedType:
 		return settings.CommentsEnabled && settings.CommentsOnMyPosts
+	case contentcontract.CommentRepliedType:
+		return settings.CommentsEnabled && settings.CommentsRepliesToMe
 	case contentcontract.PostLikedType:
 		return settings.LikesOnMyPosts
 	default:

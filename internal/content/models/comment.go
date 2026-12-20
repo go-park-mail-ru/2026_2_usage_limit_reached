@@ -38,6 +38,11 @@ type CommentListItem struct {
 	Deleted      bool
 }
 
+type CommentContext struct {
+	Items []*CommentListItem
+	Depth int
+}
+
 type CommentList struct {
 	Items      []*CommentListItem
 	TotalCount *int64

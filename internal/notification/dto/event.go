@@ -7,12 +7,12 @@ import (
 )
 
 type EventInput struct {
-	ID           uuid.UUID
-	Source       string
-	Type         string
-	OccurredAt   time.Time
-	PostID       uuid.UUID
-	CommentID    *uuid.UUID
-	PostAuthorID uuid.UUID
-	ActorID      uuid.UUID
+	ID          uuid.UUID
+	Source      string
+	Type        string
+	OccurredAt  time.Time
+	PostID      uuid.UUID
+	CommentID   *uuid.UUID
+	RecipientID uuid.UUID
+	ActorID     uuid.UUID
 }

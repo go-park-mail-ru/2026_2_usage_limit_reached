@@ -73,6 +73,7 @@ type Repository interface {
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 
 	GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)
+	GetNotificationPostCandidates(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error)
 	GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error)
 
 	GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)

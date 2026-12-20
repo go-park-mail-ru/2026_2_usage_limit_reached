@@ -35,6 +35,15 @@ type Post struct {
 	CoverSet     bool
 }
 
+type NotificationPostCandidate struct {
+	ID             uuid.UUID
+	Title          string
+	AuthorID       uuid.UUID
+	Status         string
+	Live           bool
+	RequiredTierID *uuid.UUID
+}
+
 type AccessStage struct {
 	StartsAt  time.Time
 	MinTierID *uuid.UUID

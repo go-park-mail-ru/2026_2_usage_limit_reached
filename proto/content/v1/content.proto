@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package content.v1;
+
+option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/content/v1;contentpb";
+
+service ContentService {
+  rpc GetNotificationPosts(GetNotificationPostsRequest) returns (GetNotificationPostsResponse);
+}
+
+message GetNotificationPostsRequest {
+  string viewer_id = 1;
+  repeated string post_ids = 2;
+}
+
+message NotificationPost {
+  string id = 1;
+  string title = 2;
+  bool locked = 3;
+  optional string required_tier_name = 4;
+}
+
+message GetNotificationPostsResponse {
+  repeated NotificationPost posts = 1;
+}

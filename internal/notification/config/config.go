@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/viper"
 
+	contentclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/content"
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
@@ -22,6 +23,7 @@ const DefaultConfigPath = "configs/notification.yaml"
 type Config struct {
 	Notification ServiceConfig           `mapstructure:"notification"`
 	Identity     identityclient.Config   `mapstructure:"identity"`
+	Content      contentclient.Config    `mapstructure:"content"`
 	Postgres     postgres.PostgresConfig `mapstructure:"postgres"`
 	RabbitMQ     rabbitmq.RabbitMQConfig `mapstructure:"rabbitmq"`
 	CSRF         csrf.CSRFConfig         `mapstructure:"csrf"`
@@ -42,6 +44,7 @@ func DefaultConfig() Config {
 	return Config{
 		Notification: ServiceConfig{HTTP: httpCfg},
 		Identity:     identityclient.DefaultConfig(),
+		Content:      contentclient.DefaultConfig(),
 		Postgres:     postgres.DefaultConfig(),
 		RabbitMQ:     rabbitmq.DefaultConfig(),
 		CSRF:         csrf.DefaultConfig(),
@@ -55,6 +58,7 @@ func (c Config) Validate() error {
 	return errors.Join(
 		c.Notification.HTTP.Validate(),
 		c.Identity.Validate(),
+		c.Content.Validate(),
 		c.Postgres.Validate(),
 		c.RabbitMQ.Validate(),
 		c.CSRF.Validate(),

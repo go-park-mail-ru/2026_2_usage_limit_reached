@@ -1,10 +1,20 @@
 package content
 
-import "github.com/google/uuid"
+import (
+	"errors"
+
+	"github.com/google/uuid"
+)
 
 const (
 	CommentCreatedType = "comment_created"
 	PostLikedType      = "post_liked"
+)
+
+var (
+	ErrUnavailable     = errors.New("content service unavailable")
+	ErrInvalidRequest  = errors.New("invalid content request")
+	ErrInvalidResponse = errors.New("invalid content response")
 )
 
 type CommentCreated struct {
@@ -18,4 +28,11 @@ type PostLiked struct {
 	PostID       uuid.UUID `json:"post_id"`
 	PostAuthorID uuid.UUID `json:"post_author_id"`
 	LikerID      uuid.UUID `json:"liker_id"`
+}
+
+type NotificationPost struct {
+	ID               uuid.UUID
+	Title            string
+	Locked           bool
+	RequiredTierName *string
 }

@@ -6,6 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	contentclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/content"
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	"github.com/gorilla/mux"
 	"golang.org/x/sync/errgroup"
@@ -41,9 +42,6 @@ func Run(configPath string) error {
 	defer db.Close()
 
 	notificationRepo := repository.NewRepository(db)
-	notificationUC := usecase.New(notificationRepo, notificationRepo)
-	notificationConsumer := amqpdelivery.NewConsumer(cfg.RabbitMQ, notificationUC, appLogger)
-
 	collector := metrics.New()
 
 	identityConn, err := grpc.NewClient(cfg.Identity.Address,
@@ -56,6 +54,17 @@ func Run(configPath string) error {
 	defer identityConn.Close()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
+	contentConn, err := grpc.NewClient(cfg.Content.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(collector.UnaryClientInterceptor()),
+	)
+	if err != nil {
+		return fmt.Errorf("content client initialization error: %w", err)
+	}
+	defer contentConn.Close()
+	contentClient := contentclient.New(contentConn, cfg.Content.Timeout, appLogger)
+	notificationUC := usecase.New(notificationRepo, notificationRepo, notificationRepo, identityClient, contentClient)
+	notificationConsumer := amqpdelivery.NewConsumer(cfg.RabbitMQ, notificationUC, appLogger)
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
 	router := mux.NewRouter()
@@ -64,7 +73,10 @@ func Run(configPath string) error {
 	router.Use(middleware.CORSMiddleware(cfg.CORS))
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
-	httprouter.RegisterRoutes(private, notificationhttp.NewSettingsHandler(notificationUC, appLogger))
+	httprouter.RegisterRoutes(private,
+		notificationhttp.NewSettingsHandler(notificationUC, appLogger),
+		notificationhttp.NewFeedHandler(notificationUC, appLogger),
+	)
 
 	httpSrv, err := httpserver.New(cfg.Notification.HTTP, appLogger)
 	if err != nil {

@@ -23,10 +23,13 @@ type Transactor interface {
 type Usecase struct {
 	tx       Transactor
 	settings SettingsRepository
+	feed     FeedRepository
+	identity IdentityClient
+	content  ContentClient
 }
 
-func New(tx Transactor, settings SettingsRepository) *Usecase {
-	return &Usecase{tx: tx, settings: settings}
+func New(tx Transactor, settings SettingsRepository, feed FeedRepository, identity IdentityClient, content ContentClient) *Usecase {
+	return &Usecase{tx: tx, settings: settings, feed: feed, identity: identity, content: content}
 }
 
 func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error {

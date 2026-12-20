@@ -3,6 +3,8 @@ content:
     port: "8082"
     read_header_timeout: 5s
     shutdown_timeout: 5s
+  grpc:
+    port: "50053"
   outbox_worker:
     interval: 1s
     batch_size: 100

@@ -15,6 +15,12 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	logError(ctx, logger, action, err)
 
 	switch {
+	case errors.Is(err, usecase.ErrInvalidFilter):
+		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_filter"})
+	case errors.Is(err, usecase.ErrInvalidCursor):
+		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_cursor"})
+	case errors.Is(err, usecase.ErrNotificationNotFound):
+		response.WriteJSON(w, http.StatusNotFound, response.ErrorResponse{Error: "notification_not_found"})
 	case errors.Is(err, dto.ErrInvalidSettingsRequest), errors.Is(err, usecase.ErrInvalidSettings):
 		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_notification_settings"})
 	default:

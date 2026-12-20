@@ -1153,6 +1153,66 @@ func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uu
 	return result, nil
 }
 
+func (r *Repository) GetNotificationPostCandidates(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error) {
+	if len(postIDs) == 0 {
+		return []*models.NotificationPostCandidate{}, nil
+	}
+
+	query := `
+		SELECT
+			p.id,
+			p.title,
+			p.author_id,
+			p.status,
+			` + livePostExpr + ` AS live,
+			` + activeTierExpr() + ` AS required_tier_id
+		FROM post p
+		LEFT JOIN post_access pa ON pa.post_id = p.id
+		LEFT JOIN LATERAL (
+			SELECT pas.subscription_type_id
+			FROM post_access_stage pas
+			WHERE pas.post_id = p.id
+				AND pas.starts_at <= now()
+			ORDER BY pas.starts_at DESC
+			LIMIT 1
+		) active_stage ON TRUE
+		WHERE p.id = ANY($1::uuid[])
+	`
+
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "get notification post candidates"),
+		slog.Int("posts_count", len(postIDs)),
+	)
+
+	rows, err := r.pool.Query(ctx, query, postIDs)
+	if err != nil {
+		return nil, fmt.Errorf("get notification post candidates: query: %w", err)
+	}
+	defer rows.Close()
+
+	result := make([]*models.NotificationPostCandidate, 0, len(postIDs))
+	for rows.Next() {
+		candidate := &models.NotificationPostCandidate{}
+		if err := rows.Scan(
+			&candidate.ID,
+			&candidate.Title,
+			&candidate.AuthorID,
+			&candidate.Status,
+			&candidate.Live,
+			&candidate.RequiredTierID,
+		); err != nil {
+			return nil, fmt.Errorf("get notification post candidates: scan: %w", err)
+		}
+		result = append(result, candidate)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get notification post candidates: rows: %w", err)
+	}
+
+	return result, nil
+}
+
 func (r *Repository) GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error) {
 	const (
 		head = `

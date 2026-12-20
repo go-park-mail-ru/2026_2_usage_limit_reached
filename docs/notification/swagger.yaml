@@ -1,5 +1,53 @@
 components:
   schemas:
+    dto.ActorResponse:
+      properties:
+        avatar_url:
+          type: string
+          x-nullable: true
+        id:
+          type: string
+        nickname:
+          type: string
+        username:
+          type: string
+      required:
+      - avatar_url
+      - id
+      - nickname
+      - username
+      type: object
+    dto.CommentData:
+      properties:
+        comment_id:
+          type: string
+        post_id:
+          type: string
+        post_title:
+          type: string
+          x-nullable: true
+      required:
+      - comment_id
+      - post_id
+      - post_title
+      type: object
+    dto.CommentLikedData:
+      properties:
+        comment_id:
+          type: string
+        likes_count:
+          type: integer
+        post_id:
+          type: string
+        post_title:
+          type: string
+          x-nullable: true
+      required:
+      - comment_id
+      - likes_count
+      - post_id
+      - post_title
+      type: object
     dto.CommentsSettings:
       properties:
         enabled:
@@ -25,6 +73,36 @@ components:
       - enabled
       - on_my_posts
       - replies_to_me
+      type: object
+    dto.DonationReceivedData:
+      properties:
+        amount_minor:
+          type: integer
+        currency:
+          type: string
+        is_anonymous:
+          type: boolean
+      required:
+      - amount_minor
+      - currency
+      - is_anonymous
+      type: object
+    dto.FeedResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/dto.NotificationResponse'
+          type: array
+          uniqueItems: false
+        next_cursor:
+          type: string
+          x-nullable: true
+        unread_count:
+          type: integer
+      required:
+      - items
+      - next_cursor
+      - unread_count
       type: object
     dto.LikesSettings:
       properties:
@@ -66,6 +144,83 @@ components:
       - enabled
       - scope
       type: object
+    dto.NotificationResponse:
+      properties:
+        actor:
+          $ref: '#/components/schemas/dto.ActorResponse'
+          x-nullable: true
+        created_at:
+          type: string
+        data:
+          description: Data shape depends on Type.
+          oneOf:
+          - $ref: '#/components/schemas/dto.PostPublishedData'
+          - $ref: '#/components/schemas/dto.PostLikedData'
+          - $ref: '#/components/schemas/dto.CommentData'
+          - $ref: '#/components/schemas/dto.CommentLikedData'
+          - $ref: '#/components/schemas/dto.SubscriberJoinedData'
+          - $ref: '#/components/schemas/dto.DonationReceivedData'
+        id:
+          type: string
+        read_at:
+          type: string
+          x-nullable: true
+        type:
+          type: string
+      required:
+      - actor
+      - created_at
+      - data
+      - id
+      - read_at
+      - type
+      type: object
+    dto.PostLikedData:
+      properties:
+        likes_count:
+          type: integer
+        post_id:
+          type: string
+        post_title:
+          type: string
+          x-nullable: true
+      required:
+      - likes_count
+      - post_id
+      - post_title
+      type: object
+    dto.PostPublishedData:
+      properties:
+        locked:
+          type: boolean
+        post_id:
+          type: string
+        post_title:
+          type: string
+          x-nullable: true
+        required_tier_name:
+          type: string
+          x-nullable: true
+      required:
+      - locked
+      - post_id
+      - post_title
+      - required_tier_name
+      type: object
+    dto.ReadAllNotificationsResponse:
+      properties:
+        marked_count:
+          type: integer
+        unread_count:
+          type: integer
+      type: object
+    dto.ReadNotificationResponse:
+      properties:
+        read_at:
+          type: string
+        unread_count:
+          type: integer
+      type: object
     dto.SettingsRequest:
       properties:
         comments:
@@ -104,6 +259,18 @@ components:
       - new_posts
       - new_subscribers
       type: object
+    dto.SubscriberJoinedData:
+      properties:
+        tier_name:
+          type: string
+      required:
+      - tier_name
+      type: object
+    dto.UnreadCountResponse:
+      properties:
+        unread_count:
+          type: integer
+      type: object
     response.ErrorResponse:
       properties:
         error:
@@ -123,6 +290,166 @@ info:
   version: "1.0"
 openapi: 3.1.0
 paths:
+  /notifications:
+    get:
+      parameters:
+      - description: all или unread
+        in: query
+        name: status
+        schema:
+          type: string
+      - description: Категория уведомлений
+        in: query
+        name: category
+        schema:
+          type: string
+      - description: Курсор предыдущей страницы
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.FeedResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Лента уведомлений
+      tags:
+      - notifications
+  /notifications/{id}/read:
+    post:
+      parameters:
+      - description: ID уведомления
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - description: Категория счётчика
+        in: query
+        name: category
+        schema:
+          type: string
+      - description: Токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.ReadNotificationResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Отметить уведомление прочитанным
+      tags:
+      - notifications
+  /notifications/read-all:
+    post:
+      parameters:
+      - description: Категория уведомлений
+        in: query
+        name: category
+        schema:
+          type: string
+      - description: Токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.ReadAllNotificationsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Отметить все уведомления прочитанными
+      tags:
+      - notifications
   /notifications/settings:
     get:
       responses:
@@ -202,5 +529,31 @@ paths:
       security:
       - CookieAuth: []
       summary: Сохранить настройки уведомлений
+      tags:
+      - notifications
+  /notifications/unread-count:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnreadCountResponse'
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Общий счётчик непрочитанных уведомлений
       tags:
       - notifications

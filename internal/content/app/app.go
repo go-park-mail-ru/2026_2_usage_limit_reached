@@ -9,6 +9,7 @@ import (
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
 	contentconfig "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/config"
+	contentgrpc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/grpc"
 	contenthttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http"
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
 	contentrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/repository"
@@ -17,11 +18,14 @@ import (
 	postexpirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/interceptors"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	contentpb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/content/v1"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/s3"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
@@ -88,6 +92,16 @@ func Run(configPath string) error {
 
 	mediaLimits := valid.MediaLimits()
 	contentUc := contentuc.New(postRepo, identityClient, monetizationClient, postSanitizer, valid, mediaLimits, s3Client, appLogger)
+	grpcApp := grpc.NewServer(grpc.ChainUnaryInterceptor(
+		interceptors.UnaryRecovery(appLogger),
+		interceptors.UnaryLogging(appLogger),
+		metricsCollector.UnaryServerInterceptor(),
+	))
+	contentpb.RegisterContentServiceServer(grpcApp, contentgrpc.NewHandler(contentUc, appLogger))
+	grpcSrv, err := grpcserver.New(cfg.Content.GRPC, appLogger, grpcApp)
+	if err != nil {
+		return fmt.Errorf("grpc server initialization error: %w", err)
+	}
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
@@ -129,6 +143,7 @@ func Run(configPath string) error {
 	defer stop()
 
 	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return grpcSrv.Run(gctx) })
 	g.Go(func() error {
 		return httpSrv.Run(gctx, router)
 	})

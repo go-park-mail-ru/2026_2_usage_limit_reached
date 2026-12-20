@@ -8,6 +8,10 @@ identity:
   address: identity:50051
   timeout: 1s
 
+content:
+  address: content:50053
+  timeout: 3s
+
 metrics:
   port: "9104"
   path: /metrics

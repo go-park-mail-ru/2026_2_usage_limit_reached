@@ -11,6 +11,7 @@ import (
 	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/jwt"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
@@ -43,6 +44,7 @@ type Config struct {
 
 type ServiceConfig struct {
 	HTTP             httpserver.HTTPConfig   `mapstructure:"http"`
+	GRPC             grpcserver.GRPCConfig   `mapstructure:"grpc"`
 	ExpirationWorker expirationworker.Config `mapstructure:"expiration_worker"`
 	OutboxWorker     outboxworker.Config     `mapstructure:"outbox_worker"`
 }
@@ -53,10 +55,13 @@ func DefaultConfig() Config {
 
 	metricsCfg := metrics.DefaultConfig()
 	metricsCfg.Port = "9102"
+	grpcCfg := grpcserver.DefaultConfig()
+	grpcCfg.Port = "50053"
 
 	return Config{
 		Content: ServiceConfig{
 			HTTP:             httpCfg,
+			GRPC:             grpcCfg,
 			ExpirationWorker: expirationworker.DefaultConfig(),
 			OutboxWorker:     outboxworker.DefaultConfig(),
 		},
@@ -78,6 +83,7 @@ func DefaultConfig() Config {
 func (c Config) Validate() error {
 	return errors.Join(
 		c.Content.HTTP.Validate(),
+		c.Content.GRPC.Validate(),
 		c.Content.ExpirationWorker.Validate(),
 		c.Content.OutboxWorker.Validate(),
 		c.Identity.Validate(),

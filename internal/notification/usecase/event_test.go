@@ -70,7 +70,7 @@ func TestProcessEventNotificationDecision(t *testing.T) {
 			if tt.self {
 				copyInput.ActorID = owner
 			}
-			err := New(testTransactor{tx}, nil).ProcessEvent(t.Context(), &copyInput)
+			err := New(testTransactor{tx}, nil, nil, nil, nil).ProcessEvent(t.Context(), &copyInput)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantReads, tx.settingsReads)
 			require.Equal(t, tt.wantWrites, tx.notificationWrites)

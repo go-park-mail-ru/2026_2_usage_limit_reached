@@ -2019,6 +2019,74 @@ func (_c *MockRepository_GetPostAccessRequirements_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// GetNotificationPostCandidates provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetNotificationPostCandidates(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error) {
+	ret := _mock.Called(ctx, postIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNotificationPostCandidates")
+	}
+
+	var r0 []*models.NotificationPostCandidate
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]*models.NotificationPostCandidate, error)); ok {
+		return returnFunc(ctx, postIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []*models.NotificationPostCandidate); ok {
+		r0 = returnFunc(ctx, postIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.NotificationPostCandidate)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, postIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetNotificationPostCandidates_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNotificationPostCandidates'
+type MockRepository_GetNotificationPostCandidates_Call struct {
+	*mock.Call
+}
+
+// GetNotificationPostCandidates is a helper method to define mock.On call
+//   - ctx context.Context
+//   - postIDs []uuid.UUID
+func (_e *MockRepository_Expecter) GetNotificationPostCandidates(ctx any, postIDs any) *MockRepository_GetNotificationPostCandidates_Call {
+	return &MockRepository_GetNotificationPostCandidates_Call{Call: _e.mock.On("GetNotificationPostCandidates", ctx, postIDs)}
+}
+
+func (_c *MockRepository_GetNotificationPostCandidates_Call) Run(run func(ctx context.Context, postIDs []uuid.UUID)) *MockRepository_GetNotificationPostCandidates_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetNotificationPostCandidates_Call) Return(notificationPostCandidates []*models.NotificationPostCandidate, err error) *MockRepository_GetNotificationPostCandidates_Call {
+	_c.Call.Return(notificationPostCandidates, err)
+	return _c
+}
+
+func (_c *MockRepository_GetNotificationPostCandidates_Call) RunAndReturn(run func(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error)) *MockRepository_GetNotificationPostCandidates_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetUserNewPosts provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
 	ret := _mock.Called(ctx, userID, authorID, cursor, tiers, limit)

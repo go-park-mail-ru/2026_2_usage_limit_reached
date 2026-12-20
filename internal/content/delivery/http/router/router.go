@@ -31,9 +31,14 @@ type AttachmentsHandler interface {
 	GetAttachment(w http.ResponseWriter, r *http.Request)
 }
 
+type StatisticsHandler interface {
+	AddPostView(w http.ResponseWriter, r *http.Request)
+}
+
 type Router struct {
 	Post        PostHandler
 	Attachments AttachmentsHandler
+	Statistics  StatisticsHandler
 }
 
 const (
@@ -63,4 +68,6 @@ func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
 	private.HandleFunc(commentPath, deps.Post.EditComment).Methods(http.MethodPut, http.MethodOptions)
 	private.HandleFunc(commentPath, deps.Post.DeleteComment).Methods(http.MethodDelete, http.MethodOptions)
 	private.HandleFunc("/attachments", deps.Attachments.UploadAttachment).Methods(http.MethodPost, http.MethodOptions)
+
+	private.HandleFunc("/posts/{id}/views", deps.Statistics.AddPostView).Methods(http.MethodPost, http.MethodOptions)
 }

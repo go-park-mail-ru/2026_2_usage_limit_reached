@@ -106,6 +106,7 @@ func Run(configPath string) error {
 	httprouter.RegisterRoutes(public, private, httprouter.Router{
 		Post:        contenthttp.NewPostHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 		Attachments: contenthttp.NewAttachmentsHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
+		Statistics:  contenthttp.NewStatisticsHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 	})
 
 	httpSrv, err := httpserver.New(cfg.Content.HTTP, appLogger)

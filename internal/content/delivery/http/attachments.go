@@ -16,8 +16,8 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	contentusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
@@ -56,7 +56,7 @@ func NewAttachmentsHandler(uc ContentUsecase, v *validator.Validator, logger *sl
 // @Router /attachments [post]
 func (h *AttachmentsHandler) UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	userID := userIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	if userID == nil {
 		response.ErrorUnauthorized(w)
 		return
@@ -126,7 +126,7 @@ func (h *AttachmentsHandler) GetAttachment(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	userID := userIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	rng := parseRange(r.Header.Get("Range"))
 
 	stream, err := h.uc.OpenAttachment(ctx, userID, id, rng)
@@ -286,14 +286,4 @@ func (h *AttachmentsHandler) uploadReadError(ctx context.Context, w http.Respons
 	}
 
 	response.ErrorBadRequest(w)
-}
-
-func userIDFromContext(ctx context.Context) *uuid.UUID {
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok || user == nil {
-		return nil
-	}
-
-	id := user.ID
-	return &id
 }

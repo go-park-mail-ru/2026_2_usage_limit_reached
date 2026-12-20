@@ -86,6 +86,8 @@ type Repository interface {
 	GetEditableCommentPostID(ctx context.Context, commentID, userID uuid.UUID) (uuid.UUID, error)
 	UpdateComment(ctx context.Context, comment models.Comment, lastUpdatedAt time.Time, access models.CommentPostAccess) (*models.Comment, error)
 	DeleteComment(ctx context.Context, commentID, userID uuid.UUID) error
+
+	CreatePostView(ctx context.Context, userID, postID uuid.UUID) error
 }
 
 type IdentityClient interface {

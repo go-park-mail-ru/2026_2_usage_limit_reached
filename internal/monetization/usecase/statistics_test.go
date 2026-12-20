@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase/mock_monetization_usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +49,15 @@ func TestAuthorIncomeCalendarAndTotals(t *testing.T) {
 			Buckets: []dto.IncomeBucket{{Date: incomeTime(t, "2026-12-02T00:00:00Z"), SubscriptionsMinor: 9700, DonationsMinor: 1940, PostDonationsMinor: 1000, ProfileDonationsMinor: 940}},
 		}, nil
 	}}}
-	result, err := uc.GetAuthorIncome(context.Background(), req)
+	ctx := t.Context()
+	users := mock_monetization_usecase.NewMockIdentityClient(t)
+	users.EXPECT().GetUsers(ctx, []uuid.UUID{req.AuthorID}).Return(map[uuid.UUID]*identity.UserInfo{
+		req.AuthorID: {AuthorCreatedAt: &req.AuthorCreatedAt},
+	}, nil).Once()
+	uc.identity = users
+	result, err := uc.GetAuthorIncome(ctx, req.AuthorID, statistics.PeriodParams{
+		From: "2026-12-01", To: "2026-12-03", Timezone: req.Timezone,
+	})
 	require.NoError(t, err)
 	require.Equal(t, dto.IncomePeriod{From: "2026-12-01", To: "2026-12-03"}, result.Period)
 	require.Len(t, result.Points, 3)
@@ -74,7 +84,7 @@ func TestAuthorIncomePreCreationPeriod(t *testing.T) {
 				t.Fatal("repository must not be called for a period before author creation")
 				return nil, nil
 			}}}
-			result, err := uc.GetAuthorIncome(context.Background(), dto.AuthorIncomeRequest{
+			result, err := uc.calculateAuthorIncome(context.Background(), dto.AuthorIncomeRequest{
 				AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, tt.createdAt),
 				From: incomeTime(t, tt.from), To: incomeTime(t, tt.to),
 			})
@@ -110,8 +120,10 @@ func TestAuthorIncomeGrouping(t *testing.T) {
 				require.Equal(t, tt.group, group)
 				return &dto.AuthorIncomeData{}, nil
 			}}}
-			result, err := uc.GetAuthorIncome(context.Background(), dto.AuthorIncomeRequest{
-				AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2020-01-01T00:00:00Z"), From: incomeTime(t, tt.from), To: incomeTime(t, tt.to), Timezone: tt.timezone,
+			loc, err := time.LoadLocation(tt.timezone)
+			require.NoError(t, err)
+			result, err := uc.calculateAuthorIncome(context.Background(), dto.AuthorIncomeRequest{
+				AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2020-01-01T00:00:00Z"), From: incomeTime(t, tt.from).In(loc), To: incomeTime(t, tt.to).In(loc), Timezone: tt.timezone,
 			})
 			require.NoError(t, err)
 			require.Len(t, result.Points, tt.points)
@@ -125,7 +137,7 @@ func TestAuthorIncomePartialMonths(t *testing.T) {
 		require.Equal(t, "month", group)
 		return &dto.AuthorIncomeData{Buckets: []dto.IncomeBucket{{Date: incomeTime(t, "2026-10-01T00:00:00Z"), DonationsMinor: 100, ProfileDonationsMinor: 100}, {Date: incomeTime(t, "2026-12-01T00:00:00Z"), DonationsMinor: 200, PostDonationsMinor: 200}}}, nil
 	}}}
-	result, err := uc.GetAuthorIncome(context.Background(), dto.AuthorIncomeRequest{
+	result, err := uc.calculateAuthorIncome(context.Background(), dto.AuthorIncomeRequest{
 		AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2020-01-01T00:00:00Z"), From: incomeTime(t, "2026-10-15T00:00:00Z"), To: incomeTime(t, "2026-12-19T00:00:00Z"),
 	})
 	require.NoError(t, err)
@@ -137,32 +149,13 @@ func TestAuthorIncomePartialMonths(t *testing.T) {
 	require.Equal(t, &dto.DonationSources{PostsMinor: 200, ProfileMinor: 100}, result.DonationSources)
 }
 
-func TestStatisticsIntervalValidation(t *testing.T) {
-	base := dto.AuthorIncomeRequest{AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2020-01-01T00:00:00Z"), From: incomeTime(t, "2026-12-01T00:00:00Z"), To: incomeTime(t, "2026-12-02T00:00:00Z")}
-	tests := map[string]func(*dto.AuthorIncomeRequest){
-		"zero from":      func(r *dto.AuthorIncomeRequest) { r.From = time.Time{} },
-		"empty interval": func(r *dto.AuthorIncomeRequest) { r.To = r.From },
-		"reversed":       func(r *dto.AuthorIncomeRequest) { r.From, r.To = r.To, r.From },
-		"future":         func(r *dto.AuthorIncomeRequest) { r.To = incomeTime(t, "2026-12-22T00:00:00Z") },
-		"timezone":       func(r *dto.AuthorIncomeRequest) { r.Timezone = "not/a/timezone" },
-	}
-	for name, mutate := range tests {
-		t.Run(name, func(t *testing.T) {
-			req := base
-			mutate(&req)
-			_, err := resolveStatisticsInterval(req.From, req.To, req.Timezone, incomeTime(t, "2026-12-20T12:00:00Z"))
-			require.ErrorIs(t, err, ErrValidation)
-		})
-	}
-}
-
 func TestAuthorIncomeRepositoryErrorsAndOverflow(t *testing.T) {
 	req := dto.AuthorIncomeRequest{AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, "2020-01-01T00:00:00Z"), From: incomeTime(t, "2026-12-01T00:00:00Z"), To: incomeTime(t, "2026-12-03T00:00:00Z")}
 	for _, cause := range []error{models.ErrAuthorNotFound, context.Canceled, errors.New("database failure")} {
 		uc := &MonetizationUsecase{repo: incomeRepositoryStub{get: func(context.Context, dto.AuthorIncomeRequest, string) (*dto.AuthorIncomeData, error) {
 			return nil, cause
 		}}}
-		_, err := uc.GetAuthorIncome(context.Background(), req)
+		_, err := uc.calculateAuthorIncome(context.Background(), req)
 		require.ErrorIs(t, err, cause)
 		if errors.Is(cause, models.ErrAuthorNotFound) {
 			require.ErrorIs(t, err, ErrNotFound)
@@ -173,31 +166,8 @@ func TestAuthorIncomeRepositoryErrorsAndOverflow(t *testing.T) {
 			{Date: incomeTime(t, "2026-12-01T00:00:00Z"), DonationsMinor: math.MaxInt64}, {Date: incomeTime(t, "2026-12-02T00:00:00Z"), DonationsMinor: 1},
 		}}, nil
 	}}}
-	_, err := uc.GetAuthorIncome(context.Background(), req)
+	_, err := uc.calculateAuthorIncome(context.Background(), req)
 	require.ErrorContains(t, err, "overflowing")
-}
-
-func TestStatisticsIntervalQueryBoundary(t *testing.T) {
-	now := incomeTime(t, "2026-12-20T12:00:00Z")
-	from := incomeTime(t, "2026-12-19T21:00:00Z")
-	to := incomeTime(t, "2026-12-20T21:00:00Z")
-	interval, err := resolveStatisticsInterval(from, to, "Europe/Moscow", now)
-	require.NoError(t, err)
-	require.True(t, interval.from.Equal(from))
-	require.True(t, interval.to.Equal(now))
-	require.Equal(t, "2026-12-20", interval.from.Format(time.DateOnly))
-
-	pastTo := incomeTime(t, "2026-12-19T00:00:00Z")
-	pastFrom := pastTo.AddDate(0, 0, -1)
-	interval, err = resolveStatisticsInterval(pastFrom, pastTo, "", now)
-	require.NoError(t, err)
-	require.True(t, interval.to.Equal(pastTo))
-	require.Equal(t, "UTC", interval.timezone)
-}
-
-func TestAuthorIncomeMissingAuthorCreatedAt(t *testing.T) {
-	_, err := (&MonetizationUsecase{}).GetAuthorIncome(context.Background(), dto.AuthorIncomeRequest{})
-	require.ErrorIs(t, err, ErrValidation)
 }
 
 type statisticsUsecaseMethod struct {
@@ -300,4 +270,38 @@ func TestPostStatisticsByIDs(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAuthorIncomePartialDay(t *testing.T) {
+	uc := &MonetizationUsecase{repo: incomeRepositoryStub{get: func(context.Context, dto.AuthorIncomeRequest, string) (*dto.AuthorIncomeData, error) {
+		return &dto.AuthorIncomeData{}, nil
+	}}}
+	loc, err := time.LoadLocation("Europe/Moscow")
+	require.NoError(t, err)
+	for _, created := range []string{"2025-01-01T00:00:00Z", "2025-03-01T00:00:00Z"} {
+		result, err := uc.calculateAuthorIncome(t.Context(), dto.AuthorIncomeRequest{
+			AuthorID: uuid.New(), AuthorCreatedAt: incomeTime(t, created), Timezone: "Europe/Moscow",
+			From: incomeTime(t, "2025-02-01T21:00:00Z").In(loc), To: incomeTime(t, "2025-02-01T23:00:00Z").In(loc),
+		})
+		require.NoError(t, err)
+		require.Equal(t, "2025-02-02", result.Period.To)
+		require.Len(t, result.Points, 1)
+		require.Equal(t, "2025-02-02", result.Points[0].To)
+	}
+}
+
+func TestAuthorIncomeIdentityErrors(t *testing.T) {
+	ctx := t.Context()
+	authorID := uuid.New()
+	users := mock_monetization_usecase.NewMockIdentityClient(t)
+	uc := &MonetizationUsecase{identity: users}
+	params := statistics.PeriodParams{Period: "all", Timezone: "UTC"}
+
+	users.EXPECT().GetUsers(ctx, []uuid.UUID{authorID}).Return(map[uuid.UUID]*identity.UserInfo{authorID: {}}, nil).Once()
+	_, err := uc.GetAuthorIncome(ctx, authorID, params)
+	require.ErrorIs(t, err, ErrForbidden)
+
+	users.EXPECT().GetUsers(ctx, []uuid.UUID{authorID}).Return(nil, context.DeadlineExceeded).Once()
+	_, err = uc.GetAuthorIncome(ctx, authorID, params)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

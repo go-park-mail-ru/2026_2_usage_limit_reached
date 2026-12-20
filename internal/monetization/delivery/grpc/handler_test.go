@@ -23,7 +23,6 @@ type stubMonetization struct {
 	byDonations         func(context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	bySubscribers       func(context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	byIDs               func(context.Context, dto.PostStatisticsRequest) ([]dto.PostStatistics, error)
-	authorIncome        func(context.Context, dto.AuthorIncomeRequest) (*dto.AuthorIncome, error)
 	checkAccess         func(context.Context, *uuid.UUID, []dto.AccessQuery, bool) ([]dto.AccessDecision, error)
 	validateTiers       func(context.Context, uuid.UUID, []uuid.UUID) ([]dto.TierValidation, error)
 	listAccessibleTiers func(context.Context, *uuid.UUID) ([]uuid.UUID, error)

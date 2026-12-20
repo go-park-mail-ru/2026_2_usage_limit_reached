@@ -12,33 +12,6 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-func (h *Handler) GetAuthorIncome(ctx context.Context, req *monetizationpb.GetAuthorIncomeRequest) (*monetizationpb.GetAuthorIncomeResponse, error) {
-	authorID, err := uuid.Parse(req.GetAuthorId())
-	if err != nil || authorID == uuid.Nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid author_id")
-	}
-
-	if req.GetFrom().CheckValid() != nil || req.GetTo().CheckValid() != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid income interval")
-	}
-	if req.GetAuthorCreatedAt().CheckValid() != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid author_created_at")
-	}
-
-	result, err := h.monetization.GetAuthorIncome(ctx, dto.AuthorIncomeRequest{
-		AuthorCreatedAt: req.GetAuthorCreatedAt().AsTime(),
-		AuthorID:        authorID,
-		From:            req.GetFrom().AsTime(),
-		To:              req.GetTo().AsTime(),
-		Timezone:        req.GetTimezone(),
-	})
-	if err != nil {
-		return nil, h.toStatus(ctx, "get author income", err)
-	}
-
-	return newAuthorIncomeResponse(result), nil
-}
-
 func (h *Handler) GetPostStatistics(ctx context.Context, req *monetizationpb.GetPostStatisticsRequest) (*monetizationpb.GetPostStatisticsResponse, error) {
 	params, financial, err := h.parsePostStatisticsRequest(ctx, req)
 	if err != nil {

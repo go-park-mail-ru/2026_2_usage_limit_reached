@@ -21,408 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type GetAuthorIncomeRequest struct {
-	state         protoimpl.MessageState
-	sizeCache     protoimpl.SizeCache
-	unknownFields protoimpl.UnknownFields
-
-	AuthorId        string                 `protobuf:"bytes,1,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`
-	From            *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
-	To              *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
-	Timezone        string                 `protobuf:"bytes,4,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	AuthorCreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=author_created_at,json=authorCreatedAt,proto3" json:"author_created_at,omitempty"`
-}
-
-func (x *GetAuthorIncomeRequest) Reset() {
-	*x = GetAuthorIncomeRequest{}
-	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[0]
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		ms.StoreMessageInfo(mi)
-	}
-}
-
-func (x *GetAuthorIncomeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetAuthorIncomeRequest) ProtoMessage() {}
-
-func (x *GetAuthorIncomeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[0]
-	if protoimpl.UnsafeEnabled && x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetAuthorIncomeRequest.ProtoReflect.Descriptor instead.
-func (*GetAuthorIncomeRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *GetAuthorIncomeRequest) GetAuthorId() string {
-	if x != nil {
-		return x.AuthorId
-	}
-	return ""
-}
-
-func (x *GetAuthorIncomeRequest) GetFrom() *timestamppb.Timestamp {
-	if x != nil {
-		return x.From
-	}
-	return nil
-}
-
-func (x *GetAuthorIncomeRequest) GetTo() *timestamppb.Timestamp {
-	if x != nil {
-		return x.To
-	}
-	return nil
-}
-
-func (x *GetAuthorIncomeRequest) GetTimezone() string {
-	if x != nil {
-		return x.Timezone
-	}
-	return ""
-}
-
-func (x *GetAuthorIncomeRequest) GetAuthorCreatedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.AuthorCreatedAt
-	}
-	return nil
-}
-
-type IncomePeriod struct {
-	state         protoimpl.MessageState
-	sizeCache     protoimpl.SizeCache
-	unknownFields protoimpl.UnknownFields
-
-	From string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
-	To   string `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
-}
-
-func (x *IncomePeriod) Reset() {
-	*x = IncomePeriod{}
-	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[1]
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		ms.StoreMessageInfo(mi)
-	}
-}
-
-func (x *IncomePeriod) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncomePeriod) ProtoMessage() {}
-
-func (x *IncomePeriod) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[1]
-	if protoimpl.UnsafeEnabled && x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncomePeriod.ProtoReflect.Descriptor instead.
-func (*IncomePeriod) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *IncomePeriod) GetFrom() string {
-	if x != nil {
-		return x.From
-	}
-	return ""
-}
-
-func (x *IncomePeriod) GetTo() string {
-	if x != nil {
-		return x.To
-	}
-	return ""
-}
-
-type IncomeAmounts struct {
-	state         protoimpl.MessageState
-	sizeCache     protoimpl.SizeCache
-	unknownFields protoimpl.UnknownFields
-
-	SubscriptionsMinor *int64 `protobuf:"varint,1,opt,name=subscriptions_minor,json=subscriptionsMinor,proto3,oneof" json:"subscriptions_minor,omitempty"`
-	DonationsMinor     *int64 `protobuf:"varint,2,opt,name=donations_minor,json=donationsMinor,proto3,oneof" json:"donations_minor,omitempty"`
-}
-
-func (x *IncomeAmounts) Reset() {
-	*x = IncomeAmounts{}
-	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[2]
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		ms.StoreMessageInfo(mi)
-	}
-}
-
-func (x *IncomeAmounts) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncomeAmounts) ProtoMessage() {}
-
-func (x *IncomeAmounts) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[2]
-	if protoimpl.UnsafeEnabled && x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncomeAmounts.ProtoReflect.Descriptor instead.
-func (*IncomeAmounts) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *IncomeAmounts) GetSubscriptionsMinor() int64 {
-	if x != nil && x.SubscriptionsMinor != nil {
-		return *x.SubscriptionsMinor
-	}
-	return 0
-}
-
-func (x *IncomeAmounts) GetDonationsMinor() int64 {
-	if x != nil && x.DonationsMinor != nil {
-		return *x.DonationsMinor
-	}
-	return 0
-}
-
-type DonationSources struct {
-	state         protoimpl.MessageState
-	sizeCache     protoimpl.SizeCache
-	unknownFields protoimpl.UnknownFields
-
-	PostsMinor   int64 `protobuf:"varint,1,opt,name=posts_minor,json=postsMinor,proto3" json:"posts_minor,omitempty"`
-	ProfileMinor int64 `protobuf:"varint,2,opt,name=profile_minor,json=profileMinor,proto3" json:"profile_minor,omitempty"`
-}
-
-func (x *DonationSources) Reset() {
-	*x = DonationSources{}
-	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[3]
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		ms.StoreMessageInfo(mi)
-	}
-}
-
-func (x *DonationSources) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DonationSources) ProtoMessage() {}
-
-func (x *DonationSources) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[3]
-	if protoimpl.UnsafeEnabled && x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DonationSources.ProtoReflect.Descriptor instead.
-func (*DonationSources) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *DonationSources) GetPostsMinor() int64 {
-	if x != nil {
-		return x.PostsMinor
-	}
-	return 0
-}
-
-func (x *DonationSources) GetProfileMinor() int64 {
-	if x != nil {
-		return x.ProfileMinor
-	}
-	return 0
-}
-
-type IncomePoint struct {
-	state         protoimpl.MessageState
-	sizeCache     protoimpl.SizeCache
-	unknownFields protoimpl.UnknownFields
-
-	From               string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
-	To                 string `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
-	SubscriptionsMinor *int64 `protobuf:"varint,3,opt,name=subscriptions_minor,json=subscriptionsMinor,proto3,oneof" json:"subscriptions_minor,omitempty"`
-	DonationsMinor     *int64 `protobuf:"varint,4,opt,name=donations_minor,json=donationsMinor,proto3,oneof" json:"donations_minor,omitempty"`
-}
-
-func (x *IncomePoint) Reset() {
-	*x = IncomePoint{}
-	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[4]
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		ms.StoreMessageInfo(mi)
-	}
-}
-
-func (x *IncomePoint) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncomePoint) ProtoMessage() {}
-
-func (x *IncomePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[4]
-	if protoimpl.UnsafeEnabled && x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncomePoint.ProtoReflect.Descriptor instead.
-func (*IncomePoint) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *IncomePoint) GetFrom() string {
-	if x != nil {
-		return x.From
-	}
-	return ""
-}
-
-func (x *IncomePoint) GetTo() string {
-	if x != nil {
-		return x.To
-	}
-	return ""
-}
-
-func (x *IncomePoint) GetSubscriptionsMinor() int64 {
-	if x != nil && x.SubscriptionsMinor != nil {
-		return *x.SubscriptionsMinor
-	}
-	return 0
-}
-
-func (x *IncomePoint) GetDonationsMinor() int64 {
-	if x != nil && x.DonationsMinor != nil {
-		return *x.DonationsMinor
-	}
-	return 0
-}
-
-type GetAuthorIncomeResponse struct {
-	state         protoimpl.MessageState
-	sizeCache     protoimpl.SizeCache
-	unknownFields protoimpl.UnknownFields
-
-	Period          *IncomePeriod    `protobuf:"bytes,1,opt,name=period,proto3" json:"period,omitempty"`
-	GroupBy         string           `protobuf:"bytes,2,opt,name=group_by,json=groupBy,proto3" json:"group_by,omitempty"`
-	Currency        string           `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
-	Totals          *IncomeAmounts   `protobuf:"bytes,4,opt,name=totals,proto3" json:"totals,omitempty"`
-	DonationSources *DonationSources `protobuf:"bytes,5,opt,name=donation_sources,json=donationSources,proto3" json:"donation_sources,omitempty"`
-	Points          []*IncomePoint   `protobuf:"bytes,6,rep,name=points,proto3" json:"points,omitempty"`
-}
-
-func (x *GetAuthorIncomeResponse) Reset() {
-	*x = GetAuthorIncomeResponse{}
-	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[5]
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		ms.StoreMessageInfo(mi)
-	}
-}
-
-func (x *GetAuthorIncomeResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetAuthorIncomeResponse) ProtoMessage() {}
-
-func (x *GetAuthorIncomeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[5]
-	if protoimpl.UnsafeEnabled && x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetAuthorIncomeResponse.ProtoReflect.Descriptor instead.
-func (*GetAuthorIncomeResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *GetAuthorIncomeResponse) GetPeriod() *IncomePeriod {
-	if x != nil {
-		return x.Period
-	}
-	return nil
-}
-
-func (x *GetAuthorIncomeResponse) GetGroupBy() string {
-	if x != nil {
-		return x.GroupBy
-	}
-	return ""
-}
-
-func (x *GetAuthorIncomeResponse) GetCurrency() string {
-	if x != nil {
-		return x.Currency
-	}
-	return ""
-}
-
-func (x *GetAuthorIncomeResponse) GetTotals() *IncomeAmounts {
-	if x != nil {
-		return x.Totals
-	}
-	return nil
-}
-
-func (x *GetAuthorIncomeResponse) GetDonationSources() *DonationSources {
-	if x != nil {
-		return x.DonationSources
-	}
-	return nil
-}
-
-func (x *GetAuthorIncomeResponse) GetPoints() []*IncomePoint {
-	if x != nil {
-		return x.Points
-	}
-	return nil
-}
-
 type PostStatisticsCursor struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -435,7 +33,7 @@ type PostStatisticsCursor struct {
 func (x *PostStatisticsCursor) Reset() {
 	*x = PostStatisticsCursor{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[6]
+		mi := &file_monetization_v1_statistics_proto_msgTypes[0]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -448,7 +46,7 @@ func (x *PostStatisticsCursor) String() string {
 func (*PostStatisticsCursor) ProtoMessage() {}
 
 func (x *PostStatisticsCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[6]
+	mi := &file_monetization_v1_statistics_proto_msgTypes[0]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -461,7 +59,7 @@ func (x *PostStatisticsCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostStatisticsCursor.ProtoReflect.Descriptor instead.
 func (*PostStatisticsCursor) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{6}
+	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *PostStatisticsCursor) GetPostId() string {
@@ -494,7 +92,7 @@ type GetPostStatisticsRequest struct {
 func (x *GetPostStatisticsRequest) Reset() {
 	*x = GetPostStatisticsRequest{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[7]
+		mi := &file_monetization_v1_statistics_proto_msgTypes[1]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -507,7 +105,7 @@ func (x *GetPostStatisticsRequest) String() string {
 func (*GetPostStatisticsRequest) ProtoMessage() {}
 
 func (x *GetPostStatisticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[7]
+	mi := &file_monetization_v1_statistics_proto_msgTypes[1]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -520,7 +118,7 @@ func (x *GetPostStatisticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPostStatisticsRequest.ProtoReflect.Descriptor instead.
 func (*GetPostStatisticsRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{7}
+	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *GetPostStatisticsRequest) GetAuthorId() string {
@@ -578,7 +176,7 @@ type PostStatistics struct {
 func (x *PostStatistics) Reset() {
 	*x = PostStatistics{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[8]
+		mi := &file_monetization_v1_statistics_proto_msgTypes[2]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -591,7 +189,7 @@ func (x *PostStatistics) String() string {
 func (*PostStatistics) ProtoMessage() {}
 
 func (x *PostStatistics) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[8]
+	mi := &file_monetization_v1_statistics_proto_msgTypes[2]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -604,7 +202,7 @@ func (x *PostStatistics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostStatistics.ProtoReflect.Descriptor instead.
 func (*PostStatistics) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{8}
+	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *PostStatistics) GetPostId() string {
@@ -641,7 +239,7 @@ type GetPostStatisticsResponse struct {
 func (x *GetPostStatisticsResponse) Reset() {
 	*x = GetPostStatisticsResponse{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_monetization_v1_statistics_proto_msgTypes[9]
+		mi := &file_monetization_v1_statistics_proto_msgTypes[3]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -654,7 +252,7 @@ func (x *GetPostStatisticsResponse) String() string {
 func (*GetPostStatisticsResponse) ProtoMessage() {}
 
 func (x *GetPostStatisticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_statistics_proto_msgTypes[9]
+	mi := &file_monetization_v1_statistics_proto_msgTypes[3]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +265,7 @@ func (x *GetPostStatisticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPostStatisticsResponse.ProtoReflect.Descriptor instead.
 func (*GetPostStatisticsResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{9}
+	return file_monetization_v1_statistics_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetPostStatisticsResponse) GetItems() []*PostStatistics {
@@ -699,74 +297,7 @@ var file_monetization_v1_statistics_proto_rawDesc = []byte{
 	0x74, 0x6f, 0x12, 0x0f, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e,
 	0x2e, 0x76, 0x31, 0x1a, 0x1f, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2f, 0x70, 0x72, 0x6f, 0x74,
 	0x6f, 0x62, 0x75, 0x66, 0x2f, 0x74, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x2e, 0x70,
-	0x72, 0x6f, 0x74, 0x6f, 0x22, 0xf5, 0x01, 0x0a, 0x16, 0x47, 0x65, 0x74, 0x41, 0x75, 0x74, 0x68,
-	0x6f, 0x72, 0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12,
-	0x1b, 0x0a, 0x09, 0x61, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01,
-	0x28, 0x09, 0x52, 0x08, 0x61, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x49, 0x64, 0x12, 0x2e, 0x0a, 0x04,
-	0x66, 0x72, 0x6f, 0x6d, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f,
-	0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d,
-	0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x04, 0x66, 0x72, 0x6f, 0x6d, 0x12, 0x2a, 0x0a, 0x02,
-	0x74, 0x6f, 0x18, 0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c,
-	0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73,
-	0x74, 0x61, 0x6d, 0x70, 0x52, 0x02, 0x74, 0x6f, 0x12, 0x1a, 0x0a, 0x08, 0x74, 0x69, 0x6d, 0x65,
-	0x7a, 0x6f, 0x6e, 0x65, 0x18, 0x04, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x74, 0x69, 0x6d, 0x65,
-	0x7a, 0x6f, 0x6e, 0x65, 0x12, 0x46, 0x0a, 0x11, 0x61, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x5f, 0x63,
-	0x72, 0x65, 0x61, 0x74, 0x65, 0x64, 0x5f, 0x61, 0x74, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32,
-	0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75,
-	0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x0f, 0x61, 0x75, 0x74,
-	0x68, 0x6f, 0x72, 0x43, 0x72, 0x65, 0x61, 0x74, 0x65, 0x64, 0x41, 0x74, 0x22, 0x32, 0x0a, 0x0c,
-	0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x50, 0x65, 0x72, 0x69, 0x6f, 0x64, 0x12, 0x12, 0x0a, 0x04,
-	0x66, 0x72, 0x6f, 0x6d, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x66, 0x72, 0x6f, 0x6d,
-	0x12, 0x0e, 0x0a, 0x02, 0x74, 0x6f, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x02, 0x74, 0x6f,
-	0x22, 0x9f, 0x01, 0x0a, 0x0d, 0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x41, 0x6d, 0x6f, 0x75, 0x6e,
-	0x74, 0x73, 0x12, 0x34, 0x0a, 0x13, 0x73, 0x75, 0x62, 0x73, 0x63, 0x72, 0x69, 0x70, 0x74, 0x69,
-	0x6f, 0x6e, 0x73, 0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x18, 0x01, 0x20, 0x01, 0x28, 0x03, 0x48,
-	0x00, 0x52, 0x12, 0x73, 0x75, 0x62, 0x73, 0x63, 0x72, 0x69, 0x70, 0x74, 0x69, 0x6f, 0x6e, 0x73,
-	0x4d, 0x69, 0x6e, 0x6f, 0x72, 0x88, 0x01, 0x01, 0x12, 0x2c, 0x0a, 0x0f, 0x64, 0x6f, 0x6e, 0x61,
-	0x74, 0x69, 0x6f, 0x6e, 0x73, 0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x18, 0x02, 0x20, 0x01, 0x28,
-	0x03, 0x48, 0x01, 0x52, 0x0e, 0x64, 0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x73, 0x4d, 0x69,
-	0x6e, 0x6f, 0x72, 0x88, 0x01, 0x01, 0x42, 0x16, 0x0a, 0x14, 0x5f, 0x73, 0x75, 0x62, 0x73, 0x63,
-	0x72, 0x69, 0x70, 0x74, 0x69, 0x6f, 0x6e, 0x73, 0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x42, 0x12,
-	0x0a, 0x10, 0x5f, 0x64, 0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x73, 0x5f, 0x6d, 0x69, 0x6e,
-	0x6f, 0x72, 0x22, 0x57, 0x0a, 0x0f, 0x44, 0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x53, 0x6f,
-	0x75, 0x72, 0x63, 0x65, 0x73, 0x12, 0x1f, 0x0a, 0x0b, 0x70, 0x6f, 0x73, 0x74, 0x73, 0x5f, 0x6d,
-	0x69, 0x6e, 0x6f, 0x72, 0x18, 0x01, 0x20, 0x01, 0x28, 0x03, 0x52, 0x0a, 0x70, 0x6f, 0x73, 0x74,
-	0x73, 0x4d, 0x69, 0x6e, 0x6f, 0x72, 0x12, 0x23, 0x0a, 0x0d, 0x70, 0x72, 0x6f, 0x66, 0x69, 0x6c,
-	0x65, 0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x18, 0x02, 0x20, 0x01, 0x28, 0x03, 0x52, 0x0c, 0x70,
-	0x72, 0x6f, 0x66, 0x69, 0x6c, 0x65, 0x4d, 0x69, 0x6e, 0x6f, 0x72, 0x22, 0xc1, 0x01, 0x0a, 0x0b,
-	0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x50, 0x6f, 0x69, 0x6e, 0x74, 0x12, 0x12, 0x0a, 0x04, 0x66,
-	0x72, 0x6f, 0x6d, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x66, 0x72, 0x6f, 0x6d, 0x12,
-	0x0e, 0x0a, 0x02, 0x74, 0x6f, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x02, 0x74, 0x6f, 0x12,
-	0x34, 0x0a, 0x13, 0x73, 0x75, 0x62, 0x73, 0x63, 0x72, 0x69, 0x70, 0x74, 0x69, 0x6f, 0x6e, 0x73,
-	0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x18, 0x03, 0x20, 0x01, 0x28, 0x03, 0x48, 0x00, 0x52, 0x12,
-	0x73, 0x75, 0x62, 0x73, 0x63, 0x72, 0x69, 0x70, 0x74, 0x69, 0x6f, 0x6e, 0x73, 0x4d, 0x69, 0x6e,
-	0x6f, 0x72, 0x88, 0x01, 0x01, 0x12, 0x2c, 0x0a, 0x0f, 0x64, 0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f,
-	0x6e, 0x73, 0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x18, 0x04, 0x20, 0x01, 0x28, 0x03, 0x48, 0x01,
-	0x52, 0x0e, 0x64, 0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x73, 0x4d, 0x69, 0x6e, 0x6f, 0x72,
-	0x88, 0x01, 0x01, 0x42, 0x16, 0x0a, 0x14, 0x5f, 0x73, 0x75, 0x62, 0x73, 0x63, 0x72, 0x69, 0x70,
-	0x74, 0x69, 0x6f, 0x6e, 0x73, 0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x42, 0x12, 0x0a, 0x10, 0x5f,
-	0x64, 0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x73, 0x5f, 0x6d, 0x69, 0x6e, 0x6f, 0x72, 0x22,
-	0xc2, 0x02, 0x0a, 0x17, 0x47, 0x65, 0x74, 0x41, 0x75, 0x74, 0x68, 0x6f, 0x72, 0x49, 0x6e, 0x63,
-	0x6f, 0x6d, 0x65, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65, 0x12, 0x35, 0x0a, 0x06, 0x70,
-	0x65, 0x72, 0x69, 0x6f, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1d, 0x2e, 0x6d, 0x6f,
-	0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x49, 0x6e,
-	0x63, 0x6f, 0x6d, 0x65, 0x50, 0x65, 0x72, 0x69, 0x6f, 0x64, 0x52, 0x06, 0x70, 0x65, 0x72, 0x69,
-	0x6f, 0x64, 0x12, 0x19, 0x0a, 0x08, 0x67, 0x72, 0x6f, 0x75, 0x70, 0x5f, 0x62, 0x79, 0x18, 0x02,
-	0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x67, 0x72, 0x6f, 0x75, 0x70, 0x42, 0x79, 0x12, 0x1a, 0x0a,
-	0x08, 0x63, 0x75, 0x72, 0x72, 0x65, 0x6e, 0x63, 0x79, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52,
-	0x08, 0x63, 0x75, 0x72, 0x72, 0x65, 0x6e, 0x63, 0x79, 0x12, 0x36, 0x0a, 0x06, 0x74, 0x6f, 0x74,
-	0x61, 0x6c, 0x73, 0x18, 0x04, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1e, 0x2e, 0x6d, 0x6f, 0x6e, 0x65,
-	0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x49, 0x6e, 0x63, 0x6f,
-	0x6d, 0x65, 0x41, 0x6d, 0x6f, 0x75, 0x6e, 0x74, 0x73, 0x52, 0x06, 0x74, 0x6f, 0x74, 0x61, 0x6c,
-	0x73, 0x12, 0x4b, 0x0a, 0x10, 0x64, 0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x5f, 0x73, 0x6f,
-	0x75, 0x72, 0x63, 0x65, 0x73, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x20, 0x2e, 0x6d, 0x6f,
-	0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31, 0x2e, 0x44, 0x6f,
-	0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x53, 0x6f, 0x75, 0x72, 0x63, 0x65, 0x73, 0x52, 0x0f, 0x64,
-	0x6f, 0x6e, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x53, 0x6f, 0x75, 0x72, 0x63, 0x65, 0x73, 0x12, 0x34,
-	0x0a, 0x06, 0x70, 0x6f, 0x69, 0x6e, 0x74, 0x73, 0x18, 0x06, 0x20, 0x03, 0x28, 0x0b, 0x32, 0x1c,
-	0x2e, 0x6d, 0x6f, 0x6e, 0x65, 0x74, 0x69, 0x7a, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x76, 0x31,
-	0x2e, 0x49, 0x6e, 0x63, 0x6f, 0x6d, 0x65, 0x50, 0x6f, 0x69, 0x6e, 0x74, 0x52, 0x06, 0x70, 0x6f,
-	0x69, 0x6e, 0x74, 0x73, 0x22, 0x45, 0x0a, 0x14, 0x50, 0x6f, 0x73, 0x74, 0x53, 0x74, 0x61, 0x74,
+	0x72, 0x6f, 0x74, 0x6f, 0x22, 0x45, 0x0a, 0x14, 0x50, 0x6f, 0x73, 0x74, 0x53, 0x74, 0x61, 0x74,
 	0x69, 0x73, 0x74, 0x69, 0x63, 0x73, 0x43, 0x75, 0x72, 0x73, 0x6f, 0x72, 0x12, 0x17, 0x0a, 0x07,
 	0x70, 0x6f, 0x73, 0x74, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x70,
 	0x6f, 0x73, 0x74, 0x49, 0x64, 0x12, 0x14, 0x0a, 0x05, 0x76, 0x61, 0x6c, 0x75, 0x65, 0x18, 0x02,
@@ -829,37 +360,24 @@ func file_monetization_v1_statistics_proto_rawDescGZIP() []byte {
 	return file_monetization_v1_statistics_proto_rawDescData
 }
 
-var file_monetization_v1_statistics_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_monetization_v1_statistics_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_monetization_v1_statistics_proto_goTypes = []interface{}{
-	(*GetAuthorIncomeRequest)(nil),    // 0: monetization.v1.GetAuthorIncomeRequest
-	(*IncomePeriod)(nil),              // 1: monetization.v1.IncomePeriod
-	(*IncomeAmounts)(nil),             // 2: monetization.v1.IncomeAmounts
-	(*DonationSources)(nil),           // 3: monetization.v1.DonationSources
-	(*IncomePoint)(nil),               // 4: monetization.v1.IncomePoint
-	(*GetAuthorIncomeResponse)(nil),   // 5: monetization.v1.GetAuthorIncomeResponse
-	(*PostStatisticsCursor)(nil),      // 6: monetization.v1.PostStatisticsCursor
-	(*GetPostStatisticsRequest)(nil),  // 7: monetization.v1.GetPostStatisticsRequest
-	(*PostStatistics)(nil),            // 8: monetization.v1.PostStatistics
-	(*GetPostStatisticsResponse)(nil), // 9: monetization.v1.GetPostStatisticsResponse
-	(*timestamppb.Timestamp)(nil),     // 10: google.protobuf.Timestamp
+	(*PostStatisticsCursor)(nil),      // 0: monetization.v1.PostStatisticsCursor
+	(*GetPostStatisticsRequest)(nil),  // 1: monetization.v1.GetPostStatisticsRequest
+	(*PostStatistics)(nil),            // 2: monetization.v1.PostStatistics
+	(*GetPostStatisticsResponse)(nil), // 3: monetization.v1.GetPostStatisticsResponse
+	(*timestamppb.Timestamp)(nil),     // 4: google.protobuf.Timestamp
 }
 var file_monetization_v1_statistics_proto_depIdxs = []int32{
-	10, // 0: monetization.v1.GetAuthorIncomeRequest.from:type_name -> google.protobuf.Timestamp
-	10, // 1: monetization.v1.GetAuthorIncomeRequest.to:type_name -> google.protobuf.Timestamp
-	10, // 2: monetization.v1.GetAuthorIncomeRequest.author_created_at:type_name -> google.protobuf.Timestamp
-	1,  // 3: monetization.v1.GetAuthorIncomeResponse.period:type_name -> monetization.v1.IncomePeriod
-	2,  // 4: monetization.v1.GetAuthorIncomeResponse.totals:type_name -> monetization.v1.IncomeAmounts
-	3,  // 5: monetization.v1.GetAuthorIncomeResponse.donation_sources:type_name -> monetization.v1.DonationSources
-	4,  // 6: monetization.v1.GetAuthorIncomeResponse.points:type_name -> monetization.v1.IncomePoint
-	10, // 7: monetization.v1.GetPostStatisticsRequest.from:type_name -> google.protobuf.Timestamp
-	10, // 8: monetization.v1.GetPostStatisticsRequest.to:type_name -> google.protobuf.Timestamp
-	6,  // 9: monetization.v1.GetPostStatisticsRequest.after:type_name -> monetization.v1.PostStatisticsCursor
-	8,  // 10: monetization.v1.GetPostStatisticsResponse.items:type_name -> monetization.v1.PostStatistics
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	4, // 0: monetization.v1.GetPostStatisticsRequest.from:type_name -> google.protobuf.Timestamp
+	4, // 1: monetization.v1.GetPostStatisticsRequest.to:type_name -> google.protobuf.Timestamp
+	0, // 2: monetization.v1.GetPostStatisticsRequest.after:type_name -> monetization.v1.PostStatisticsCursor
+	2, // 3: monetization.v1.GetPostStatisticsResponse.items:type_name -> monetization.v1.PostStatistics
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_monetization_v1_statistics_proto_init() }
@@ -869,78 +387,6 @@ func file_monetization_v1_statistics_proto_init() {
 	}
 	if !protoimpl.UnsafeEnabled {
 		file_monetization_v1_statistics_proto_msgTypes[0].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*GetAuthorIncomeRequest); i {
-			case 0:
-				return &v.state
-			case 1:
-				return &v.sizeCache
-			case 2:
-				return &v.unknownFields
-			default:
-				return nil
-			}
-		}
-		file_monetization_v1_statistics_proto_msgTypes[1].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*IncomePeriod); i {
-			case 0:
-				return &v.state
-			case 1:
-				return &v.sizeCache
-			case 2:
-				return &v.unknownFields
-			default:
-				return nil
-			}
-		}
-		file_monetization_v1_statistics_proto_msgTypes[2].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*IncomeAmounts); i {
-			case 0:
-				return &v.state
-			case 1:
-				return &v.sizeCache
-			case 2:
-				return &v.unknownFields
-			default:
-				return nil
-			}
-		}
-		file_monetization_v1_statistics_proto_msgTypes[3].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*DonationSources); i {
-			case 0:
-				return &v.state
-			case 1:
-				return &v.sizeCache
-			case 2:
-				return &v.unknownFields
-			default:
-				return nil
-			}
-		}
-		file_monetization_v1_statistics_proto_msgTypes[4].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*IncomePoint); i {
-			case 0:
-				return &v.state
-			case 1:
-				return &v.sizeCache
-			case 2:
-				return &v.unknownFields
-			default:
-				return nil
-			}
-		}
-		file_monetization_v1_statistics_proto_msgTypes[5].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*GetAuthorIncomeResponse); i {
-			case 0:
-				return &v.state
-			case 1:
-				return &v.sizeCache
-			case 2:
-				return &v.unknownFields
-			default:
-				return nil
-			}
-		}
-		file_monetization_v1_statistics_proto_msgTypes[6].Exporter = func(v interface{}, i int) interface{} {
 			switch v := v.(*PostStatisticsCursor); i {
 			case 0:
 				return &v.state
@@ -952,7 +398,7 @@ func file_monetization_v1_statistics_proto_init() {
 				return nil
 			}
 		}
-		file_monetization_v1_statistics_proto_msgTypes[7].Exporter = func(v interface{}, i int) interface{} {
+		file_monetization_v1_statistics_proto_msgTypes[1].Exporter = func(v interface{}, i int) interface{} {
 			switch v := v.(*GetPostStatisticsRequest); i {
 			case 0:
 				return &v.state
@@ -964,7 +410,7 @@ func file_monetization_v1_statistics_proto_init() {
 				return nil
 			}
 		}
-		file_monetization_v1_statistics_proto_msgTypes[8].Exporter = func(v interface{}, i int) interface{} {
+		file_monetization_v1_statistics_proto_msgTypes[2].Exporter = func(v interface{}, i int) interface{} {
 			switch v := v.(*PostStatistics); i {
 			case 0:
 				return &v.state
@@ -976,7 +422,7 @@ func file_monetization_v1_statistics_proto_init() {
 				return nil
 			}
 		}
-		file_monetization_v1_statistics_proto_msgTypes[9].Exporter = func(v interface{}, i int) interface{} {
+		file_monetization_v1_statistics_proto_msgTypes[3].Exporter = func(v interface{}, i int) interface{} {
 			switch v := v.(*GetPostStatisticsResponse); i {
 			case 0:
 				return &v.state
@@ -990,15 +436,13 @@ func file_monetization_v1_statistics_proto_init() {
 		}
 	}
 	file_monetization_v1_statistics_proto_msgTypes[2].OneofWrappers = []interface{}{}
-	file_monetization_v1_statistics_proto_msgTypes[4].OneofWrappers = []interface{}{}
-	file_monetization_v1_statistics_proto_msgTypes[8].OneofWrappers = []interface{}{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_monetization_v1_statistics_proto_rawDesc,
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

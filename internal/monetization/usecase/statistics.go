@@ -7,25 +7,44 @@ import (
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/google/uuid"
 )
 
-func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest) (*dto.AuthorIncome, error) {
-	if req.AuthorCreatedAt.IsZero() {
-		return nil, fmt.Errorf("author creation time is required: %w", ErrValidation)
-	}
-	interval, err := resolveStatisticsInterval(req.From, req.To, req.Timezone, time.Now())
+func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (*dto.AuthorIncome, error) {
+	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{authorID})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get statistics author: %w", err)
 	}
 
-	from, to, groupBy := interval.from, interval.to, interval.groupBy
-	req.Timezone = interval.timezone
-	req.From = interval.from
-	req.To = interval.to
+	author := users[authorID]
+	if author == nil || author.AuthorCreatedAt == nil {
+		return nil, ErrForbidden
+	}
+
+	from, to, err := params.Resolve(*author.AuthorCreatedAt, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("resolve statistics period: %w: %w", ErrValidation, err)
+	}
+
+	return uc.calculateAuthorIncome(ctx, dto.AuthorIncomeRequest{
+		AuthorID:        authorID,
+		AuthorCreatedAt: *author.AuthorCreatedAt,
+		From:            from,
+		To:              to,
+		Timezone:        params.Timezone,
+	})
+}
+
+func (uc *MonetizationUsecase) calculateAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest) (*dto.AuthorIncome, error) {
+	from, to := req.From, req.To
+	groupBy := "day"
+	if to.After(from.AddDate(0, 0, 31)) {
+		groupBy = "month"
+	}
 
 	result := &dto.AuthorIncome{
-		Period:   dto.IncomePeriod{From: from.Format(time.DateOnly), To: to.AddDate(0, 0, -1).Format(time.DateOnly)},
+		Period:   dto.IncomePeriod{From: from.Format(time.DateOnly), To: to.Add(-time.Nanosecond).Format(time.DateOnly)},
 		GroupBy:  groupBy,
 		Currency: "RUB",
 		Points:   make([]dto.IncomePoint, 0),
@@ -35,7 +54,7 @@ func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, req dto.Auth
 		for start := from; start.Before(to); {
 			end, _ := incomeGroupBounds(start, to, groupBy)
 			result.Points = append(result.Points, dto.IncomePoint{
-				From: start.Format(time.DateOnly), To: end.AddDate(0, 0, -1).Format(time.DateOnly),
+				From: start.Format(time.DateOnly), To: end.Add(-time.Nanosecond).Format(time.DateOnly),
 			})
 			start = end
 		}
@@ -59,7 +78,7 @@ func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, req dto.Auth
 	for start := from; start.Before(to); {
 		end, key := incomeGroupBounds(start, to, groupBy)
 
-		point := dto.IncomePoint{From: start.Format(time.DateOnly), To: end.AddDate(0, 0, -1).Format(time.DateOnly)}
+		point := dto.IncomePoint{From: start.Format(time.DateOnly), To: end.Add(-time.Nanosecond).Format(time.DateOnly)}
 		if end.After(req.AuthorCreatedAt) {
 			bucket := buckets[key]
 			if bucket.SubscriptionsMinor < 0 || bucket.DonationsMinor < 0 ||
@@ -80,43 +99,6 @@ func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, req dto.Auth
 	result.Totals = dto.IncomeAmounts{SubscriptionsMinor: &subscriptions, DonationsMinor: &donations}
 	result.DonationSources = &sources
 	return result, nil
-}
-
-type statisticsInterval struct {
-	from, to time.Time
-	timezone string
-	groupBy  string
-}
-
-func resolveStatisticsInterval(from, to time.Time, timezone string, now time.Time) (statisticsInterval, error) {
-	if timezone == "" {
-		timezone = "UTC"
-	}
-
-	loc, err := time.LoadLocation(timezone)
-	if err != nil {
-		return statisticsInterval{}, fmt.Errorf("invalid timezone: %w", ErrValidation)
-	}
-
-	if from.IsZero() || to.IsZero() || !from.Before(to) {
-		return statisticsInterval{}, fmt.Errorf("invalid statistics interval: %w", ErrValidation)
-	}
-
-	from, to = from.In(loc), to.In(loc)
-	today := now.In(loc)
-	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
-	if to.After(today.AddDate(0, 0, 1)) {
-		return statisticsInterval{}, fmt.Errorf("statistics interval ends in the future: %w", ErrValidation)
-	}
-
-	interval := statisticsInterval{from: from, to: to, timezone: timezone, groupBy: "day"}
-	if to.After(from.AddDate(0, 0, 31)) {
-		interval.groupBy = "month"
-	}
-	if to.After(now) {
-		interval.to = now
-	}
-	return interval, nil
 }
 
 func incomeGroupBounds(start, to time.Time, groupBy string) (time.Time, string) {

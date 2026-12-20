@@ -13,6 +13,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
 	moneycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -163,7 +164,7 @@ func TestPostStatisticsFinancialPagination(t *testing.T) {
 		for _, query := range []string{"", "match", "missing"} {
 			t.Run(sort+"/"+query, func(t *testing.T) {
 				uc, author, posts, money := statisticsFixture(t)
-				params := dto.PostStatisticsParams{Period: "30d", Timezone: "UTC", Sort: sort, Query: query}
+				params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "30d", Timezone: "UTC"}, Sort: sort, Query: query}
 				expectedZero, expectedPositive := make([]uuid.UUID, 0), make([]uuid.UUID, 0)
 				for i, post := range posts {
 					if !strings.Contains(post.Title, query) {
@@ -222,7 +223,7 @@ func TestPostStatisticsLocalPagination(t *testing.T) {
 	for _, sort := range []string{"new", "old", "views_desc", "views_asc", "likes_desc", "likes_asc"} {
 		t.Run(sort, func(t *testing.T) {
 			uc, author, posts, _ := statisticsFixture(t)
-			params := dto.PostStatisticsParams{Period: "30d", Timezone: "UTC", Sort: sort}
+			params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "30d", Timezone: "UTC"}, Sort: sort}
 			got := make([]uuid.UUID, 0)
 			for {
 				page, err := uc.GetPostStatistics(context.Background(), &author, params)
@@ -253,7 +254,7 @@ func TestPostStatisticsLocalPagination(t *testing.T) {
 
 func TestPostStatisticsCursorScope(t *testing.T) {
 	uc, author, _, _ := statisticsFixture(t)
-	params := dto.PostStatisticsParams{Period: "30d", Timezone: "UTC", Sort: "new"}
+	params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "30d", Timezone: "UTC"}, Sort: "new"}
 	page, err := uc.GetPostStatistics(context.Background(), &author, params)
 	require.NoError(t, err)
 	require.NotNil(t, page.NextCursor)
@@ -270,7 +271,7 @@ func TestPostStatisticsCursorScope(t *testing.T) {
 
 func TestPostStatisticsAuthorizationAndErrors(t *testing.T) {
 	uc, author, posts, _ := statisticsFixture(t)
-	params := dto.PostStatisticsParams{Period: "30d", Timezone: "UTC", Sort: "new"}
+	params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "30d", Timezone: "UTC"}, Sort: "new"}
 	uc.identity = statisticsIdentityStub{author: &identitycontracts.UserInfo{ID: author}}
 	_, err := uc.GetPostStatistics(context.Background(), &author, params)
 	require.ErrorIs(t, err, ErrForbidden)
@@ -288,17 +289,9 @@ func TestPostStatisticsAuthorizationAndErrors(t *testing.T) {
 	require.ErrorIs(t, err, failure)
 }
 
-func TestPostStatisticsAllPeriod(t *testing.T) {
-	created := time.Date(2025, 3, 7, 23, 30, 0, 0, time.UTC)
-	state, err := resolvePostStatisticsScope(uuid.New(), dto.PostStatisticsParams{Period: "all", Timezone: "Europe/Moscow", Sort: "new"}, created)
-	require.NoError(t, err)
-	require.Equal(t, "2025-03-08", state.From.Format(time.DateOnly))
-	require.Equal(t, time.Date(2025, 3, 7, 21, 0, 0, 0, time.UTC), state.From.UTC())
-}
-
 func TestPostStatisticsCursorUsesCurrentQuery(t *testing.T) {
 	uc, author, _, _ := statisticsFixture(t)
-	params := dto.PostStatisticsParams{Period: "30d", Timezone: "UTC", Sort: "new"}
+	params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "30d", Timezone: "UTC"}, Sort: "new"}
 	first, err := uc.GetPostStatistics(context.Background(), &author, params)
 	require.NoError(t, err)
 	require.NotNil(t, first.NextCursor)
@@ -322,7 +315,7 @@ func TestPostStatisticsResponsePeriod(t *testing.T) {
 		{"partial current day", time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			page, err := newPostStatisticsPage(dto.PostStatisticsScope{
+			page, err := newPostStatisticsPage(dto.StatisticsScope{
 				AuthorID: uuid.New(), From: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), To: tc.to,
 			}, "UTC", nil, nil)
 			require.NoError(t, err)
@@ -337,7 +330,7 @@ func TestPostStatisticsBeforeAuthorCreation(t *testing.T) {
 			uc, author, _, _ := statisticsFixture(t)
 			uc.repo, uc.monetization = nil, nil
 			page, err := uc.GetPostStatistics(t.Context(), &author, dto.PostStatisticsParams{
-				From: "2024-12-01", To: "2024-12-31", Timezone: "UTC", Sort: sort,
+				PeriodParams: statistics.PeriodParams{From: "2024-12-01", To: "2024-12-31", Timezone: "UTC"}, Sort: sort,
 			})
 			require.NoError(t, err)
 			require.Equal(t, dto.StatisticsPeriod{From: "2024-12-01", To: "2024-12-31"}, page.Period)
@@ -363,7 +356,7 @@ func TestPostStatisticsFinancialPageBoundary(t *testing.T) {
 				if size == 21 {
 					money[20].DonationsMinor = &other
 				}
-				params := dto.PostStatisticsParams{Period: "all", Timezone: "UTC", Sort: sort, Query: "found"}
+				params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "all", Timezone: "UTC"}, Sort: sort, Query: "found"}
 				page, err := uc.GetPostStatistics(t.Context(), &author, params)
 				require.NoError(t, err)
 				require.Len(t, page.Items, 20)
@@ -388,7 +381,7 @@ func TestPostStatisticsResumeAfterLastVisiblePost(t *testing.T) {
 		t.Run(sort, func(t *testing.T) {
 			uc, author, posts, stats := statisticsFixture(t)
 			client := uc.monetization.(*statisticsMoneyStub)
-			params := dto.PostStatisticsParams{Period: "all", Timezone: "UTC", Sort: sort}
+			params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "all", Timezone: "UTC"}, Sort: sort}
 			amount, count, zero := int64(4200), int64(3), int64(0)
 			for i := range stats {
 				stats[i].DonationsMinor, stats[i].NewSubscribersCount = &amount, &count
@@ -443,7 +436,7 @@ func TestPostStatisticsSearchSkipsEntireBatch(t *testing.T) {
 			}
 			posts[20].Title = "visible"
 			page, err := uc.GetPostStatistics(t.Context(), &author, dto.PostStatisticsParams{
-				Period: "all", Timezone: "UTC", Sort: sort, Query: "visible",
+				PeriodParams: statistics.PeriodParams{Period: "all", Timezone: "UTC"}, Sort: sort, Query: "visible",
 			})
 			require.NoError(t, err)
 			require.Len(t, page.Items, 1)
@@ -473,7 +466,7 @@ func TestPostStatisticsFullPageWithoutSearch(t *testing.T) {
 				stats[i].DonationsMinor, stats[i].NewSubscribersCount = &amount, &count
 			}
 
-			params := dto.PostStatisticsParams{Period: "all", Timezone: "UTC", Sort: sort}
+			params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "all", Timezone: "UTC"}, Sort: sort}
 			page, err := uc.GetPostStatistics(t.Context(), &author, params)
 			require.NoError(t, err)
 			require.Len(t, page.Items, 20)
@@ -502,7 +495,7 @@ func TestPostStatisticsAllZeroPages(t *testing.T) {
 				stats[i].DonationsMinor, stats[i].NewSubscribersCount = &zero, &zero
 			}
 			client := uc.monetization.(*statisticsMoneyStub)
-			params := dto.PostStatisticsParams{Period: "all", Timezone: "UTC", Sort: sort}
+			params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "all", Timezone: "UTC"}, Sort: sort}
 			for i, size := range []int{20, 20, 5} {
 				page, err := uc.GetPostStatistics(t.Context(), &author, params)
 				require.NoError(t, err)

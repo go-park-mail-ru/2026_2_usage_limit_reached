@@ -14,6 +14,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	contentuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -26,9 +27,9 @@ func TestPostStatisticsHTTPParametersAndResponse(t *testing.T) {
 		name, query string
 		params      dto.PostStatisticsParams
 	}{
-		{"defaults", "", dto.PostStatisticsParams{Period: "30d", Timezone: "UTC", Sort: "donations_desc"}},
-		{"custom period", "?from=2026-01-01&to=2026-01-01&timezone=Europe%2FMoscow&sort=likes_asc&q=%20тест%20&cursor=next", dto.PostStatisticsParams{From: "2026-01-01", To: "2026-01-01", Timezone: "Europe/Moscow", Sort: "likes_asc", Query: "тест", Cursor: "next"}},
-		{"all time", "?period=all&sort=subscribers_desc", dto.PostStatisticsParams{Period: "all", Timezone: "UTC", Sort: "subscribers_desc"}},
+		{"defaults", "", dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "30d", Timezone: "UTC"}, Sort: "donations_desc"}},
+		{"custom period", "?from=2026-01-01&to=2026-01-01&timezone=Europe%2FMoscow&sort=likes_asc&q=%20тест%20&cursor=next", dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{From: "2026-01-01", To: "2026-01-01", Timezone: "Europe/Moscow"}, Sort: "likes_asc", Query: "тест", Cursor: "next"}},
+		{"all time", "?period=all&sort=subscribers_desc", dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "all", Timezone: "UTC"}, Sort: "subscribers_desc"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			uc := mock_delivery_http.NewMockContentUsecase(t)
@@ -146,7 +147,7 @@ func TestPostStatisticsHTTPSorts(t *testing.T) {
 		t.Run(sort, func(t *testing.T) {
 			uc := mock_delivery_http.NewMockContentUsecase(t)
 			author := uuid.New()
-			params := dto.PostStatisticsParams{Period: "30d", Timezone: "UTC", Sort: sort}
+			params := dto.PostStatisticsParams{PeriodParams: statistics.PeriodParams{Period: "30d", Timezone: "UTC"}, Sort: sort}
 			uc.EXPECT().GetPostStatistics(mock.Anything, &author, params).Return(&dto.PostStatisticsPage{Currency: "RUB", Items: []dto.PostStatisticsItem{}}, nil).Once()
 			handler := handlers.NewStatisticsHandler(uc, testutils.SetupValidator(), testutils.SetupLogger(), attachmentBase)
 			rec := httptest.NewRecorder()

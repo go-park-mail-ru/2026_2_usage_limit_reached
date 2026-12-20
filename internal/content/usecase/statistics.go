@@ -25,13 +25,6 @@ func (uc *ContentUsecase) CreatePostView(ctx context.Context, userID *uuid.UUID,
 	return nil
 }
 
-const (
-	StatisticsPeriod7Days  = "7d"
-	StatisticsPeriod30Days = "30d"
-	StatisticsPeriodYear   = "year"
-	StatisticsPeriodAll    = "all"
-)
-
 const statisticsPageSize = 20
 
 type postStatisticsPage = feed.Page[dto.PostStatisticsItem, dto.PostStatisticsCursor]
@@ -65,29 +58,26 @@ func (uc *ContentUsecase) GetPostStatistics(ctx context.Context, userID *uuid.UU
 		return nil, fmt.Errorf("decode post statistics cursor: %w: %w", ErrValidation, err)
 	}
 
-	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{*userID})
+	createdAt, err := uc.statisticsAuthorCreatedAt(ctx, *userID)
 	if err != nil {
-		return nil, fmt.Errorf("get statistics author: %w", err)
-	}
-	author := users[*userID]
-	if author == nil || author.AuthorCreatedAt == nil {
-		return nil, ErrForbidden
+		return nil, err
 	}
 
-	var scope dto.PostStatisticsScope
+	var scope dto.StatisticsScope
 	if after != nil {
-		scope = after.PostStatisticsScope
+		scope = after.StatisticsScope
 	} else {
-		scope, err = resolvePostStatisticsScope(*userID, params, *author.AuthorCreatedAt)
+		scope.AuthorID = *userID
+		scope.From, scope.To, err = params.Resolve(createdAt, time.Now())
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("resolve statistics period: %w: %w", ErrValidation, err)
 		}
 	}
-	if !scope.To.After(*author.AuthorCreatedAt) || !scope.To.After(scope.From) { // если пришел период до создания автора или невалидный, отдаем пустую страницу
+	if !scope.To.After(createdAt) || !scope.To.After(scope.From) { // если пришел период до создания автора или невалидный, отдаем пустую страницу
 		return newPostStatisticsPage(scope, params.Timezone, []dto.PostStatisticsItem{}, nil)
 	}
 
-	query := dto.PostStatisticsQuery{PostStatisticsScope: scope, Sort: params.Sort, Query: params.Query}
+	query := dto.PostStatisticsQuery{StatisticsScope: scope, Sort: params.Sort, Query: params.Query}
 	page, err := getPage(ctx, query, after)
 	if err != nil {
 		return nil, err
@@ -100,7 +90,7 @@ func (uc *ContentUsecase) GetPostStatistics(ctx context.Context, userID *uuid.UU
 	return newPostStatisticsPage(scope, params.Timezone, page.Items, next)
 }
 
-func newPostStatisticsPage(scope dto.PostStatisticsScope, timezone string, items []dto.PostStatisticsItem, next *string) (*dto.PostStatisticsPage, error) {
+func newPostStatisticsPage(scope dto.StatisticsScope, timezone string, items []dto.PostStatisticsItem, next *string) (*dto.PostStatisticsPage, error) {
 	loc, err := time.LoadLocation(timezone)
 	if err != nil {
 		return nil, fmt.Errorf("statistics timezone: %w: %w", ErrValidation, err)
@@ -116,44 +106,16 @@ func newPostStatisticsPage(scope dto.PostStatisticsScope, timezone string, items
 	}, nil
 }
 
-// Подготавливает корректный период
-func resolvePostStatisticsScope(authorID uuid.UUID, params dto.PostStatisticsParams, createdAt time.Time) (dto.PostStatisticsScope, error) {
-	loc, err := time.LoadLocation(params.Timezone)
+func (uc *ContentUsecase) statisticsAuthorCreatedAt(ctx context.Context, authorID uuid.UUID) (time.Time, error) {
+	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{authorID})
 	if err != nil {
-		return dto.PostStatisticsScope{}, fmt.Errorf("statistics timezone: %w: %w", ErrValidation, err)
+		return time.Time{}, fmt.Errorf("get statistics author: %w", err)
 	}
-
-	now := time.Now().In(loc)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	from, to := today, today.AddDate(0, 0, 1)
-
-	if params.From != "" {
-		from, err = time.ParseInLocation(time.DateOnly, params.From, loc)
-		if err != nil {
-			return dto.PostStatisticsScope{}, fmt.Errorf("statistics from: %w: %w", ErrValidation, err)
-		}
-		to, err = time.ParseInLocation(time.DateOnly, params.To, loc)
-		if err != nil {
-			return dto.PostStatisticsScope{}, fmt.Errorf("statistics to: %w: %w", ErrValidation, err)
-		}
-		to = to.AddDate(0, 0, 1)
-	} else {
-		switch params.Period {
-		case StatisticsPeriod7Days:
-			from = today.AddDate(0, 0, -6)
-		case StatisticsPeriod30Days:
-			from = today.AddDate(0, 0, -29)
-		case StatisticsPeriodYear:
-			from = time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, loc).AddDate(0, -11, 0)
-		case StatisticsPeriodAll:
-			created := createdAt.In(loc)
-			from = time.Date(created.Year(), created.Month(), created.Day(), 0, 0, 0, 0, loc)
-		}
+	author := users[authorID]
+	if author == nil || author.AuthorCreatedAt == nil {
+		return time.Time{}, ErrForbidden
 	}
-	if to.After(now) {
-		to = now
-	}
-	return dto.PostStatisticsScope{AuthorID: authorID, From: from, To: to}, nil
+	return *author.AuthorCreatedAt, nil
 }
 
 func (uc *ContentUsecase) getLocalPostStatistics(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor) (*postStatisticsPage, error) {
@@ -163,7 +125,7 @@ func (uc *ContentUsecase) getLocalPostStatistics(ctx context.Context, query dto.
 	}
 
 	page := feed.Paginate(items, statisticsPageSize, func(item dto.PostStatisticsItem) dto.PostStatisticsCursor {
-		next := dto.PostStatisticsCursor{PostStatisticsScope: query.PostStatisticsScope, PostID: item.ID, PublishedAt: item.PublishedAt}
+		next := dto.PostStatisticsCursor{StatisticsScope: query.StatisticsScope, PostID: item.ID, PublishedAt: item.PublishedAt}
 		switch query.Sort {
 		case dto.PostStatisticsSortViewsDesc, dto.PostStatisticsSortViewsAsc:
 			next.Value = *item.ViewsCount
@@ -299,9 +261,9 @@ func (uc *ContentUsecase) getFinancialPostStatistics(ctx context.Context, query 
 func setFinancialNextCursor(page *postStatisticsPage, query dto.PostStatisticsQuery) {
 	last := page.Items[len(page.Items)-1]
 	page.Next = &dto.PostStatisticsCursor{
-		PostStatisticsScope: query.PostStatisticsScope,
-		PostID:              last.ID,
-		Value:               *financialStatisticsValue(query.Sort, last.DonationsMinor, last.NewSubscribersCount),
+		StatisticsScope: query.StatisticsScope,
+		PostID:          last.ID,
+		Value:           *financialStatisticsValue(query.Sort, last.DonationsMinor, last.NewSubscribersCount),
 	}
 }
 

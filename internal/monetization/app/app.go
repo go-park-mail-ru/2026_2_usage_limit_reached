@@ -114,6 +114,7 @@ func Run(configPath string) error {
 		public,
 		private,
 		httprouter.Router{
+			Statistics:   monetizationhttp.NewStatisticsHandler(monetizationUc, valid, appLogger),
 			Payout:       monetizationhttp.NewPayoutHandler(monetizationUc, valid, appLogger),
 			Payment:      monetizationhttp.NewPaymentHandler(monetizationUc, appLogger),
 			Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),

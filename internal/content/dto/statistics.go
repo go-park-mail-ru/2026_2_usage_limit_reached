@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 
 	"github.com/google/uuid"
@@ -23,22 +24,16 @@ const (
 )
 
 type PostStatisticsParams struct {
-	Period   string
-	From     string
-	To       string
-	Timezone string
-	Sort     string
-	Query    string
-	Cursor   string
+	statistics.PeriodParams
+	Sort   string
+	Query  string
+	Cursor string
 }
 
 func (p PostStatisticsParams) Validate(v *validator.Validator) error {
 	errs := make([]error, 0)
-	if !v.IsValidStatisticsTimezone(p.Timezone) {
-		errs = append(errs, errors.New("invalid statistics timezone"))
-	}
-	if !v.IsValidStatisticsPeriod(p.Period, p.From, p.To, p.Timezone, time.Now()) {
-		errs = append(errs, errors.New("invalid statistics period"))
+	if err := p.PeriodParams.Validate(v); err != nil {
+		errs = append(errs, err)
 	}
 	if !v.IsValidPostStatisticsSort(p.Sort) {
 		errs = append(errs, errors.New("invalid post statistics sort"))
@@ -78,18 +73,18 @@ type PostStatisticsPage struct {
 }
 
 type PostStatisticsQuery struct {
-	PostStatisticsScope
+	StatisticsScope
 	Query, Sort string
 }
 
-type PostStatisticsScope struct {
+type StatisticsScope struct {
 	AuthorID uuid.UUID `json:"author_id"`
 	From     time.Time `json:"from"`
 	To       time.Time `json:"to"`
 }
 
 type PostStatisticsCursor struct {
-	PostStatisticsScope
+	StatisticsScope
 	Value       int64      `json:"value"`                  // Значение показателя у последнего поста, для сортировки по дате не используется
 	PostID      uuid.UUID  `json:"post_id"`                // ID последнего показанного поста
 	PublishedAt *time.Time `json:"published_at,omitempty"` // Время публикации последнего показанного поста

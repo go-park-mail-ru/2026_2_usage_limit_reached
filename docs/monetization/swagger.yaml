@@ -9,6 +9,24 @@ components:
         withdrawn_minor:
           type: integer
       type: object
+    dto.AuthorIncome:
+      properties:
+        currency:
+          type: string
+        donation_sources:
+          $ref: '#/components/schemas/dto.DonationSources'
+        group_by:
+          type: string
+        period:
+          $ref: '#/components/schemas/dto.IncomePeriod'
+        points:
+          items:
+            $ref: '#/components/schemas/dto.IncomePoint'
+          type: array
+          uniqueItems: false
+        totals:
+          $ref: '#/components/schemas/dto.IncomeAmounts'
+      type: object
     dto.BindPayoutMethodRequest:
       properties:
         card_type:
@@ -66,8 +84,6 @@ components:
         request_key:
           type: string
         save_payment_method:
-          description: SavePaymentMethod просит провайдера сохранить использованный
-            способ оплаты; по умолчанию false, сохранение подтверждает провайдер
           type: boolean
         tier_id:
           type: string
@@ -115,6 +131,13 @@ components:
         next_cursor:
           type: string
       type: object
+    dto.DonationSources:
+      properties:
+        posts_minor:
+          type: integer
+        profile_minor:
+          type: integer
+      type: object
     dto.DonationUserInfo:
       properties:
         avatar_url:
@@ -142,6 +165,31 @@ components:
           type: string
         user:
           $ref: '#/components/schemas/dto.DonationUserInfo'
+      type: object
+    dto.IncomeAmounts:
+      properties:
+        donations_minor:
+          type: integer
+        subscriptions_minor:
+          type: integer
+      type: object
+    dto.IncomePeriod:
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+      type: object
+    dto.IncomePoint:
+      properties:
+        donations_minor:
+          type: integer
+        from:
+          type: string
+        subscriptions_minor:
+          type: integer
+        to:
+          type: string
       type: object
     dto.PayoutListResponse:
       properties:
@@ -857,6 +905,72 @@ paths:
       summary: Запрос выплаты автору
       tags:
       - payouts
+  /profile/me/statistics/income:
+    get:
+      parameters:
+      - description: Период
+        in: query
+        name: period
+        schema:
+          default: 30d
+          enum:
+          - 7d
+          - 30d
+          - year
+          - all
+          type: string
+      - description: Начало своего периода (YYYY-MM-DD)
+        in: query
+        name: from
+        schema:
+          type: string
+      - description: Конец своего периода включительно (YYYY-MM-DD)
+        in: query
+        name: to
+        schema:
+          type: string
+      - description: Часовой пояс IANA
+        in: query
+        name: timezone
+        schema:
+          default: UTC
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.AuthorIncome'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Доход автора
+      tags:
+      - statistics
   /profile/me/tiers:
     get:
       description: Возвращает открытые и архивные уровни текущего автора страницами

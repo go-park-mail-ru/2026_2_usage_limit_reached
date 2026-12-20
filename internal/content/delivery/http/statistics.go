@@ -8,22 +8,14 @@ import (
 	"strings"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 )
 
-const (
-	periodField   = "period"
-	fromField     = "from"
-	toField       = "to"
-	timezoneField = "timezone"
-
-	defaultStatisticsPeriod   = "30d"
-	defaultStatisticsTimezone = "UTC"
-	defaultPostStatisticsSort = dto.PostStatisticsSortDonationsDesc
-)
+const defaultPostStatisticsSort = dto.PostStatisticsSortDonationsDesc
 
 type StatisticsHandler struct {
 	uc             ContentUsecase
@@ -63,6 +55,7 @@ func (h *StatisticsHandler) AddPostView(w http.ResponseWriter, r *http.Request) 
 // GetPostStatistics возвращает статистику постов текущего автора.
 // @Summary Статистика постов автора
 // @Tags statistics
+// @Security CookieAuth
 // @Produce json
 // @Param period query string false "Период" Enums(7d, 30d, year, all) default(30d)
 // @Param from query string false "Начало своего периода (YYYY-MM-DD)"
@@ -109,19 +102,10 @@ func (h *StatisticsHandler) GetPostStatistics(w http.ResponseWriter, r *http.Req
 
 func postStatisticsParams(query url.Values) dto.PostStatisticsParams {
 	params := dto.PostStatisticsParams{
-		Period:   query.Get(periodField),
-		From:     query.Get(fromField),
-		To:       query.Get(toField),
-		Timezone: query.Get(timezoneField),
-		Sort:     query.Get(sortField),
-		Query:    strings.TrimSpace(query.Get(queryField)),
-		Cursor:   query.Get(cursorField),
-	}
-	if params.Period == "" && params.From == "" && params.To == "" {
-		params.Period = defaultStatisticsPeriod
-	}
-	if params.Timezone == "" {
-		params.Timezone = defaultStatisticsTimezone
+		PeriodParams: statistics.ParsePeriod(query),
+		Sort:         query.Get(sortField),
+		Query:        strings.TrimSpace(query.Get(queryField)),
+		Cursor:       query.Get(cursorField),
 	}
 	if params.Sort == "" {
 		params.Sort = defaultPostStatisticsSort

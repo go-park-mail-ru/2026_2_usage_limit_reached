@@ -44,3 +44,24 @@ message GetAuthorIncomeResponse {
   DonationSources donation_sources = 5;
   repeated IncomePoint points = 6;
 }
+
+message GetPostStatisticsRequest {
+  string author_id = 1;
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+  repeated string post_ids = 4;
+  string sort_by = 5;
+  optional string cursor = 6;
+}
+
+message PostStatistics {
+  string post_id = 3;
+  optional int64 donations_minor = 1;
+  optional int64 new_subscribers_count = 2;
+}
+
+message GetPostStatisticsResponse {
+  repeated PostStatistics items = 1;
+  optional string next_cursor = 2;
+  string currency = 3;
+}

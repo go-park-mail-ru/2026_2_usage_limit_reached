@@ -8,6 +8,7 @@ option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/p
 
 service MonetizationService {
   rpc GetAuthorIncome(GetAuthorIncomeRequest) returns (GetAuthorIncomeResponse);
+  rpc GetPostStatistics(GetPostStatisticsRequest) returns (GetPostStatisticsResponse);
   rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
   rpc ValidateTiers(ValidateTiersRequest) returns (ValidateTiersResponse);
 

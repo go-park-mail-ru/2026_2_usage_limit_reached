@@ -19,6 +19,7 @@ const _ = grpc.SupportPackageIsVersion7
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type MonetizationServiceClient interface {
 	GetAuthorIncome(ctx context.Context, in *GetAuthorIncomeRequest, opts ...grpc.CallOption) (*GetAuthorIncomeResponse, error)
+	GetPostStatistics(ctx context.Context, in *GetPostStatisticsRequest, opts ...grpc.CallOption) (*GetPostStatisticsResponse, error)
 	CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
 	ValidateTiers(ctx context.Context, in *ValidateTiersRequest, opts ...grpc.CallOption) (*ValidateTiersResponse, error)
 	ListAccessibleTiers(ctx context.Context, in *ListAccessibleTiersRequest, opts ...grpc.CallOption) (*ListAccessibleTiersResponse, error)
@@ -35,6 +36,15 @@ func NewMonetizationServiceClient(cc grpc.ClientConnInterface) MonetizationServi
 func (c *monetizationServiceClient) GetAuthorIncome(ctx context.Context, in *GetAuthorIncomeRequest, opts ...grpc.CallOption) (*GetAuthorIncomeResponse, error) {
 	out := new(GetAuthorIncomeResponse)
 	err := c.cc.Invoke(ctx, "/monetization.v1.MonetizationService/GetAuthorIncome", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *monetizationServiceClient) GetPostStatistics(ctx context.Context, in *GetPostStatisticsRequest, opts ...grpc.CallOption) (*GetPostStatisticsResponse, error) {
+	out := new(GetPostStatisticsResponse)
+	err := c.cc.Invoke(ctx, "/monetization.v1.MonetizationService/GetPostStatistics", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +83,7 @@ func (c *monetizationServiceClient) ListAccessibleTiers(ctx context.Context, in 
 // for forward compatibility
 type MonetizationServiceServer interface {
 	GetAuthorIncome(context.Context, *GetAuthorIncomeRequest) (*GetAuthorIncomeResponse, error)
+	GetPostStatistics(context.Context, *GetPostStatisticsRequest) (*GetPostStatisticsResponse, error)
 	CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error)
 	ValidateTiers(context.Context, *ValidateTiersRequest) (*ValidateTiersResponse, error)
 	ListAccessibleTiers(context.Context, *ListAccessibleTiersRequest) (*ListAccessibleTiersResponse, error)
@@ -85,6 +96,9 @@ type UnimplementedMonetizationServiceServer struct {
 
 func (UnimplementedMonetizationServiceServer) GetAuthorIncome(context.Context, *GetAuthorIncomeRequest) (*GetAuthorIncomeResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetAuthorIncome not implemented")
+}
+func (UnimplementedMonetizationServiceServer) GetPostStatistics(context.Context, *GetPostStatisticsRequest) (*GetPostStatisticsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetPostStatistics not implemented")
 }
 func (UnimplementedMonetizationServiceServer) CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CheckAccess not implemented")
@@ -122,6 +136,24 @@ func _MonetizationService_GetAuthorIncome_Handler(srv interface{}, ctx context.C
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MonetizationServiceServer).GetAuthorIncome(ctx, req.(*GetAuthorIncomeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MonetizationService_GetPostStatistics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPostStatisticsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MonetizationServiceServer).GetPostStatistics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/monetization.v1.MonetizationService/GetPostStatistics",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MonetizationServiceServer).GetPostStatistics(ctx, req.(*GetPostStatisticsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -190,6 +222,10 @@ var MonetizationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetAuthorIncome",
 			Handler:    _MonetizationService_GetAuthorIncome_Handler,
+		},
+		{
+			MethodName: "GetPostStatistics",
+			Handler:    _MonetizationService_GetPostStatistics_Handler,
 		},
 		{
 			MethodName: "CheckAccess",

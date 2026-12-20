@@ -5,6 +5,38 @@ import (
 	"fmt"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
+	"github.com/google/uuid"
+)
+
+const (
+	firstSubscriptionsQuery = `
+		WITH first_subscriptions AS (
+			SELECT DISTINCT ON (s.user_id)
+				s.user_id, sp.post_id,
+				GREATEST(sp.period_start, sp.activation_processed_at) AS started_at
+			FROM subscription_period sp
+			JOIN subscription s ON s.id = sp.subscription_id
+			JOIN billing_plan bp ON bp.id = sp.billing_plan_id
+			JOIN subscription_type st ON st.id = bp.subscription_type_id
+			JOIN payment_order po ON po.id = sp.payment_order_id
+			WHERE st.author_id = $1 AND po.status = 'paid'
+				AND sp.activation_processed_at IS NOT NULL
+				AND (sp.revoked_at IS NULL OR sp.revoked_at > GREATEST(sp.period_start, sp.activation_processed_at))
+			ORDER BY s.user_id, started_at, sp.payment_order_id
+		)
+	`
+
+	postDonationsQuery = `
+		SELECT d.post_id, SUM(e.amount_minor)::bigint AS amount_minor
+		FROM donation d
+		JOIN payment_order po ON po.id = d.payment_order_id
+		JOIN author_balance_entry e ON e.payment_order_id = po.id
+			AND e.author_id = d.author_id AND e.kind = 'income'
+		WHERE d.author_id = $1
+			AND po.status = 'paid' AND po.provider_status = 'succeeded'
+			AND po.paid_at >= $2 AND po.paid_at < $3
+			AND NOT EXISTS (SELECT 1 FROM refund r WHERE r.payment_order_id = po.id)
+	`
 )
 
 func (r *MonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error) {
@@ -58,4 +90,217 @@ func (r *MonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.Au
 		return nil, fmt.Errorf("get author income: rows: %w", err)
 	}
 	return result, nil
+}
+
+func (r *MonetizationRepository) GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error) {
+	donations, err := r.getPostDonations(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	subscribers, err := r.getPostNewSubscribers(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	statistics := make([]dto.PostStatistics, 0, len(req.PostIDs))
+	for _, postID := range req.PostIDs {
+		amount := donations[postID]
+		count := subscribers[postID]
+		statistics = append(statistics, dto.PostStatistics{
+			PostID:              postID,
+			DonationsMinor:      &amount,
+			NewSubscribersCount: &count,
+		})
+	}
+	return statistics, nil
+}
+
+func (r *MonetizationRepository) getPostDonations(ctx context.Context, req dto.PostStatisticsRequest) (map[uuid.UUID]int64, error) {
+	const query = postDonationsQuery + `
+			AND d.post_id = ANY($4::uuid[])
+		GROUP BY d.post_id
+	`
+
+	rows, err := r.pool.Query(ctx, query, req.AuthorID, req.From, req.To, req.PostIDs)
+	if err != nil {
+		return nil, fmt.Errorf("get post donations: query: %w", err)
+	}
+	defer rows.Close()
+
+	donations := make(map[uuid.UUID]int64)
+	for rows.Next() {
+		var (
+			postID uuid.UUID
+			amount int64
+		)
+		if err := rows.Scan(&postID, &amount); err != nil {
+			return nil, fmt.Errorf("get post donations: scan: %w", err)
+		}
+		donations[postID] = amount
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get post donations: rows: %w", err)
+	}
+	return donations, nil
+}
+
+func (r *MonetizationRepository) getPostNewSubscribers(ctx context.Context, req dto.PostStatisticsRequest) (map[uuid.UUID]int64, error) {
+	const query = firstSubscriptionsQuery + `
+		SELECT post_id, COUNT(*)::bigint
+		FROM first_subscriptions
+		WHERE post_id = ANY($2::uuid[]) AND started_at >= $3 AND started_at < $4
+		GROUP BY post_id
+	`
+
+	rows, err := r.pool.Query(ctx, query, req.AuthorID, req.PostIDs, req.From, req.To)
+	if err != nil {
+		return nil, fmt.Errorf("get post new subscribers: query: %w", err)
+	}
+	defer rows.Close()
+
+	subscribers := make(map[uuid.UUID]int64)
+	for rows.Next() {
+		var (
+			postID uuid.UUID
+			count  int64
+		)
+		if err := rows.Scan(&postID, &count); err != nil {
+			return nil, fmt.Errorf("get post new subscribers: scan: %w", err)
+		}
+		subscribers[postID] = count
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get post new subscribers: rows: %w", err)
+	}
+	return subscribers, nil
+}
+
+func (r *MonetizationRepository) GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostDonationsCursor, limit int) ([]dto.PostStatistics, error) {
+	order, comparison := "DESC", "<"
+	if req.Sort == "donations_asc" {
+		order, comparison = "ASC", ">"
+	}
+	query := `
+		WITH donations AS (` + postDonationsQuery + `
+			AND d.post_id IS NOT NULL
+			GROUP BY d.post_id
+			HAVING SUM(e.amount_minor) > 0
+		)
+		SELECT post_id, amount_minor
+		FROM donations
+		WHERE $4::bigint IS NULL OR amount_minor ` + comparison + ` $4
+			OR (amount_minor = $4 AND post_id < $5::uuid)
+		ORDER BY amount_minor ` + order + `, post_id DESC
+		LIMIT $6
+	`
+
+	var (
+		amount *int64
+		postID *uuid.UUID
+	)
+	if cursor != nil {
+		amount, postID = &cursor.AmountMinor, &cursor.PostID
+	}
+
+	rows, err := r.pool.Query(ctx, query, req.AuthorID, req.From, req.To, amount, postID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("get post statistics by donations: query: %w", err)
+	}
+	defer rows.Close()
+
+	statistics := make([]dto.PostStatistics, 0, limit)
+	postIDs := make([]uuid.UUID, 0, limit)
+	for rows.Next() {
+		item := dto.PostStatistics{DonationsMinor: new(int64)}
+		if err := rows.Scan(&item.PostID, item.DonationsMinor); err != nil {
+			return nil, fmt.Errorf("get post statistics by donations: scan: %w", err)
+		}
+		statistics = append(statistics, item)
+		postIDs = append(postIDs, item.PostID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get post statistics by donations: rows: %w", err)
+	}
+	rows.Close()
+
+	if len(statistics) == 0 {
+		return statistics, nil
+	}
+
+	req.PostIDs = postIDs
+	subscribers, err := r.getPostNewSubscribers(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range statistics {
+		count := subscribers[statistics[i].PostID]
+		statistics[i].NewSubscribersCount = &count
+	}
+	return statistics, nil
+}
+
+func (r *MonetizationRepository) GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostSubscribersCursor, limit int) ([]dto.PostStatistics, error) {
+	order, comparison := "DESC", "<"
+	if req.Sort == "subscribers_asc" {
+		order, comparison = "ASC", ">"
+	}
+	query := firstSubscriptionsQuery + `
+		SELECT post_id, COUNT(*)::bigint AS subscribers_count
+		FROM first_subscriptions
+		WHERE post_id IS NOT NULL AND started_at >= $2 AND started_at < $3
+		GROUP BY post_id
+		HAVING $4::bigint IS NULL OR COUNT(*) ` + comparison + ` $4
+			OR (COUNT(*) = $4 AND post_id < $5::uuid)
+		ORDER BY subscribers_count ` + order + `, post_id DESC
+		LIMIT $6
+	`
+
+	var (
+		count  *int64
+		postID *uuid.UUID
+	)
+	if cursor != nil {
+		count, postID = &cursor.Count, &cursor.PostID
+	}
+
+	rows, err := r.pool.Query(ctx, query, req.AuthorID, req.From, req.To, count, postID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("get post statistics by subscribers: query: %w", err)
+	}
+	defer rows.Close()
+
+	statistics := make([]dto.PostStatistics, 0, limit)
+	postIDs := make([]uuid.UUID, 0, limit)
+	for rows.Next() {
+		item := dto.PostStatistics{NewSubscribersCount: new(int64)}
+		if err := rows.Scan(&item.PostID, item.NewSubscribersCount); err != nil {
+			return nil, fmt.Errorf("get post statistics by subscribers: scan: %w", err)
+		}
+		statistics = append(statistics, item)
+		postIDs = append(postIDs, item.PostID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get post statistics by subscribers: rows: %w", err)
+	}
+	rows.Close()
+
+	if len(statistics) == 0 {
+		return statistics, nil
+	}
+
+	req.PostIDs = postIDs
+	donations, err := r.getPostDonations(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range statistics {
+		amount := donations[statistics[i].PostID]
+		statistics[i].DonationsMinor = &amount
+	}
+	return statistics, nil
 }

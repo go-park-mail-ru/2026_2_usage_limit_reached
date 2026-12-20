@@ -3,12 +3,16 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase/mock_monetization_usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -196,4 +200,153 @@ func TestStatisticsIntervalQueryBoundary(t *testing.T) {
 func TestAuthorIncomeMissingAuthorCreatedAt(t *testing.T) {
 	_, err := (&MonetizationUsecase{}).GetAuthorIncome(context.Background(), dto.AuthorIncomeRequest{})
 	require.ErrorIs(t, err, ErrValidation)
+}
+
+type statisticsUsecaseMethod struct {
+	sort             string
+	repositoryMethod string
+	call             func(*MonetizationUsecase, context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
+}
+
+func statisticsUsecaseMethods() []statisticsUsecaseMethod {
+	return []statisticsUsecaseMethod{
+		{"donations_desc", "GetPostStatisticsByDonations", (*MonetizationUsecase).GetPostStatisticsByDonations},
+		{"donations_asc", "GetPostStatisticsByDonations", (*MonetizationUsecase).GetPostStatisticsByDonations},
+		{"subscribers_desc", "GetPostStatisticsBySubscribers", (*MonetizationUsecase).GetPostStatisticsBySubscribers},
+		{"subscribers_asc", "GetPostStatisticsBySubscribers", (*MonetizationUsecase).GetPostStatisticsBySubscribers},
+	}
+}
+
+func statisticsCursorValue(sort string, item *dto.PostStatistics) any {
+	if strings.HasPrefix(sort, "donations_") {
+		var after *dto.PostDonationsCursor
+		if item != nil {
+			after = &dto.PostDonationsCursor{AmountMinor: *item.DonationsMinor, PostID: item.PostID}
+		}
+		return after
+	}
+	var after *dto.PostSubscribersCursor
+	if item != nil {
+		after = &dto.PostSubscribersCursor{Count: *item.NewSubscribersCount, PostID: item.PostID}
+	}
+	return after
+}
+
+func TestPostStatisticsPagination(t *testing.T) {
+	for _, method := range statisticsUsecaseMethods() {
+		for _, size := range []int{0, 1, 20, 21} {
+			t.Run(fmt.Sprintf("%s/%d", method.sort, size), func(t *testing.T) {
+				repo := mock_monetization_usecase.NewMockMonetizationRepository(t)
+				uc := &MonetizationUsecase{repo: repo}
+				req := dto.PostStatisticsRequest{AuthorID: uuid.New(), From: incomeTime(t, "2026-12-01T00:00:00Z"), To: incomeTime(t, "2026-12-02T00:00:00Z"), Sort: method.sort}
+				items := make([]dto.PostStatistics, size)
+				for i := range items {
+					amount, count := int64(100), int64(3)
+					items[i] = dto.PostStatistics{PostID: uuid.New(), DonationsMinor: &amount, NewSubscribersCount: &count}
+				}
+				repo.On(method.repositoryMethod, context.Background(), req, statisticsCursorValue(method.sort, nil), 21).Return(items, nil).Once()
+				page, err := method.call(uc, context.Background(), req)
+				require.NoError(t, err)
+				require.Equal(t, items[:min(size, 20)], page.Items)
+				if size <= 20 {
+					require.Nil(t, page.NextCursor)
+					return
+				}
+				require.NotNil(t, page.NextCursor)
+				// The next query must continue after the last returned item, not the lookahead row.
+				req.Cursor = *page.NextCursor
+				repo.On(method.repositoryMethod, context.Background(), req, statisticsCursorValue(method.sort, &items[19]), 21).Return(items[20:], nil).Once()
+				last, err := method.call(uc, context.Background(), req)
+				require.NoError(t, err)
+				require.Equal(t, items[20:], last.Items)
+				require.Nil(t, last.NextCursor)
+			})
+		}
+	}
+}
+
+func TestPostStatisticsInvalidCursors(t *testing.T) {
+	valid := func(sort string, value int64, postID uuid.UUID) string {
+		var encoded *string
+		var err error
+		if strings.HasPrefix(sort, "subscribers_") {
+			encoded, err = (cursor.Codec[dto.PostSubscribersCursor]{
+				Kind:  cursor.CursorType("post_statistics_" + sort),
+				Valid: func(*dto.PostSubscribersCursor) bool { return true },
+			}).Encode(&dto.PostSubscribersCursor{Count: value, PostID: postID})
+		} else {
+			encoded, err = (cursor.Codec[dto.PostDonationsCursor]{
+				Kind:  cursor.CursorType("post_statistics_" + sort),
+				Valid: func(*dto.PostDonationsCursor) bool { return true },
+			}).Encode(&dto.PostDonationsCursor{AmountMinor: value, PostID: postID})
+		}
+		require.NoError(t, err)
+		return *encoded
+	}
+	for _, method := range statisticsUsecaseMethods() {
+		for name, value := range map[string]string{
+			"malformed": "not-a-cursor", "wrong sort": valid("other_sort", 100, uuid.New()),
+			"zero value":     valid(method.sort, 0, uuid.New()),
+			"negative value": valid(method.sort, -1, uuid.New()),
+			"zero post":      valid(method.sort, 100, uuid.Nil),
+		} {
+			t.Run(method.sort+"/"+name, func(t *testing.T) {
+				// No repository expectations: an invalid cursor must not reach it.
+				repo := mock_monetization_usecase.NewMockMonetizationRepository(t)
+				result, err := method.call(&MonetizationUsecase{repo: repo}, context.Background(), dto.PostStatisticsRequest{Sort: method.sort, Cursor: value})
+				require.Nil(t, result)
+				require.ErrorIs(t, err, ErrValidation)
+			})
+		}
+	}
+}
+
+func TestPostStatisticsRepositoryErrors(t *testing.T) {
+	for _, method := range statisticsUsecaseMethods() {
+		for _, cause := range []error{models.ErrAuthorNotFound, context.Canceled, errors.New("database failure")} {
+			t.Run(method.sort+"/"+cause.Error(), func(t *testing.T) {
+				repo := mock_monetization_usecase.NewMockMonetizationRepository(t)
+				req := dto.PostStatisticsRequest{Sort: method.sort}
+				repo.On(method.repositoryMethod, context.Background(), req, statisticsCursorValue(method.sort, nil), 21).Return(nil, cause).Once()
+				result, err := method.call(&MonetizationUsecase{repo: repo}, context.Background(), req)
+				require.Nil(t, result)
+				require.ErrorIs(t, err, cause)
+				if errors.Is(cause, models.ErrAuthorNotFound) {
+					require.ErrorIs(t, err, ErrNotFound)
+				}
+			})
+		}
+	}
+}
+
+func TestPostStatisticsByIDs(t *testing.T) {
+	for _, empty := range []bool{false, true} {
+		t.Run(fmt.Sprintf("empty=%t", empty), func(t *testing.T) {
+			repo := mock_monetization_usecase.NewMockMonetizationRepository(t)
+			req := dto.PostStatisticsRequest{AuthorID: uuid.New(), From: incomeTime(t, "2026-12-01T00:00:00Z"), To: incomeTime(t, "2026-12-02T00:00:00Z"), PostIDs: []uuid.UUID{uuid.New(), uuid.New()}}
+			amount, count, zero := int64(100), int64(3), int64(0)
+			items := []dto.PostStatistics{{PostID: req.PostIDs[0], DonationsMinor: &amount, NewSubscribersCount: &count}, {PostID: req.PostIDs[1], DonationsMinor: &zero, NewSubscribersCount: &zero}}
+			if empty {
+				req.PostIDs = nil
+				items = nil
+			}
+			repo.On("GetPostStatisticsByIDs", context.Background(), req).Return(items, nil).Once()
+			got, err := (&MonetizationUsecase{repo: repo}).GetPostStatisticsByIDs(context.Background(), req)
+			require.NoError(t, err)
+			require.Equal(t, items, got)
+		})
+	}
+	for _, cause := range []error{models.ErrAuthorNotFound, context.Canceled, errors.New("database failure")} {
+		t.Run(cause.Error(), func(t *testing.T) {
+			repo := mock_monetization_usecase.NewMockMonetizationRepository(t)
+			req := dto.PostStatisticsRequest{PostIDs: []uuid.UUID{uuid.New()}}
+			repo.On("GetPostStatisticsByIDs", context.Background(), req).Return(nil, cause).Once()
+			got, err := (&MonetizationUsecase{repo: repo}).GetPostStatisticsByIDs(context.Background(), req)
+			require.Nil(t, got)
+			require.ErrorIs(t, err, cause)
+			if errors.Is(cause, models.ErrAuthorNotFound) {
+				require.ErrorIs(t, err, ErrNotFound)
+			}
+		})
+	}
 }

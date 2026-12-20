@@ -82,3 +82,19 @@ func newAuthorIncomeResponse(result *dto.AuthorIncome) *monetizationpb.GetAuthor
 	}
 	return response
 }
+
+func newPostStatisticsResponse(page *dto.PostStatisticsPage) *monetizationpb.GetPostStatisticsResponse {
+	response := &monetizationpb.GetPostStatisticsResponse{
+		Items:      make([]*monetizationpb.PostStatistics, 0, len(page.Items)),
+		NextCursor: page.NextCursor,
+		Currency:   "RUB",
+	}
+	for _, item := range page.Items {
+		response.Items = append(response.Items, &monetizationpb.PostStatistics{
+			PostId:              item.PostID.String(),
+			DonationsMinor:      item.DonationsMinor,
+			NewSubscribersCount: item.NewSubscribersCount,
+		})
+	}
+	return response
+}

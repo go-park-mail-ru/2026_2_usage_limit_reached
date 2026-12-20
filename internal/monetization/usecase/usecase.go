@@ -46,6 +46,9 @@ type MonetizationRepository interface {
 	GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error)
 
 	GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error)
+	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostDonationsCursor, limit int) ([]dto.PostStatistics, error)
+	GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, cursor *dto.PostSubscribersCursor, limit int) ([]dto.PostStatistics, error)
+	GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error)
 }
 
 var repoErrors = []struct{ from, to error }{

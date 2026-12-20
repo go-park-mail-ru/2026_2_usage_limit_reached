@@ -55,3 +55,33 @@ type IncomeBucket struct {
 type AuthorIncomeData struct {
 	Buckets []IncomeBucket
 }
+
+type PostStatisticsRequest struct {
+	AuthorID uuid.UUID
+	From     time.Time
+	To       time.Time
+	PostIDs  []uuid.UUID
+	Sort     string
+	Cursor   string
+}
+
+type PostStatistics struct {
+	PostID              uuid.UUID
+	DonationsMinor      *int64
+	NewSubscribersCount *int64
+}
+
+type PostStatisticsPage struct {
+	Items      []PostStatistics
+	NextCursor *string
+}
+
+type PostDonationsCursor struct {
+	AmountMinor int64     `json:"amount_minor"`
+	PostID      uuid.UUID `json:"post_id"`
+}
+
+type PostSubscribersCursor struct {
+	Count  int64     `json:"count"`
+	PostID uuid.UUID `json:"post_id"`
+}

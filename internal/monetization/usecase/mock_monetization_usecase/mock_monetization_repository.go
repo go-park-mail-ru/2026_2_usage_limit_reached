@@ -605,6 +605,80 @@ func (_c *MockMonetizationRepository_GetActiveSubscriptions_Call) RunAndReturn(r
 	return _c
 }
 
+// GetAuthorIncome provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error) {
+	ret := _mock.Called(ctx, req, groupBy)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAuthorIncome")
+	}
+
+	var r0 *dto.AuthorIncomeData
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorIncomeRequest, string) (*dto.AuthorIncomeData, error)); ok {
+		return returnFunc(ctx, req, groupBy)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorIncomeRequest, string) *dto.AuthorIncomeData); ok {
+		r0 = returnFunc(ctx, req, groupBy)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.AuthorIncomeData)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.AuthorIncomeRequest, string) error); ok {
+		r1 = returnFunc(ctx, req, groupBy)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetAuthorIncome_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAuthorIncome'
+type MockMonetizationRepository_GetAuthorIncome_Call struct {
+	*mock.Call
+}
+
+// GetAuthorIncome is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req dto.AuthorIncomeRequest
+//   - groupBy string
+func (_e *MockMonetizationRepository_Expecter) GetAuthorIncome(ctx any, req any, groupBy any) *MockMonetizationRepository_GetAuthorIncome_Call {
+	return &MockMonetizationRepository_GetAuthorIncome_Call{Call: _e.mock.On("GetAuthorIncome", ctx, req, groupBy)}
+}
+
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) Run(run func(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string)) *MockMonetizationRepository_GetAuthorIncome_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.AuthorIncomeRequest
+		if args[1] != nil {
+			arg1 = args[1].(dto.AuthorIncomeRequest)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) Return(authorIncomeData *dto.AuthorIncomeData, err error) *MockMonetizationRepository_GetAuthorIncome_Call {
+	_c.Call.Return(authorIncomeData, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) RunAndReturn(run func(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error)) *MockMonetizationRepository_GetAuthorIncome_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetLowestOpenTierPrice provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error) {
 	ret := _mock.Called(ctx, authorID, minPrice, abovePrice)

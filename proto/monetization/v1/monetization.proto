@@ -2,11 +2,12 @@ syntax = "proto3";
 
 package monetization.v1;
 
-import "google/protobuf/timestamp.proto";
+import "monetization/v1/statistics.proto";
 
 option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1;monetizationpb";
 
 service MonetizationService {
+  rpc GetAuthorIncome(GetAuthorIncomeRequest) returns (GetAuthorIncomeResponse);
   rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
   rpc ValidateTiers(ValidateTiersRequest) returns (ValidateTiersResponse);
 

@@ -44,6 +44,8 @@ type MonetizationRepository interface {
 	GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)
 	ListAccessibleTiers(ctx context.Context, readerID uuid.UUID) ([]uuid.UUID, error)
 	GetLowestOpenTierPrice(ctx context.Context, authorID uuid.UUID, minPrice int64, abovePrice *int64) (*int64, error)
+
+	GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error)
 }
 
 var repoErrors = []struct{ from, to error }{

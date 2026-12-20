@@ -59,3 +59,26 @@ func newValidateTiersResponse(tiers []dto.TierValidation) *monetizationpb.Valida
 
 	return resp
 }
+
+func newAuthorIncomeResponse(result *dto.AuthorIncome) *monetizationpb.GetAuthorIncomeResponse {
+	response := &monetizationpb.GetAuthorIncomeResponse{
+		Period:  &monetizationpb.IncomePeriod{From: result.Period.From, To: result.Period.To},
+		GroupBy: result.GroupBy, Currency: result.Currency,
+		Totals: &monetizationpb.IncomeAmounts{
+			SubscriptionsMinor: result.Totals.SubscriptionsMinor, DonationsMinor: result.Totals.DonationsMinor,
+		},
+		Points: make([]*monetizationpb.IncomePoint, 0, len(result.Points)),
+	}
+	if result.DonationSources != nil {
+		response.DonationSources = &monetizationpb.DonationSources{
+			PostsMinor: result.DonationSources.PostsMinor, ProfileMinor: result.DonationSources.ProfileMinor,
+		}
+	}
+	for _, point := range result.Points {
+		response.Points = append(response.Points, &monetizationpb.IncomePoint{
+			From: point.From, To: point.To,
+			SubscriptionsMinor: point.SubscriptionsMinor, DonationsMinor: point.DonationsMinor,
+		})
+	}
+	return response
+}

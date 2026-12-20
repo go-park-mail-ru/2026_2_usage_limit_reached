@@ -2,6 +2,7 @@ package grpc_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"testing"
 
@@ -18,6 +19,7 @@ import (
 )
 
 type stubMonetization struct {
+	authorIncome        func(context.Context, dto.AuthorIncomeRequest) (*dto.AuthorIncome, error)
 	checkAccess         func(context.Context, *uuid.UUID, []dto.AccessQuery, bool) ([]dto.AccessDecision, error)
 	validateTiers       func(context.Context, uuid.UUID, []uuid.UUID) ([]dto.TierValidation, error)
 	listAccessibleTiers func(context.Context, *uuid.UUID) ([]uuid.UUID, error)
@@ -205,7 +207,10 @@ func TestCheckAccessUsecaseErrors(t *testing.T) {
 		code codes.Code
 	}{
 		{name: "validation", err: monetizationuc.ErrValidation, code: codes.InvalidArgument},
-		{name: "internal", err: context.DeadlineExceeded, code: codes.Internal},
+		{name: "not found", err: monetizationuc.ErrNotFound, code: codes.NotFound},
+		{name: "canceled", err: context.Canceled, code: codes.Canceled},
+		{name: "deadline", err: context.DeadlineExceeded, code: codes.DeadlineExceeded},
+		{name: "internal", err: errors.New("database failure"), code: codes.Internal},
 	}
 
 	for _, tt := range tests {

@@ -4,6 +4,10 @@ notification:
     read_header_timeout: 5s
     shutdown_timeout: 5s
 
+identity:
+  address: identity:50051
+  timeout: 1s
+
 metrics:
   port: "9104"
   path: /metrics
@@ -24,3 +28,10 @@ rabbitmq:
 log:
   level: info
   format: text
+
+csrf:
+  secret: dev-csrf-secret-string-with-at-least-32-symbols
+
+cors:
+  allowed_origins:
+    - http://localhost:3000

@@ -6,13 +6,19 @@ import (
 	"os/signal"
 	"syscall"
 
+	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	"github.com/gorilla/mux"
 	"golang.org/x/sync/errgroup"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/config"
 	amqpdelivery "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/delivery/amqp"
+	notificationhttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/delivery/http"
+	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/delivery/http/router"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/repository"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
@@ -35,14 +41,30 @@ func Run(configPath string) error {
 	defer db.Close()
 
 	notificationRepo := repository.NewRepository(db)
-	notificationUC := usecase.New(notificationRepo)
+	notificationUC := usecase.New(notificationRepo, notificationRepo)
 	notificationConsumer := amqpdelivery.NewConsumer(cfg.RabbitMQ, notificationUC, appLogger)
 
 	collector := metrics.New()
 
+	identityConn, err := grpc.NewClient(cfg.Identity.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(collector.UnaryClientInterceptor()),
+	)
+	if err != nil {
+		return fmt.Errorf("identity client initialization error: %w", err)
+	}
+	defer identityConn.Close()
+
+	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
+	csrfManager := csrf.NewManager(cfg.CSRF)
+
 	router := mux.NewRouter()
 	router.Use(middleware.RecoverMiddleware(appLogger), middleware.AccessLogMiddleware(appLogger))
 	collector.UseHTTP(router)
+	router.Use(middleware.CORSMiddleware(cfg.CORS))
+	private := router.NewRoute().Subrouter()
+	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
+	httprouter.RegisterRoutes(private, notificationhttp.NewSettingsHandler(notificationUC, appLogger))
 
 	httpSrv, err := httpserver.New(cfg.Notification.HTTP, appLogger)
 	if err != nil {
@@ -63,7 +85,7 @@ func Run(configPath string) error {
 	defer stop()
 
 	g, ctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return httpSrv.Run(ctx, router) })
+	g.Go(func() error { return httpSrv.Run(ctx, middleware.PrivateNoStoreMiddleware(router)) })
 	g.Go(func() error { return metricsSrv.Run(ctx, metricsRouter) })
 
 	g.Go(func() error {

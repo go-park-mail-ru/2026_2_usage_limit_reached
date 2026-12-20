@@ -19,12 +19,35 @@ type NotificationEvent struct {
 	RecipientID uuid.UUID
 }
 
+type NewPostsScope string
+
+const (
+	NewPostsScopeAccessible NewPostsScope = "accessible"
+	NewPostsScopeAll        NewPostsScope = "all"
+)
+
 type Settings struct {
-	CommentsEnabled   bool
-	CommentsOnMyPosts bool
-	LikesOnMyPosts    bool
+	NewPostsEnabled       bool
+	NewPostsScope         NewPostsScope
+	CommentsEnabled       bool
+	CommentsOnMyPosts     bool
+	CommentsRepliesToMe   bool
+	LikesOnMyPosts        bool
+	LikesOnMyComments     bool
+	NewSubscribersEnabled bool
+	DonationsEnabled      bool
 }
 
-func DefaultSettings() Settings {
-	return Settings{CommentsEnabled: true, CommentsOnMyPosts: true, LikesOnMyPosts: true}
+func DefaultSettings() *Settings {
+	return &Settings{
+		NewPostsEnabled:       true,
+		NewPostsScope:         NewPostsScopeAccessible,
+		CommentsEnabled:       true,
+		CommentsOnMyPosts:     true,
+		CommentsRepliesToMe:   true,
+		LikesOnMyPosts:        true,
+		LikesOnMyComments:     true,
+		NewSubscribersEnabled: true,
+		DonationsEnabled:      true,
+	}
 }

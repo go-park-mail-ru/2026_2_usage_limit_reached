@@ -12,7 +12,7 @@ import (
 
 type EventTx interface {
 	InsertEventIfNew(ctx context.Context, event models.NotificationEvent) (bool, error)
-	GetSettings(ctx context.Context, recipientID uuid.UUID) (models.Settings, error)
+	GetSettings(ctx context.Context, recipientID uuid.UUID) (*models.Settings, error)
 	InsertNotification(ctx context.Context, event models.NotificationEvent) error
 }
 
@@ -21,11 +21,12 @@ type Transactor interface {
 }
 
 type Usecase struct {
-	tx Transactor
+	tx       Transactor
+	settings SettingsRepository
 }
 
-func New(tx Transactor) *Usecase {
-	return &Usecase{tx: tx}
+func New(tx Transactor, settings SettingsRepository) *Usecase {
+	return &Usecase{tx: tx, settings: settings}
 }
 
 func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error {
@@ -78,12 +79,12 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 		if !shouldNotify(event.Type, settings) {
 			return nil
 		}
-		
+
 		return tx.InsertNotification(ctx, event)
 	})
 }
 
-func shouldNotify(eventType string, settings models.Settings) bool {
+func shouldNotify(eventType string, settings *models.Settings) bool {
 	switch eventType {
 	case contentcontract.CommentCreatedType:
 		return settings.CommentsEnabled && settings.CommentsOnMyPosts

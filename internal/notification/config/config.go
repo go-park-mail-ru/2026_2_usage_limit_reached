@@ -7,9 +7,12 @@ import (
 
 	"github.com/spf13/viper"
 
+	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 )
@@ -18,8 +21,11 @@ const DefaultConfigPath = "configs/notification.yaml"
 
 type Config struct {
 	Notification ServiceConfig           `mapstructure:"notification"`
+	Identity     identityclient.Config   `mapstructure:"identity"`
 	Postgres     postgres.PostgresConfig `mapstructure:"postgres"`
 	RabbitMQ     rabbitmq.RabbitMQConfig `mapstructure:"rabbitmq"`
+	CSRF         csrf.CSRFConfig         `mapstructure:"csrf"`
+	CORS         middleware.CORSConfig   `mapstructure:"cors"`
 	Log          logger.LoggerConfig     `mapstructure:"log"`
 	Metrics      metrics.Config          `mapstructure:"metrics"`
 }
@@ -35,8 +41,11 @@ func DefaultConfig() Config {
 	metricsCfg.Port = "9104"
 	return Config{
 		Notification: ServiceConfig{HTTP: httpCfg},
+		Identity:     identityclient.DefaultConfig(),
 		Postgres:     postgres.DefaultConfig(),
 		RabbitMQ:     rabbitmq.DefaultConfig(),
+		CSRF:         csrf.DefaultConfig(),
+		CORS:         middleware.DefaultCORSConfig(),
 		Log:          logger.DefaultConfig(),
 		Metrics:      metricsCfg,
 	}
@@ -44,8 +53,14 @@ func DefaultConfig() Config {
 
 func (c Config) Validate() error {
 	return errors.Join(
-		c.Notification.HTTP.Validate(), c.Postgres.Validate(), c.RabbitMQ.Validate(),
-		c.Log.Validate(), c.Metrics.Validate(),
+		c.Notification.HTTP.Validate(),
+		c.Identity.Validate(),
+		c.Postgres.Validate(),
+		c.RabbitMQ.Validate(),
+		c.CSRF.Validate(),
+		c.CORS.Validate(),
+		c.Log.Validate(),
+		c.Metrics.Validate(),
 	)
 }
 

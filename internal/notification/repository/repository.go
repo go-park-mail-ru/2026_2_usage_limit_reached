@@ -50,24 +50,8 @@ func (r eventTx) InsertEventIfNew(ctx context.Context, event models.Notification
 	return true, nil
 }
 
-func (r eventTx) GetSettings(ctx context.Context, recipientID uuid.UUID) (models.Settings, error) {
-	const query = `
-		SELECT comments_enabled, comments_on_my_posts, likes_on_my_posts
-		FROM notification_settings
-		WHERE recipient_id = $1`
-
-	settings := models.DefaultSettings()
-	err := r.tx.QueryRow(ctx, query, recipientID).Scan(
-		&settings.CommentsEnabled, &settings.CommentsOnMyPosts, &settings.LikesOnMyPosts,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return settings, nil
-	}
-	if err != nil {
-		return models.Settings{}, fmt.Errorf("get notification settings for %s: %w", recipientID, err)
-	}
-
-	return settings, nil
+func (r eventTx) GetSettings(ctx context.Context, recipientID uuid.UUID) (*models.Settings, error) {
+	return getSettings(ctx, r.tx, recipientID)
 }
 
 func (r eventTx) InsertNotification(ctx context.Context, event models.NotificationEvent) error {
@@ -78,6 +62,6 @@ func (r eventTx) InsertNotification(ctx context.Context, event models.Notificati
 	if err != nil {
 		return fmt.Errorf("insert notification for event %s: %w", event.ID, err)
 	}
-	
+
 	return nil
 }

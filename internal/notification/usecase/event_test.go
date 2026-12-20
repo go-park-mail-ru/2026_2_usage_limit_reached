@@ -22,9 +22,9 @@ func (tx *testTx) InsertEventIfNew(context.Context, models.NotificationEvent) (b
 	return tx.inserted, nil
 }
 
-func (tx *testTx) GetSettings(context.Context, uuid.UUID) (models.Settings, error) {
+func (tx *testTx) GetSettings(context.Context, uuid.UUID) (*models.Settings, error) {
 	tx.settingsReads++
-	return tx.settings, nil
+	return &tx.settings, nil
 }
 
 func (tx *testTx) InsertNotification(context.Context, models.NotificationEvent) error {
@@ -70,7 +70,7 @@ func TestProcessEventNotificationDecision(t *testing.T) {
 			if tt.self {
 				copyInput.ActorID = owner
 			}
-			err := New(testTransactor{tx}).ProcessEvent(t.Context(), &copyInput)
+			err := New(testTransactor{tx}, nil).ProcessEvent(t.Context(), &copyInput)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantReads, tx.settingsReads)
 			require.Equal(t, tt.wantWrites, tx.notificationWrites)

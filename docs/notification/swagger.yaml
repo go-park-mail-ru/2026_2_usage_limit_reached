@@ -1,0 +1,206 @@
+components:
+  schemas:
+    dto.CommentsSettings:
+      properties:
+        enabled:
+          type: boolean
+        on_my_posts:
+          type: boolean
+        replies_to_me:
+          type: boolean
+      required:
+      - enabled
+      - on_my_posts
+      - replies_to_me
+      type: object
+    dto.CommentsSettingsRequest:
+      properties:
+        enabled:
+          type: boolean
+        on_my_posts:
+          type: boolean
+        replies_to_me:
+          type: boolean
+      required:
+      - enabled
+      - on_my_posts
+      - replies_to_me
+      type: object
+    dto.LikesSettings:
+      properties:
+        on_my_comments:
+          type: boolean
+        on_my_posts:
+          type: boolean
+      required:
+      - on_my_comments
+      - on_my_posts
+      type: object
+    dto.LikesSettingsRequest:
+      properties:
+        on_my_comments:
+          type: boolean
+        on_my_posts:
+          type: boolean
+      required:
+      - on_my_comments
+      - on_my_posts
+      type: object
+    dto.NewPostsSettings:
+      properties:
+        enabled:
+          type: boolean
+        scope:
+          type: string
+      required:
+      - enabled
+      - scope
+      type: object
+    dto.NewPostsSettingsRequest:
+      properties:
+        enabled:
+          type: boolean
+        scope:
+          type: string
+      required:
+      - enabled
+      - scope
+      type: object
+    dto.SettingsRequest:
+      properties:
+        comments:
+          $ref: '#/components/schemas/dto.CommentsSettingsRequest'
+        donations:
+          type: boolean
+        likes:
+          $ref: '#/components/schemas/dto.LikesSettingsRequest'
+        new_posts:
+          $ref: '#/components/schemas/dto.NewPostsSettingsRequest'
+        new_subscribers:
+          type: boolean
+      required:
+      - comments
+      - donations
+      - likes
+      - new_posts
+      - new_subscribers
+      type: object
+    dto.SettingsResponse:
+      properties:
+        comments:
+          $ref: '#/components/schemas/dto.CommentsSettings'
+        donations:
+          type: boolean
+        likes:
+          $ref: '#/components/schemas/dto.LikesSettings'
+        new_posts:
+          $ref: '#/components/schemas/dto.NewPostsSettings'
+        new_subscribers:
+          type: boolean
+      required:
+      - comments
+      - donations
+      - likes
+      - new_posts
+      - new_subscribers
+      type: object
+    response.ErrorResponse:
+      properties:
+        error:
+          type: string
+      type: object
+  securitySchemes:
+    CookieAuth:
+      in: cookie
+      name: __Host-token
+      type: apiKey
+externalDocs:
+  description: ""
+  url: ""
+info:
+  description: Лента и настройки уведомлений.
+  title: Patreon Clone Notification API
+  version: "1.0"
+openapi: 3.1.0
+paths:
+  /notifications/settings:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.SettingsResponse'
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Получить настройки уведомлений
+      tags:
+      - notifications
+    put:
+      description: Принимает полный объект настроек размером до 1 МиБ.
+      parameters:
+      - description: Токен из GET /csrf
+        in: header
+        name: X-CSRF-Token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.SettingsRequest'
+              description: Полные настройки
+              summary: request
+        description: Полные настройки
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.SettingsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: 'invalid_notification_settings: неверное, неполное или слишком
+            большое тело'
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Сохранить настройки уведомлений
+      tags:
+      - notifications

@@ -74,7 +74,7 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
 	}
-	defer identityConn.Close()
+	defer func() { _ = identityConn.Close() }()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
 
@@ -86,7 +86,7 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("monetization client initialization error: %w", err)
 	}
-	defer monetizationConn.Close()
+	defer func() { _ = monetizationConn.Close() }()
 
 	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
 
@@ -161,7 +161,7 @@ func Run(configPath string) error {
 		publisher := rabbitmq.NewPublisher(cfg.RabbitMQ, "domain.events")
 		defer publisher.Close()
 
-		worker := outboxworker.NewPublishWorker(postRepo, "content", publisher, cfg.Content.OutboxWorker, appLogger)
+		worker := outboxworker.NewPublishWorker(outboxworker.NewOutboxRepository(postgresClient.Pool, "content_event_outbox"), "content", publisher, cfg.Content.OutboxWorker, appLogger)
 		worker.Run(gctx)
 
 		return nil

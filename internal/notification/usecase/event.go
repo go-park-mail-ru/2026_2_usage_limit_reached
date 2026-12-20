@@ -3,8 +3,10 @@ package usecase
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
+	monetizationcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/google/uuid"
@@ -33,36 +35,62 @@ func New(tx Transactor, settings SettingsRepository, feed FeedRepository, identi
 }
 
 func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error {
-	if input == nil || input.Source != "content" || input.ID == uuid.Nil || input.OccurredAt.IsZero() {
-		return fmt.Errorf("%w: invalid source, event_id or occurred_at", models.ErrInvalidEvent)
+	if input == nil || input.ID == uuid.Nil || input.OccurredAt.IsZero() {
+		return fmt.Errorf("%w: invalid event_id or occurred_at", models.ErrInvalidEvent)
 	}
 
 	event := models.NotificationEvent{
-		ID:          input.ID,
-		Type:        input.Type,
-		OccurredAt:  input.OccurredAt,
-		ActorID:     input.ActorID,
-		PostID:      input.PostID,
-		CommentID:   input.CommentID,
-		RecipientID: input.RecipientID,
+		ID:         input.ID,
+		OccurredAt: input.OccurredAt,
 	}
+	var enabled func(*models.Settings) bool
 
-	switch input.Type {
-	case contentcontract.CommentCreatedType, contentcontract.CommentRepliedType:
-		if input.CommentID == nil || *input.CommentID == uuid.Nil {
-			return fmt.Errorf("%w: comment_id is required", models.ErrInvalidEvent)
+	switch payload := input.Payload.(type) {
+	case *contentcontract.CommentCreated:
+		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil || payload.CommentID == uuid.Nil {
+			return fmt.Errorf("%w: invalid comment_created payload or source", models.ErrInvalidEvent)
 		}
-	case contentcontract.PostLikedType:
-		if input.CommentID != nil {
-			return fmt.Errorf("%w: comment_id is not valid for post_liked", models.ErrInvalidEvent)
+		event.ActorID, event.RecipientID = &payload.CommentAuthorID, payload.PostAuthorID
+		event.PostID, event.CommentID = &payload.PostID, &payload.CommentID
+		enabled = func(s *models.Settings) bool { return s.CommentsEnabled && s.CommentsOnMyPosts }
+	case *contentcontract.CommentReplied:
+		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil || payload.CommentID == uuid.Nil {
+			return fmt.Errorf("%w: invalid comment_replied payload or source", models.ErrInvalidEvent)
 		}
+		event.ActorID, event.RecipientID = &payload.CommentAuthorID, payload.ParentAuthorID
+		event.PostID, event.CommentID = &payload.PostID, &payload.CommentID
+		enabled = func(s *models.Settings) bool { return s.CommentsEnabled && s.CommentsRepliesToMe }
+	case *contentcontract.PostLiked:
+		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil {
+			return fmt.Errorf("%w: invalid post_liked payload or source", models.ErrInvalidEvent)
+		}
+		event.ActorID, event.RecipientID = &payload.LikerID, payload.PostAuthorID
+		event.PostID = &payload.PostID
+		enabled = func(s *models.Settings) bool { return s.LikesOnMyPosts }
+	case *monetizationcontract.SubscriberJoined:
+		if payload == nil || input.Source != "monetization" || strings.TrimSpace(payload.TierName) == "" {
+			return fmt.Errorf("%w: invalid subscriber_joined payload or source", models.ErrInvalidEvent)
+		}
+		event.ActorID, event.RecipientID = &payload.ReaderID, payload.AuthorID
+		event.TierName = &payload.TierName
+		enabled = func(s *models.Settings) bool { return s.NewSubscribersEnabled }
+	case *monetizationcontract.DonationReceived:
+		if payload == nil || input.Source != "monetization" || payload.AmountMinor <= 0 ||
+			!validCurrency(payload.Currency) || (payload.DonorID == nil) != payload.IsAnonymous {
+			return fmt.Errorf("%w: invalid donation_received payload or source", models.ErrInvalidEvent)
+		}
+		event.ActorID, event.RecipientID = payload.DonorID, payload.AuthorID
+		event.IsAnonymous = payload.IsAnonymous
+		event.AmountMinor, event.Currency = &payload.AmountMinor, &payload.Currency
+		enabled = func(s *models.Settings) bool { return s.DonationsEnabled }
 	default:
-		return fmt.Errorf("%w: unsupported type %q", models.ErrInvalidEvent, input.Type)
+		return fmt.Errorf("%w: unsupported payload %T", models.ErrInvalidEvent, input.Payload)
 	}
 
-	if event.ActorID == uuid.Nil || event.PostID == uuid.Nil || event.RecipientID == uuid.Nil {
-		return fmt.Errorf("%w: missing actor, post or recipient ID", models.ErrInvalidEvent)
+	if event.RecipientID == uuid.Nil || (event.ActorID != nil && *event.ActorID == uuid.Nil) {
+		return fmt.Errorf("%w: missing actor or recipient ID", models.ErrInvalidEvent)
 	}
+	event.Type = input.Payload.EventType()
 
 	return u.tx.WithinTx(ctx, func(tx EventTx) error {
 		inserted, err := tx.InsertEventIfNew(ctx, event)
@@ -70,7 +98,7 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 			return err
 		}
 
-		if event.ActorID == event.RecipientID {
+		if event.ActorID != nil && *event.ActorID == event.RecipientID {
 			return nil
 		}
 
@@ -79,7 +107,7 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 			return err
 		}
 
-		if !shouldNotify(event.Type, settings) {
+		if !enabled(settings) {
 			return nil
 		}
 
@@ -87,15 +115,16 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 	})
 }
 
-func shouldNotify(eventType string, settings *models.Settings) bool {
-	switch eventType {
-	case contentcontract.CommentCreatedType:
-		return settings.CommentsEnabled && settings.CommentsOnMyPosts
-	case contentcontract.CommentRepliedType:
-		return settings.CommentsEnabled && settings.CommentsRepliesToMe
-	case contentcontract.PostLikedType:
-		return settings.LikesOnMyPosts
-	default:
+func validCurrency(currency string) bool {
+	if len(currency) != 3 {
 		return false
 	}
+
+	for _, c := range currency {
+		if c < 'A' || c > 'Z' {
+			return false
+		}
+	}
+
+	return true
 }

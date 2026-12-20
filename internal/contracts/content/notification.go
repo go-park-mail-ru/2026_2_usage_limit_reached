@@ -44,3 +44,9 @@ type NotificationPost struct {
 	Locked           bool
 	RequiredTierName *string
 }
+
+func (CommentCreated) EventType() string { return CommentCreatedType }
+
+func (CommentReplied) EventType() string { return CommentRepliedType }
+
+func (PostLiked) EventType() string { return PostLikedType }

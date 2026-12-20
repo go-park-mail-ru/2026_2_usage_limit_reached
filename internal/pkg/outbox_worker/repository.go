@@ -1,18 +1,28 @@
-package repository
+package outbox_worker
 
 import (
 	"context"
 	"fmt"
 	"time"
 
-	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
-func (r *Repository) ListPending(ctx context.Context, limit int) ([]outboxworker.PendingEvent, error) {
-	const query = `
+type Repository struct {
+	pool  postgres.DB
+	table string
+}
+
+func NewOutboxRepository(pool postgres.DB, table string) *Repository {
+	return &Repository{pool: pool, table: pgx.Identifier{table}.Sanitize()}
+}
+
+func (r *Repository) ListPending(ctx context.Context, limit int) ([]PendingEvent, error) {
+	query := `
 		SELECT event_id, type, occurred_at, payload
-		FROM ` + outboxTable + `
+		FROM ` + r.table + `
 		WHERE published_at IS NULL AND next_attempt_at <= now()
 		ORDER BY next_attempt_at, event_id
 		LIMIT $1`
@@ -23,9 +33,9 @@ func (r *Repository) ListPending(ctx context.Context, limit int) ([]outboxworker
 	}
 	defer rows.Close()
 
-	events := make([]outboxworker.PendingEvent, 0)
+	events := make([]PendingEvent, 0)
 	for rows.Next() {
-		var event outboxworker.PendingEvent
+		var event PendingEvent
 		if err := rows.Scan(&event.EventID, &event.Type, &event.OccurredAt, &event.Payload); err != nil {
 			return nil, fmt.Errorf("scan pending event: %w", err)
 		}
@@ -41,8 +51,8 @@ func (r *Repository) ListPending(ctx context.Context, limit int) ([]outboxworker
 }
 
 func (r *Repository) MarkPublished(ctx context.Context, eventID uuid.UUID) error {
-	const query = `
-		UPDATE ` + outboxTable + `
+	query := `
+		UPDATE ` + r.table + `
 		SET published_at = now()
 		WHERE event_id = $1 AND published_at IS NULL`
 
@@ -55,8 +65,8 @@ func (r *Repository) MarkPublished(ctx context.Context, eventID uuid.UUID) error
 }
 
 func (r *Repository) ScheduleRetry(ctx context.Context, eventID uuid.UUID, delay time.Duration) error {
-	const query = `
-		UPDATE ` + outboxTable + `
+	query := `
+		UPDATE ` + r.table + `
 		SET next_attempt_at = now() + make_interval(secs => $2)
 		WHERE event_id = $1 AND published_at IS NULL`
 

@@ -9,6 +9,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	paymentProvider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/google/uuid"
 )
@@ -25,6 +26,8 @@ type IdentityClient interface {
 }
 
 type MonetizationRepository interface {
+	GetSubscriptionAuthorByPayment(ctx context.Context, orderID uuid.UUID) (uuid.UUID, error)
+	CreateSubscriptionRenewalOrders(ctx context.Context, provider string, limit int) ([]dto.SubscriptionRenewal, error)
 	CreateDonationWithPayment(ctx context.Context, req dto.CreateDonationWithPayment) (*models.Donation, *models.PaymentOrder, error)
 	GetReceivedDonations(ctx context.Context, authorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error)
 	GetSentDonations(ctx context.Context, donorID uuid.UUID, cursor *dto.DonationCursor, limit int) ([]*models.Donation, error)
@@ -36,6 +39,7 @@ type MonetizationRepository interface {
 	ActivateSubscription(ctx context.Context, paymentOrderID uuid.UUID) (*models.CurrentSubscription, error)
 	FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error
 	CancelSubscription(ctx context.Context, subscriptionID uuid.UUID) error
+	GetPaymentMethodByIDForUser(ctx context.Context, userID, paymentMethodID uuid.UUID) (*models.PaymentMethod, error)
 	GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error)
 	GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)
 	ListAccessibleTiers(ctx context.Context, readerID uuid.UUID) ([]uuid.UUID, error)
@@ -49,10 +53,12 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrIdempotencyKeyReused, ErrConflict},
 	{models.ErrDonationValidation, ErrValidation},
 	{models.ErrPaymentOrderNotFound, ErrNotFound},
-	{models.ErrPaymentAttemptNotFound, ErrNotFound},
 	{models.ErrForbiddenUpdate, ErrForbidden},
 	{models.ErrPaymentOrderValidation, ErrValidation},
-	{models.ErrPaymentAttemptValidation, ErrValidation},
+	{models.ErrPaymentOperationConflict, ErrConflict},
+	{models.ErrPaymentMethodNotFound, ErrNotFound},
+	{models.ErrPaymentMethodValidation, ErrValidation},
+	{models.ErrPaymentMethodConflict, ErrConflict},
 	{models.ErrSubscriptionTierNameTaken, ErrConflict},
 	{models.ErrSubscriptionTierPriceTaken, ErrConflict},
 	{models.ErrSubscriptionTierPriceOutOfOrder, ErrConflict},
@@ -64,7 +70,6 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrSubscriptionPostAccessChanged, ErrConflict},
 	{models.ErrSelfSubscription, ErrForbidden},
 	{models.ErrSubscriptionPaymentFailed, ErrConflict},
-	{models.ErrIdempotencyKeyReused, ErrConflict},
 	{models.ErrSubscriptionTierNotFound, ErrNotFound},
 	{models.ErrSubscriptionTargetNotFound, ErrNotFound},
 	{models.ErrSubscriptionTierValidation, ErrValidation},
@@ -80,6 +85,9 @@ func mapRepoError(op string, err error) error {
 }
 
 type MonetizationUsecase struct {
+	payoutRepo      PayoutRepository
+	payoutProvider  payoutprovider.Provider
+	payoutConfig    payoutprovider.Config
 	repo            MonetizationRepository
 	paymentRepo     PaymentRepository
 	paymentProvider paymentProvider.Provider

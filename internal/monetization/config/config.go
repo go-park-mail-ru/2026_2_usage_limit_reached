@@ -6,7 +6,10 @@ import (
 	"strings"
 
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
-	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
+	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	paymentworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_worker"
+	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -15,6 +18,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 	"github.com/spf13/viper"
 )
 
@@ -23,6 +27,7 @@ const DefaultConfigPath = "configs/monetization.yaml"
 type Config struct {
 	Monetization ServiceConfig              `mapstructure:"monetization"`
 	Identity     identityclient.Config      `mapstructure:"identity"`
+	RabbitMQ     rabbitmq.RabbitMQConfig    `mapstructure:"rabbitmq"`
 	Postgres     postgres.PostgresConfig    `mapstructure:"postgres"`
 	Log          logger.LoggerConfig        `mapstructure:"log"`
 	CSRF         csrf.CSRFConfig            `mapstructure:"csrf"`
@@ -32,9 +37,12 @@ type Config struct {
 }
 
 type ServiceConfig struct {
-	HTTP             httpserver.HTTPConfig   `mapstructure:"http"`
-	GRPC             grpcserver.GRPCConfig   `mapstructure:"grpc"`
-	ExpirationWorker expirationworker.Config `mapstructure:"expiration_worker"`
+	OutboxWorker  outboxworker.Config             `mapstructure:"outbox_worker"`
+	Payouts       payoutprovider.Config           `mapstructure:"payouts"`
+	HTTP          httpserver.HTTPConfig           `mapstructure:"http"`
+	GRPC          grpcserver.GRPCConfig           `mapstructure:"grpc"`
+	PaymentWorker paymentworker.Config            `mapstructure:"payment_worker"`
+	Providers     paymentprovider.ProvidersConfig `mapstructure:"providers"`
 }
 
 func DefaultConfig() Config {
@@ -46,12 +54,16 @@ func DefaultConfig() Config {
 
 	return Config{
 		Monetization: ServiceConfig{
-			HTTP:             httpCfg,
-			GRPC:             grpcserver.DefaultConfig(),
-			ExpirationWorker: expirationworker.DefaultConfig(),
+			HTTP:          httpCfg,
+			OutboxWorker:  outboxworker.DefaultConfig(),
+			GRPC:          grpcserver.DefaultConfig(),
+			PaymentWorker: paymentworker.DefaultConfig(),
+			Providers:     paymentprovider.DefaultConfig(),
+			Payouts:       payoutprovider.DefaultConfig(),
 		},
 		Identity:   identityclient.DefaultConfig(),
 		Postgres:   postgres.DefaultConfig(),
+		RabbitMQ:   rabbitmq.DefaultConfig(),
 		Log:        logger.DefaultConfig(),
 		CSRF:       csrf.DefaultConfig(),
 		CORS:       middleware.DefaultCORSConfig(),
@@ -64,9 +76,13 @@ func (c Config) Validate() error {
 	return errors.Join(
 		c.Monetization.HTTP.Validate(),
 		c.Monetization.GRPC.Validate(),
-		c.Monetization.ExpirationWorker.Validate(),
+		c.Monetization.PaymentWorker.Validate(),
+		c.Monetization.Providers.Validate(),
+		c.Monetization.Payouts.Validate(),
 		c.Identity.Validate(),
 		c.Postgres.Validate(),
+		c.RabbitMQ.Validate(),
+		c.Monetization.OutboxWorker.Validate(),
 		c.Log.Validate(),
 		c.CSRF.Validate(),
 		c.CORS.Validate(),

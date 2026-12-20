@@ -722,7 +722,6 @@ func buildFeedFilters(filters dto.FeedFilters, nextArg, tiersArg int) (string, [
 			"%s AND EXISTS (SELECT 1 FROM post_block pb JOIN media m ON m.id = pb.media_id WHERE pb.post_id = p.id AND ($%d = 'any' OR m.media_type = $%d))",
 			visibility, nextArg, nextArg,
 		))
-		nextArg++
 	}
 
 	if filters.AccessibleOnly {

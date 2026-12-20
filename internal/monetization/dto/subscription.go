@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/google/uuid"
 )
@@ -17,8 +18,8 @@ var (
 )
 
 const (
-	TierStatusOpen     = "open"
-	TierStatusArchived = "archived"
+	TierStatusOpen     = models.TierStatusOpen
+	TierStatusArchived = models.TierStatusArchived
 
 	ReasonSubscriptionRequired = "subscription_required"
 	ReasonUpgradeRequired      = "upgrade_required"
@@ -43,8 +44,6 @@ type SubscriptionTierCursor struct {
 	PriceMinor int64     `json:"price_minor"`
 	TierID     uuid.UUID `json:"tier_id"`
 }
-
-type SubscriptionOptionCursor = SubscriptionTierCursor
 
 type CreateSubscriptionTierRequest struct {
 	Name        string `json:"name"`
@@ -126,8 +125,6 @@ type SubscriptionTierPage struct {
 	Next                *SubscriptionTierCursor
 }
 
-type SubscriptionOptionsPage = SubscriptionTierPage
-
 type CreateSubscriptionRequest struct {
 	AuthorID               uuid.UUID  `json:"-"`
 	Action                 string     `json:"action"`
@@ -137,6 +134,7 @@ type CreateSubscriptionRequest struct {
 	ExpectedPriceMinor     int64      `json:"expected_price_minor"`
 	PostID                 *uuid.UUID `json:"post_id"`
 	RequestKey             string     `json:"request_key"`
+	SavePaymentMethod      bool       `json:"save_payment_method"`
 }
 
 func (r CreateSubscriptionRequest) Validate(v *validator.Validator) error {
@@ -172,23 +170,6 @@ func (r CreateSubscriptionRequest) Validate(v *validator.Validator) error {
 	return errors.Join(errs...)
 }
 
-type CreateSubscriptionResponse struct {
-	CurrentSubscription CurrentSubscription `json:"current_subscription"`
-}
-
-type CreateSubscriptionWithPayment struct {
-	ReaderID               uuid.UUID
-	AuthorID               uuid.UUID
-	Action                 string
-	TierID                 uuid.UUID
-	ExpectedSubscriptionID *uuid.UUID
-	ExpectedCurrentTierID  *uuid.UUID
-	ExpectedPriceMinor     int64
-	PostID                 *uuid.UUID
-	RequestKey             string
-	ExpiresAt              *time.Time
-}
-
 func (r CreateSubscriptionTierRequest) Normalize() CreateSubscriptionTierRequest {
 	r.Name = strings.TrimSpace(r.Name)
 	r.Description = strings.TrimSpace(r.Description)
@@ -199,6 +180,13 @@ func (r UpdateSubscriptionTierRequest) Normalize() UpdateSubscriptionTierRequest
 	r.Name = strings.TrimSpace(r.Name)
 	r.Description = strings.TrimSpace(r.Description)
 	return r
+}
+
+type CreateSubscriptionResponse struct {
+	PaymentOrderID      uuid.UUID            `json:"payment_order_id"`
+	Status              string               `json:"status"`
+	ConfirmationURL     *string              `json:"confirmation_url,omitempty"`
+	CurrentSubscription *CurrentSubscription `json:"current_subscription,omitempty"`
 }
 
 type AccessQuery struct {

@@ -6,6 +6,7 @@ import (
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/events"
+	monetizationcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 )
 
@@ -15,46 +16,31 @@ func decodeEvent(body []byte) (*dto.EventInput, error) {
 		return nil, fmt.Errorf("decode event message: %w", err)
 	}
 
-	input := &dto.EventInput{
-		ID:         message.EventID,
-		Source:     message.Source,
-		Type:       message.Type,
-		OccurredAt: message.OccurredAt,
-	}
+	var payload dto.EventPayload
 
 	switch message.Type {
 	case contentcontract.CommentCreatedType:
-		var payload contentcontract.CommentCreated
-		if err := json.Unmarshal(message.Payload, &payload); err != nil {
-			return nil, fmt.Errorf("decode comment_created payload: %w", err)
-		}
-
-		input.PostID = payload.PostID
-		input.CommentID = &payload.CommentID
-		input.RecipientID = payload.PostAuthorID
-		input.ActorID = payload.CommentAuthorID
+		payload = new(contentcontract.CommentCreated)
 	case contentcontract.CommentRepliedType:
-		var payload contentcontract.CommentReplied
-		if err := json.Unmarshal(message.Payload, &payload); err != nil {
-			return nil, fmt.Errorf("decode comment_replied payload: %w", err)
-		}
-
-		input.PostID = payload.PostID
-		input.CommentID = &payload.CommentID
-		input.RecipientID = payload.ParentAuthorID
-		input.ActorID = payload.CommentAuthorID
+		payload = new(contentcontract.CommentReplied)
 	case contentcontract.PostLikedType:
-		var payload contentcontract.PostLiked
-		if err := json.Unmarshal(message.Payload, &payload); err != nil {
-			return nil, fmt.Errorf("decode post_liked payload: %w", err)
-		}
-
-		input.PostID = payload.PostID
-		input.RecipientID = payload.PostAuthorID
-		input.ActorID = payload.LikerID
+		payload = new(contentcontract.PostLiked)
+	case monetizationcontract.SubscriberJoinedType:
+		payload = new(monetizationcontract.SubscriberJoined)
+	case monetizationcontract.DonationReceivedType:
+		payload = new(monetizationcontract.DonationReceived)
 	default:
 		return nil, fmt.Errorf("unsupported event type %q", message.Type)
 	}
 
-	return input, nil
+	if err := json.Unmarshal(message.Payload, payload); err != nil {
+		return nil, fmt.Errorf("decode %s payload: %w", message.Type, err)
+	}
+
+	return &dto.EventInput{
+		ID:         message.EventID,
+		Source:     message.Source,
+		OccurredAt: message.OccurredAt,
+		Payload:    payload,
+	}, nil
 }

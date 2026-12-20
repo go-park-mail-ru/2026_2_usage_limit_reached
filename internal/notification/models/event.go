@@ -13,10 +13,14 @@ type NotificationEvent struct {
 	ID          uuid.UUID
 	Type        string
 	OccurredAt  time.Time
-	ActorID     uuid.UUID
-	PostID      uuid.UUID
+	ActorID     *uuid.UUID
+	PostID      *uuid.UUID
 	CommentID   *uuid.UUID
 	RecipientID uuid.UUID
+	TierName    *string
+	IsAnonymous bool
+	AmountMinor *int64
+	Currency    *string
 }
 
 type NewPostsScope string

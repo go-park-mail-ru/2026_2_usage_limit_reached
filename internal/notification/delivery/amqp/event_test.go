@@ -3,6 +3,8 @@ package amqp
 import (
 	"testing"
 
+	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
+
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -12,10 +14,12 @@ func TestDecodeEvent(t *testing.T) {
 
 	event, err := decodeEvent([]byte(comment))
 	require.NoError(t, err)
-	require.Equal(t, "comment_created", event.Type)
-	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000003"), *event.CommentID)
-	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000004"), event.RecipientID)
-	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000005"), event.ActorID)
+	payload, ok := event.Payload.(*contentcontract.CommentCreated)
+	require.True(t, ok)
+	require.Equal(t, "comment_created", payload.EventType())
+	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000003"), payload.CommentID)
+	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000004"), payload.PostAuthorID)
+	require.Equal(t, uuid.MustParse("00000000-0000-4000-8000-000000000005"), payload.CommentAuthorID)
 
 	_, err = decodeEvent([]byte(`{"type":"unsupported","payload":{}}`))
 	require.Error(t, err)

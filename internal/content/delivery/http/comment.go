@@ -49,8 +49,6 @@ func (h *PostHandler) NewComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	defer r.Body.Close()
-
 	var req dto.CreateCommentRequest
 	if err := response.DecodeJSON(w, r, &req); err != nil {
 		handleError(ctx, h.logger, w, action, fmt.Errorf("invalid request body: %w: %w", validator.ErrValidation, err))
@@ -218,8 +216,6 @@ func (h *PostHandler) EditComment(w http.ResponseWriter, r *http.Request) {
 		handleError(ctx, h.logger, w, action, err)
 		return
 	}
-
-	defer r.Body.Close()
 
 	var req dto.UpdateCommentRequest
 	if err := response.DecodeJSON(w, r, &req); err != nil {

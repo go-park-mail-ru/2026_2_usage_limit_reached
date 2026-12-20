@@ -225,13 +225,7 @@ func (h *SubscriptionHandler) GetSubscriptionOptions(w http.ResponseWriter, r *h
 	})
 }
 
-func (h *SubscriptionHandler) getSubscriptionTiers(
-	ctx context.Context,
-	readerID, authorID uuid.UUID,
-	postID *uuid.UUID,
-	query url.Values,
-	authorView bool,
-) (*dto.SubscriptionTierPage, *string, error) {
+func (h *SubscriptionHandler) getSubscriptionTiers(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, query url.Values, authorView bool) (*dto.SubscriptionTierPage, *string, error) {
 	limit := feed.ParseLimit(query.Get(limitField), defaultLimit, maxLimit)
 	cur, err := SubscriptionTiersCursor.Decode(query.Get(cursorFiled))
 	if err != nil {
@@ -272,7 +266,7 @@ func (h *SubscriptionHandler) getSubscriptionTiers(
 
 // CreateSubscription subscribes to an author or upgrades the current subscription.
 // @Summary Оформление или повышение подписки
-// @Description Создаёт платёжный заказ и выполняет попытку оплаты выбранного уровня. Повтор request_key возвращает результат исходного действия.
+// @Description Создаёт подписку или повышает её уровень, создаёт платёжный заказ и передаёт оплату провайдеру. Возвращает payment_order_id и статус; для redirect-оплаты также confirmation_url. current_subscription присутствует только после успешной оплаты. Выбор способа оплаты выполняется на странице ЮKassa через Умный платёж. save_payment_method=true просит провайдера сохранить использованный способ оплаты. Привязка к заказу и подписке выполняется только после успешной оплаты и подтверждения провайдера, что способ сохранён. Повторный request_key с теми же параметрами возвращает исходный результат; повторное использование ключа с другими параметрами приводит к конфликту.
 // @Tags subscriptions
 // @Accept json
 // @Produce json
@@ -330,6 +324,9 @@ func (h *SubscriptionHandler) CreateSubscription(w http.ResponseWriter, r *http.
 		statusCode = http.StatusOK
 	}
 	response.WriteJSON(w, statusCode, dto.CreateSubscriptionResponse{
-		CurrentSubscription: *result,
+		PaymentOrderID:      result.PaymentOrderID,
+		Status:              result.Status,
+		ConfirmationURL:     result.ConfirmationURL,
+		CurrentSubscription: result.CurrentSubscription,
 	})
 }

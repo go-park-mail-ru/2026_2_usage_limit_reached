@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
+
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/google/uuid"
@@ -44,9 +46,7 @@ func TestProcessEventNotificationDecision(t *testing.T) {
 	post := uuid.New()
 	comment := uuid.New()
 	input := &dto.EventInput{
-		ID: uuid.New(), Source: "content", Type: "comment_created",
-		OccurredAt: time.Now(), PostID: post, CommentID: &comment,
-		RecipientID: owner, ActorID: actor,
+		ID: uuid.New(), Source: "content", OccurredAt: time.Now(),
 	}
 
 	tests := []struct {
@@ -67,9 +67,13 @@ func TestProcessEventNotificationDecision(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tx := &testTx{inserted: tt.inserted, settings: tt.settings}
 			copyInput := *input
-			if tt.self {
-				copyInput.ActorID = owner
+			payload := &contentcontract.CommentCreated{
+				PostID: post, CommentID: comment, PostAuthorID: owner, CommentAuthorID: actor,
 			}
+			if tt.self {
+				payload.CommentAuthorID = owner
+			}
+			copyInput.Payload = payload
 			err := New(testTransactor{tx}, nil, nil, nil, nil).ProcessEvent(t.Context(), &copyInput)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantReads, tx.settingsReads)

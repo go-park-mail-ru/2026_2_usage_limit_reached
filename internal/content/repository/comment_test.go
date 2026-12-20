@@ -24,7 +24,7 @@ func TestCreateCommentOutbox(t *testing.T) {
 	}{
 		{name: "root"},
 		{name: "reply", parent: &parent},
-		{name: "rollback on outbox failure", outboxErr: technicalErr},
+		{name: "rollback on outbox failure", outboxErr: errTechnical},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo, pool := newRepository(t)

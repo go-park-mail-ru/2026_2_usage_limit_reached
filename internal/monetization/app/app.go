@@ -3,6 +3,9 @@ package app
 import (
 	"context"
 	"fmt"
+	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
+	"log/slog"
 	"os/signal"
 	"syscall"
 
@@ -13,8 +16,10 @@ import (
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/delivery/http/router"
 	monetizationrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/repository"
 	monetizationuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
-	expirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_expiration_worker"
-	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock"
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	providermock "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock"
+	yookassaprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/yookassa"
+	paymentworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -51,7 +56,7 @@ func Run(configPath string) error {
 		return fmt.Errorf("validator initialization error: %w", err)
 	}
 
-	monetizationRepo := monetizationrepo.NewMonetizationRepository(postgresClient, appLogger)
+	monetizationRepo := monetizationrepo.NewMonetizationRepository(postgresClient, appLogger, cfg.Monetization.Payouts.CommissionBPS)
 
 	identityConn, err := grpc.NewClient(
 		cfg.Identity.Address,
@@ -61,16 +66,33 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
 	}
-	defer identityConn.Close()
+	defer func() { _ = identityConn.Close() }()
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
+
+	paymentProvider, err := newPaymentProvider(cfg.Monetization.Providers, appLogger, monetizationRepo)
+	if err != nil {
+		return fmt.Errorf("payment provider initialization error: %w", err)
+	}
 
 	monetizationUc := monetizationuc.New(
 		monetizationRepo,
 		monetizationRepo,
-		paymentprovider.NewMockProvider(),
+		paymentProvider,
 		identityClient,
 		valid,
 	)
+
+	client, err := yookassaprovider.NewClient(paymentprovider.YooKassaConfig{
+		APIURL:    cfg.Monetization.Payouts.APIURL,
+		ShopID:    cfg.Monetization.Payouts.GatewayID,
+		SecretKey: cfg.Monetization.Payouts.SecretKey,
+		Timeout:   cfg.Monetization.Payouts.Timeout,
+	}, appLogger, monetizationRepo)
+	if err != nil {
+		return fmt.Errorf("payout gateway initialization: %w", err)
+	}
+	payoutGateway := yookassaprovider.NewPayoutProvider(client)
+	monetizationUc.ConfigurePayouts(monetizationRepo, payoutGateway, cfg.Monetization.Payouts)
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
@@ -82,16 +104,24 @@ func Run(configPath string) error {
 	metricsCollector.UseHTTP(router)
 	router.Use(middleware.CORSMiddleware(cfg.CORS))
 
+	httprouter.RegisterWebhookRoutes(router, monetizationhttp.NewYooKassaWebhookHandler(monetizationUc, valid, appLogger))
+
 	public := router.NewRoute().Subrouter()
 	public.Use(middleware.OptionalAuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(identityClient), middleware.CSRFMiddleware(csrfManager))
 
-	httprouter.RegisterRoutes(public, private, httprouter.Router{
-		Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
-		Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
-	})
+	httprouter.RegisterRoutes(
+		public,
+		private,
+		httprouter.Router{
+			Payout:       monetizationhttp.NewPayoutHandler(monetizationUc, valid, appLogger),
+			Payment:      monetizationhttp.NewPaymentHandler(monetizationUc, appLogger),
+			Donation:     monetizationhttp.NewDonationHandler(monetizationUc, valid, appLogger),
+			Subscription: monetizationhttp.NewSubscriptionHandler(monetizationUc, valid, appLogger),
+		},
+	)
 
 	httpSrv, err := httpserver.New(cfg.Monetization.HTTP, appLogger)
 	if err != nil {
@@ -140,9 +170,35 @@ func Run(configPath string) error {
 	})
 
 	g.Go(func() error {
-		expirationworker.RunExpirationWorker(gctx, monetizationUc, cfg.Monetization.ExpirationWorker, appLogger)
+		paymentworker.RunPaymentWorker(gctx, monetizationUc, cfg.Monetization.PaymentWorker, appLogger)
+		return nil
+	})
+
+	g.Go(func() error {
+		publisher := rabbitmq.NewPublisher(cfg.RabbitMQ, "domain.events")
+		defer publisher.Close()
+
+		repo := outboxworker.NewOutboxRepository(postgresClient.Pool, monetizationrepo.OutboxTable)
+		worker := outboxworker.NewPublishWorker(repo, "monetization", publisher, cfg.Monetization.OutboxWorker, appLogger)
+		worker.Run(gctx)
+
 		return nil
 	})
 
 	return g.Wait()
+}
+
+func newPaymentProvider(cfg paymentprovider.ProvidersConfig, logger *slog.Logger, search yookassaprovider.SearchStore) (paymentprovider.Provider, error) {
+	switch cfg.Active {
+	case "", "mock":
+		return providermock.NewMockProvider(), nil
+	case "yookassa":
+		client, err := yookassaprovider.NewClient(cfg.YooKassa, logger, search)
+		if err != nil {
+			return nil, fmt.Errorf("initialize YooKassa client: %w", err)
+		}
+		return yookassaprovider.NewProvider(client, cfg.YooKassa.ReturnURL), nil
+	default:
+		return nil, fmt.Errorf("unsupported active payment provider %q", cfg.Active)
+	}
 }

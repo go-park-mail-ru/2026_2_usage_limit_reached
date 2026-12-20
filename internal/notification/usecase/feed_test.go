@@ -110,8 +110,8 @@ func TestListNotificationsEnrichesContractTypes(t *testing.T) {
 	amountMinor := int64(15000)
 	currency := "RUB"
 	store := &testFeedRepository{items: []*dto.FeedItem{
-		{ID: uuid.New(), Type: "post_liked", CreatedAt: time.Now(), PostID: &postID},
-		{ID: uuid.New(), Type: "comment_liked", CreatedAt: time.Now(), PostID: &postID, CommentID: &commentID},
+		{ID: uuid.New(), LikesCount: 1, Type: "post_liked", CreatedAt: time.Now(), PostID: &postID},
+		{ID: uuid.New(), LikesCount: 1, Type: "comment_liked", CreatedAt: time.Now(), PostID: &postID, CommentID: &commentID},
 		{ID: uuid.New(), Type: "subscriber_joined", CreatedAt: time.Now(), TierName: &tierName},
 		{
 			ID: uuid.New(), Type: "donation_received", CreatedAt: time.Now(),
@@ -157,7 +157,7 @@ func TestListNotificationsRejectsIncompleteTypeData(t *testing.T) {
 		},
 		{
 			name: "comment_liked without comment id",
-			item: &dto.FeedItem{ID: uuid.New(), Type: "comment_liked", CreatedAt: time.Now(), PostID: new(uuid.UUID)},
+			item: &dto.FeedItem{ID: uuid.New(), LikesCount: 1, Type: "comment_liked", CreatedAt: time.Now(), PostID: new(uuid.UUID)},
 		},
 		{
 			name: "subscriber_joined without tier name",

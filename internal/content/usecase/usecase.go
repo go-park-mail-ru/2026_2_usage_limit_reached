@@ -18,11 +18,12 @@ import (
 )
 
 var (
-	ErrForbidden    = errors.New("forbidden")
-	ErrUnauthorized = errors.New("unauthorized")
-	ErrValidation   = errors.New("validation error")
-	ErrNotFound     = errors.New("not found")
-	ErrConflict     = errors.New("post update conflict")
+	ErrForbidden     = errors.New("forbidden")
+	ErrUnauthorized  = errors.New("unauthorized")
+	ErrValidation    = errors.New("validation error")
+	ErrNotFound      = errors.New("not found")
+	ErrConflict      = errors.New("post update conflict")
+	ErrInvalidCursor = errors.New("invalid cursor")
 )
 
 var repoErrors = []struct{ from, to error }{
@@ -69,6 +70,7 @@ type Repository interface {
 	CountPendingMedia(ctx context.Context, authorID uuid.UUID) (int64, error)
 	GetMediaForAccess(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, mediaID uuid.UUID) (models.Media, error)
 
+	ListLikes(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) ([]dto.LikeRow, error)
 	LikePost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 

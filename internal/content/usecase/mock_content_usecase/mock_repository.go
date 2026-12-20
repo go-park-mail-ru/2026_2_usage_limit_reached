@@ -2599,6 +2599,92 @@ func (_c *MockRepository_LikePost_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// ListLikes provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListLikes(context1 context.Context, likeTarget dto.LikeTarget, commentPostAccess models.CommentPostAccess, likeCursor *dto.LikeCursor, n int) ([]dto.LikeRow, error) {
+	ret := _mock.Called(context1, likeTarget, commentPostAccess, likeCursor, n)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListLikes")
+	}
+
+	var r0 []dto.LikeRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) ([]dto.LikeRow, error)); ok {
+		return returnFunc(context1, likeTarget, commentPostAccess, likeCursor, n)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) []dto.LikeRow); ok {
+		r0 = returnFunc(context1, likeTarget, commentPostAccess, likeCursor, n)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.LikeRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) error); ok {
+		r1 = returnFunc(context1, likeTarget, commentPostAccess, likeCursor, n)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListLikes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListLikes'
+type MockRepository_ListLikes_Call struct {
+	*mock.Call
+}
+
+// ListLikes is a helper method to define mock.On call
+//   - context1 context.Context
+//   - likeTarget dto.LikeTarget
+//   - commentPostAccess models.CommentPostAccess
+//   - likeCursor *dto.LikeCursor
+//   - n int
+func (_e *MockRepository_Expecter) ListLikes(context1 any, likeTarget any, commentPostAccess any, likeCursor any, n any) *MockRepository_ListLikes_Call {
+	return &MockRepository_ListLikes_Call{Call: _e.mock.On("ListLikes", context1, likeTarget, commentPostAccess, likeCursor, n)}
+}
+
+func (_c *MockRepository_ListLikes_Call) Run(run func(context1 context.Context, likeTarget dto.LikeTarget, commentPostAccess models.CommentPostAccess, likeCursor *dto.LikeCursor, n int)) *MockRepository_ListLikes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.LikeTarget
+		if args[1] != nil {
+			arg1 = args[1].(dto.LikeTarget)
+		}
+		var arg2 models.CommentPostAccess
+		if args[2] != nil {
+			arg2 = args[2].(models.CommentPostAccess)
+		}
+		var arg3 *dto.LikeCursor
+		if args[3] != nil {
+			arg3 = args[3].(*dto.LikeCursor)
+		}
+		var arg4 int
+		if args[4] != nil {
+			arg4 = args[4].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListLikes_Call) Return(likeRows []dto.LikeRow, err error) *MockRepository_ListLikes_Call {
+	_c.Call.Return(likeRows, err)
+	return _c
+}
+
+func (_c *MockRepository_ListLikes_Call) RunAndReturn(run func(context1 context.Context, likeTarget dto.LikeTarget, commentPostAccess models.CommentPostAccess, likeCursor *dto.LikeCursor, n int) ([]dto.LikeRow, error)) *MockRepository_ListLikes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateComment provides a mock function for the type MockRepository
 func (_mock *MockRepository) UpdateComment(ctx context.Context, comment models.Comment, lastUpdatedAt time.Time, access models.CommentPostAccess) (*models.Comment, error) {
 	ret := _mock.Called(ctx, comment, lastUpdatedAt, access)

@@ -29,6 +29,16 @@ func (tx *testTx) GetSettings(context.Context, uuid.UUID) (*models.Settings, err
 	return &tx.settings, nil
 }
 
+func (tx *testTx) LockFeed(context.Context, uuid.UUID) error { return nil }
+
+func (tx *testTx) ApplyLike(context.Context, models.NotificationEvent, models.LikeContribution, bool) error {
+	panic("unexpected grouped like")
+}
+
+func (tx *testTx) RemoveLike(context.Context, models.LikeContribution) error {
+	panic("unexpected unlike")
+}
+
 func (tx *testTx) InsertNotification(context.Context, models.NotificationEvent) error {
 	tx.notificationWrites++
 	return nil

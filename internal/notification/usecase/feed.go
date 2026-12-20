@@ -248,7 +248,7 @@ func (u *Usecase) enrichNotifications(ctx context.Context, recipient uuid.UUID, 
 			data = dto.PostLikedData{
 				PostID:     *item.PostID,
 				PostTitle:  title,
-				LikesCount: 1,
+				LikesCount: item.LikesCount,
 			}
 		case "comment_liked":
 			if item.PostID == nil || item.CommentID == nil {
@@ -259,7 +259,7 @@ func (u *Usecase) enrichNotifications(ctx context.Context, recipient uuid.UUID, 
 				PostID:     *item.PostID,
 				PostTitle:  title,
 				CommentID:  *item.CommentID,
-				LikesCount: 1,
+				LikesCount: item.LikesCount,
 			}
 		case "subscriber_joined":
 			if item.TierName == nil {

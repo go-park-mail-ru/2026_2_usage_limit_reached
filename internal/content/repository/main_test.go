@@ -180,7 +180,7 @@ func expectAvailablePost(pool pgxmock.PgxPoolIface, authorID uuid.UUID) {
 func expectLikeInserted(pool pgxmock.PgxPoolIface, authorID uuid.UUID) {
 	expectAvailablePost(pool, authorID)
 	pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).
-		WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(likeCreatedAt))
+		WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(postID, likeCreatedAt))
 }
 
 func expectLikesCount(pool pgxmock.PgxPoolIface, likes int64) {

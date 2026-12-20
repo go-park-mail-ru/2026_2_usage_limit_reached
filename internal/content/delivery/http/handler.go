@@ -35,6 +35,7 @@ type ContentUsecase interface {
 	UploadAttachment(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error)
 	OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error)
 
+	ListLikes(context.Context, *uuid.UUID, dto.LikeTarget, *dto.LikeCursor) (*dto.LikesPage, error)
 	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 
@@ -82,6 +83,8 @@ func applyPreviewCoverURLs(base string, posts []*dto.PostPreview) {
 func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter, action string, err error) {
 	logError(ctx, logger, action, err)
 	switch {
+	case errors.Is(err, contentusecase.ErrInvalidCursor):
+		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_cursor"})
 	case errors.Is(err, contentusecase.ErrConflict):
 		response.ErrorConflict(w)
 	case errors.Is(err, contentusecase.ErrForbidden):

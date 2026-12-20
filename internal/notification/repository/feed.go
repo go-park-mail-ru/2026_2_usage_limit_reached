@@ -14,8 +14,8 @@ import (
 
 const (
 	listNotificationsQuery = `
-		SELECT n.id, n.type, n.created_at, n.read_at, e.actor_id, e.post_id,
-		       e.comment_id, e.tier_name, e.amount_minor, e.currency, e.is_anonymous
+		SELECT n.id, n.type, n.created_at, n.read_at, COALESCE(n.like_actor_id, e.actor_id), e.post_id,
+		       e.comment_id, e.tier_name, e.amount_minor, e.currency, e.is_anonymous, COALESCE(n.likes_count, 1)
 		FROM notification n
 		JOIN notification_event e ON e.event_id = n.event_id
 		WHERE n.recipient_id = $1
@@ -52,8 +52,10 @@ const (
 )
 
 func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest, types []string, limit int) ([]*dto.FeedItem, int64, error) {
-	var items []*dto.FeedItem
-	var count int64
+	var (
+		items []*dto.FeedItem
+		count int64
+	)
 
 	txOptions := pgx.TxOptions{
 		IsoLevel:   pgx.RepeatableRead,
@@ -110,6 +112,7 @@ func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest,
 				&item.AmountMinor,
 				&item.Currency,
 				&item.IsAnonymous,
+				&item.LikesCount,
 			)
 			if scanErr != nil {
 				return fmt.Errorf("scan notification: %w", scanErr)
@@ -136,6 +139,10 @@ func (r *Repository) MarkRead(ctx context.Context, recipientID, notificationID u
 	txOptions := pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
 	err := pgx.BeginTxFunc(ctx, r.pool, txOptions, func(tx pgx.Tx) error {
+		if err := lockFeed(ctx, tx, recipientID); err != nil {
+			return err
+		}
+
 		err := tx.QueryRow(
 			ctx,
 			markNotificationReadQuery,
@@ -182,6 +189,10 @@ func (r *Repository) MarkAllRead(ctx context.Context, recipientID uuid.UUID, typ
 	txOptions := pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
 	err := pgx.BeginTxFunc(ctx, r.pool, txOptions, func(tx pgx.Tx) error {
+		if err := lockFeed(ctx, tx, recipientID); err != nil {
+			return err
+		}
+
 		tag, err := tx.Exec(ctx, markAllNotificationsReadQuery, recipientID, types)
 		if err != nil {
 			return fmt.Errorf("mark notifications read: %w", err)

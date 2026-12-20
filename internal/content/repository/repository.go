@@ -990,20 +990,22 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 			AND p.status = 'published'
 			AND ` + livePostExpr + `
 			AND ` + visibleExpr(1, 3) + `
-		FOR KEY SHARE OF p`
+		FOR NO KEY UPDATE OF p`
 
-	const insertLike = `
-		INSERT INTO post_like (post_id, user_id)
-		VALUES ($1, $2)
-		ON CONFLICT (post_id, user_id) DO NOTHING
-		RETURNING created_at`
+	const (
+		insertLike = `
+			INSERT INTO post_like (post_id, user_id, created_at)
+			VALUES ($1, $2, statement_timestamp())
+			ON CONFLICT (post_id, user_id) DO NOTHING
+			RETURNING id, created_at`
 
-	const insertLikeFact = `
-		INSERT INTO post_like_notification_fact (post_id, user_id)
-		VALUES ($1, $2)
-		ON CONFLICT (post_id, user_id) DO NOTHING`
+		insertLikeFact = `
+			INSERT INTO post_like_notification_fact (post_id, user_id, like_id)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (post_id, user_id) DO NOTHING`
 
-	const getLikesCount = `SELECT likes_count FROM post WHERE id = $1`
+		getLikesCount = `SELECT likes_count FROM post WHERE id = $1`
+	)
 
 	r.logger.DebugContext(ctx, "executing transaction",
 		slog.String("op", "like post"),
@@ -1025,9 +1027,12 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 			return fmt.Errorf("like post error: get post: %w", err)
 		}
 
-		var occurredAt time.Time
+		var (
+			likeID     uuid.UUID
+			occurredAt time.Time
+		)
 
-		err = tx.QueryRow(ctx, insertLike, postID, userID).Scan(&occurredAt)
+		err = tx.QueryRow(ctx, insertLike, postID, userID).Scan(&likeID, &occurredAt)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			r.logger.DebugContext(ctx, "like post: duplicate like (no-op)",
@@ -1038,23 +1043,17 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 		case err != nil:
 			return fmt.Errorf("like post error: insert like: %w", err)
 		case authorID != *userID:
-			fact, err := tx.Exec(ctx, insertLikeFact, postID, userID)
+			fact, err := tx.Exec(ctx, insertLikeFact, postID, userID, likeID)
 			if err != nil {
 				return fmt.Errorf("like post error: insert notification fact: %w", err)
 			}
 
 			if fact.RowsAffected() == 1 {
-				_, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
-					Type:       contentcontract.PostLikedType,
-					OccurredAt: occurredAt,
-					Payload: contentcontract.PostLiked{
-						PostID:       postID,
-						PostAuthorID: authorID,
-						LikerID:      *userID,
-					},
-				})
-				if err != nil {
-					return fmt.Errorf("like post error: enqueue notification: %w", err)
+				payload := contentcontract.PostLiked{
+					LikeID: likeID, PostID: postID, PostAuthorID: authorID, LikerID: *userID,
+				}
+				if err := r.enqueueLikeEvent(ctx, tx, occurredAt, payload); err != nil {
+					return err
 				}
 			}
 		}
@@ -1073,27 +1072,54 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 }
 
 func (r *Repository) DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error) {
-	const deletePostLike = `DELETE FROM post_like WHERE post_id = $1 AND user_id = $2`
-	const getLikesCount = `SELECT likes_count FROM post WHERE id = $1`
-
-	r.logger.DebugContext(ctx, "executing query",
+	r.logger.DebugContext(ctx, "executing transaction",
 		slog.String("op", "unlike post"),
 		slog.String("postID", postID.String()),
 		slog.String("userID", userID.String()),
 	)
 
-	if _, err := r.pool.Exec(ctx, deletePostLike, postID, userID); err != nil {
-		return 0, fmt.Errorf("delete post like error: %w", err)
-	}
+	const (
+		lockPost   = `SELECT author_id FROM post WHERE id = $1 FOR NO KEY UPDATE`
+		deleteLike = `
+			WITH removed AS (
+				DELETE FROM post_like
+				WHERE post_id = $1 AND user_id = $2
+				RETURNING id
+			)
+			SELECT removed.id, statement_timestamp()
+			FROM removed
+			JOIN post_like_notification_fact f
+			  ON f.post_id = $1 AND f.user_id = $2 AND f.like_id = removed.id`
+		getLikesCount = `SELECT likes_count FROM post WHERE id = $1`
+	)
 
-	var likesCount int64
-	if err := r.pool.QueryRow(ctx, getLikesCount, postID).Scan(&likesCount); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, models.ErrPostNotFound
+	var count int64
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		var authorID uuid.UUID
+		if err := tx.QueryRow(ctx, lockPost, postID).Scan(&authorID); err != nil {
+			return mapCommentQueryError(err, "lock post for unlike", models.ErrPostNotFound)
 		}
-		return 0, fmt.Errorf("delete post like error: count likes: %w", err)
-	}
-	return likesCount, nil
+
+		payload := contentcontract.PostUnliked{PostID: postID, PostAuthorID: authorID, LikerID: *userID}
+		likeID, occurredAt, err := deleteNotifiedLike(ctx, tx, deleteLike, postID, *userID)
+		if err != nil {
+			return fmt.Errorf("unlike post: %w", err)
+		}
+		if likeID != uuid.Nil {
+			payload.LikeID = likeID
+			if err := r.enqueueLikeEvent(ctx, tx, occurredAt, payload); err != nil {
+				return err
+			}
+		}
+
+		if err := tx.QueryRow(ctx, getLikesCount, postID).Scan(&count); err != nil {
+			return fmt.Errorf("get post likes count: %w", err)
+		}
+
+		return nil
+	})
+
+	return count, err
 }
 
 func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error) {

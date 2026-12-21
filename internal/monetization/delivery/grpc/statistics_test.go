@@ -289,3 +289,27 @@ func TestRegisterAuthorPost(t *testing.T) {
 		require.Equal(t, codes.InvalidArgument, status.Code(err))
 	}
 }
+
+func (s stubMonetization) UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error {
+	return s.updateSubscriberNickname(ctx, userID, nickname)
+}
+
+func TestUpdateSubscriberNickname(t *testing.T) {
+	id := uuid.New()
+	client := newTestClient(t, stubMonetization{
+		updateSubscriberNickname: func(_ context.Context, userID uuid.UUID, nickname string) error {
+			if userID != id || nickname != "Марта" {
+				return errors.New("unexpected subscriber profile")
+			}
+			return nil
+		},
+	})
+	_, err := client.UpdateSubscriberNickname(t.Context(), &monetizationpb.UpdateSubscriberNicknameRequest{UserId: id.String(), Nickname: "Марта"})
+	require.NoError(t, err)
+	for _, req := range []*monetizationpb.UpdateSubscriberNicknameRequest{
+		{UserId: uuid.Nil.String(), Nickname: "Марта"}, {UserId: "bad", Nickname: "Марта"}, {UserId: id.String()},
+	} {
+		_, err := client.UpdateSubscriberNickname(t.Context(), req)
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
+	}
+}

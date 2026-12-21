@@ -410,3 +410,11 @@ func getNewSubscribersCount(ctx context.Context, tx pgx.Tx, req dto.AuthorStatis
 	}
 	return count, nil
 }
+
+func (r *MonetizationRepository) UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error {
+	const query = `UPDATE subscriber_profile SET nickname = $2 WHERE user_id = $1 AND nickname <> $2`
+	if _, err := r.pool.Exec(ctx, query, userID, nickname); err != nil {
+		return fmt.Errorf("update subscriber nickname: %w", err)
+	}
+	return nil
+}

@@ -63,3 +63,17 @@ func (c *Client) RegisterAuthorPost(ctx context.Context, authorID, postID uuid.U
 	}
 	return nil
 }
+
+func (c *Client) UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error {
+	rpcCtx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+
+	_, err := c.client.UpdateSubscriberNickname(rpcCtx, &monetizationpb.UpdateSubscriberNicknameRequest{
+		UserId:   userID.String(),
+		Nickname: nickname,
+	})
+	if err != nil {
+		return c.wrapRPCError("update subscriber nickname", err)
+	}
+	return nil
+}

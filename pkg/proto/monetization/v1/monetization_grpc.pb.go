@@ -19,6 +19,7 @@ const _ = grpc.SupportPackageIsVersion7
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type MonetizationServiceClient interface {
+	UpdateSubscriberNickname(ctx context.Context, in *UpdateSubscriberNicknameRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	RegisterAuthorPost(ctx context.Context, in *RegisterAuthorPostRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	GetPostStatistics(ctx context.Context, in *GetPostStatisticsRequest, opts ...grpc.CallOption) (*GetPostStatisticsResponse, error)
 	CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
@@ -32,6 +33,15 @@ type monetizationServiceClient struct {
 
 func NewMonetizationServiceClient(cc grpc.ClientConnInterface) MonetizationServiceClient {
 	return &monetizationServiceClient{cc}
+}
+
+func (c *monetizationServiceClient) UpdateSubscriberNickname(ctx context.Context, in *UpdateSubscriberNicknameRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, "/monetization.v1.MonetizationService/UpdateSubscriberNickname", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *monetizationServiceClient) RegisterAuthorPost(ctx context.Context, in *RegisterAuthorPostRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
@@ -83,6 +93,7 @@ func (c *monetizationServiceClient) ListAccessibleTiers(ctx context.Context, in 
 // All implementations must embed UnimplementedMonetizationServiceServer
 // for forward compatibility
 type MonetizationServiceServer interface {
+	UpdateSubscriberNickname(context.Context, *UpdateSubscriberNicknameRequest) (*emptypb.Empty, error)
 	RegisterAuthorPost(context.Context, *RegisterAuthorPostRequest) (*emptypb.Empty, error)
 	GetPostStatistics(context.Context, *GetPostStatisticsRequest) (*GetPostStatisticsResponse, error)
 	CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error)
@@ -95,6 +106,9 @@ type MonetizationServiceServer interface {
 type UnimplementedMonetizationServiceServer struct {
 }
 
+func (UnimplementedMonetizationServiceServer) UpdateSubscriberNickname(context.Context, *UpdateSubscriberNicknameRequest) (*emptypb.Empty, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateSubscriberNickname not implemented")
+}
 func (UnimplementedMonetizationServiceServer) RegisterAuthorPost(context.Context, *RegisterAuthorPostRequest) (*emptypb.Empty, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegisterAuthorPost not implemented")
 }
@@ -121,6 +135,24 @@ type UnsafeMonetizationServiceServer interface {
 
 func RegisterMonetizationServiceServer(s grpc.ServiceRegistrar, srv MonetizationServiceServer) {
 	s.RegisterService(&MonetizationService_ServiceDesc, srv)
+}
+
+func _MonetizationService_UpdateSubscriberNickname_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSubscriberNicknameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MonetizationServiceServer).UpdateSubscriberNickname(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/monetization.v1.MonetizationService/UpdateSubscriberNickname",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MonetizationServiceServer).UpdateSubscriberNickname(ctx, req.(*UpdateSubscriberNicknameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _MonetizationService_RegisterAuthorPost_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -220,6 +252,10 @@ var MonetizationService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "monetization.v1.MonetizationService",
 	HandlerType: (*MonetizationServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "UpdateSubscriberNickname",
+			Handler:    _MonetizationService_UpdateSubscriberNickname_Handler,
+		},
 		{
 			MethodName: "RegisterAuthorPost",
 			Handler:    _MonetizationService_RegisterAuthorPost_Handler,

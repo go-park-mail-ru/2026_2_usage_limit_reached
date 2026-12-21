@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func testUser() *models.User {
 }
 
 func newUsecase(repo *mock_identity_usecase.MockRepository, tokens *mock_identity_usecase.MockTokenManager, avatars *mock_identity_usecase.MockAvatarStorage) *identityuc.Usecase {
-	return identityuc.New(repo, tokens, avatars, "", nil)
+	return identityuc.New(repo, tokens, avatars, "", nil, nil)
 }
 
 func TestRegister(t *testing.T) {
@@ -239,7 +240,10 @@ func TestUpdateMyProfile(t *testing.T) {
 	repo.EXPECT().UpdateProfile(mock.Anything, models.ProfileUpdate{UserID: testUserID, Nickname: "Новый"}).
 		Return(&models.ProfileUpdateResult{Nickname: "Новый"}, nil)
 
-	got, err := newUsecase(repo, nil, nil).UpdateMyProfile(context.Background(), testUserID, dto.UpdateProfileRequest{Nickname: "Новый"})
+	client := mock_identity_usecase.NewMockMonetizationClient(t)
+	client.EXPECT().UpdateSubscriberNickname(mock.Anything, testUserID, "Новый").Return(nil).Once()
+	uc := identityuc.New(repo, nil, nil, "", client, slog.Default())
+	got, err := uc.UpdateMyProfile(context.Background(), testUserID, dto.UpdateProfileRequest{Nickname: "Новый"})
 
 	require.NoError(t, err)
 	require.Equal(t, "Новый", got.User.Nickname)
@@ -262,7 +266,10 @@ func TestUpdateMyProfileTrimsAuthor(t *testing.T) {
 	}, nil)
 
 	spacedCategory := "  Творчество  "
-	got, err := newUsecase(repo, nil, nil).UpdateMyProfile(context.Background(), testUserID, dto.UpdateProfileRequest{
+	client := mock_identity_usecase.NewMockMonetizationClient(t)
+	client.EXPECT().UpdateSubscriberNickname(mock.Anything, testUserID, "Новый").Return(nil).Once()
+	uc := identityuc.New(repo, nil, nil, "", client, slog.Default())
+	got, err := uc.UpdateMyProfile(context.Background(), testUserID, dto.UpdateProfileRequest{
 		Nickname: "Новый",
 		Author:   &dto.AuthorCreateRequest{Bio: "  Пишу о книгах  ", Category: &spacedCategory},
 	})
@@ -314,4 +321,30 @@ func TestDeleteAvatarNotFound(t *testing.T) {
 	err := newUsecase(repo, nil, nil).DeleteAvatar(context.Background(), testUserID)
 
 	require.ErrorIs(t, err, identityuc.ErrProfileNotFound)
+}
+
+func TestUpdateMyProfileNicknameSync(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		nickname string
+	}{
+		{"unchanged", "Иван"},
+		{"monetization unavailable", "Новый"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			repo := mock_identity_usecase.NewMockRepository(t)
+			client := mock_identity_usecase.NewMockMonetizationClient(t)
+			repo.EXPECT().GetUserByID(ctx, testUserID).Return(testUser(), nil).Once()
+			repo.EXPECT().UpdateProfile(ctx, models.ProfileUpdate{UserID: testUserID, Nickname: tt.nickname}).
+				Return(&models.ProfileUpdateResult{Nickname: tt.nickname}, nil).Once()
+			if tt.nickname != "Иван" {
+				client.EXPECT().UpdateSubscriberNickname(ctx, testUserID, tt.nickname).Return(context.DeadlineExceeded).Once()
+			}
+			uc := identityuc.New(repo, nil, nil, "", client, slog.Default())
+			got, err := uc.UpdateMyProfile(ctx, testUserID, dto.UpdateProfileRequest{Nickname: tt.nickname})
+			require.NoError(t, err)
+			require.Equal(t, tt.nickname, got.User.Nickname)
+		})
+	}
 }

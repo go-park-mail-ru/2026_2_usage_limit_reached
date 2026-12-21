@@ -26,6 +26,7 @@ type IdentityClient interface {
 }
 
 type MonetizationRepository interface {
+	UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error
 	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
 	GetSubscriptionAuthorByPayment(ctx context.Context, orderID uuid.UUID) (uuid.UUID, error)
 	CreateSubscriptionRenewalOrders(ctx context.Context, provider string, limit int) ([]dto.SubscriptionRenewal, error)

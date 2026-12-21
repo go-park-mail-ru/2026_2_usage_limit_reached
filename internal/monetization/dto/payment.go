@@ -59,6 +59,8 @@ type CreateDonationWithPayment struct {
 }
 
 type CreateSubscriptionWithPayment struct {
+	ReaderUsername         string
+	ReaderNickname         string
 	ReaderID               uuid.UUID
 	AuthorID               uuid.UUID
 	Action                 string

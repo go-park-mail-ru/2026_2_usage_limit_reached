@@ -432,3 +432,15 @@ func TestSubscriberStatisticsPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 1, count)
 }
+
+func TestUpdateSubscriberNickname(t *testing.T) {
+	repo, pool := newRepository(t)
+	const query = "UPDATE subscriber_profile SET nickname"
+	for _, updated := range []int64{0, 1} {
+		pool.ExpectExec(query).WithArgs(repoTestPayerID, "Марта").WillReturnResult(pgxmock.NewResult("UPDATE", updated))
+		require.NoError(t, repo.UpdateSubscriberNickname(t.Context(), repoTestPayerID, "Марта"))
+	}
+	pool.ExpectExec(query).WithArgs(repoTestPayerID, "Марта").WillReturnError(errRepoTestDB)
+	require.ErrorIs(t, repo.UpdateSubscriberNickname(t.Context(), repoTestPayerID, "Марта"), errRepoTestDB)
+	require.NoError(t, pool.ExpectationsWereMet())
+}

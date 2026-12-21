@@ -111,3 +111,17 @@ func (h *Handler) RegisterAuthorPost(ctx context.Context, req *monetizationpb.Re
 	}
 	return &emptypb.Empty{}, nil
 }
+
+func (h *Handler) UpdateSubscriberNickname(ctx context.Context, req *monetizationpb.UpdateSubscriberNicknameRequest) (*emptypb.Empty, error) {
+	userID, err := uuid.Parse(req.GetUserId())
+	if err != nil || userID == uuid.Nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid user_id")
+	}
+	if req.GetNickname() == "" {
+		return nil, status.Error(codes.InvalidArgument, "invalid nickname")
+	}
+	if err := h.monetization.UpdateSubscriberNickname(ctx, userID, req.GetNickname()); err != nil {
+		return nil, h.toStatus(ctx, "update subscriber nickname", err)
+	}
+	return &emptypb.Empty{}, nil
+}

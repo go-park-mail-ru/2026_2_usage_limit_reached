@@ -260,3 +260,10 @@ func subscriberTiers(tiers map[uuid.UUID]*models.SubscriptionTier) []dto.Subscri
 	})
 	return result
 }
+
+func (uc *MonetizationUsecase) UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error {
+	if err := uc.repo.UpdateSubscriberNickname(ctx, userID, nickname); err != nil {
+		return mapRepoError("update subscriber nickname", err)
+	}
+	return nil
+}

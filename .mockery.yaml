@@ -8,6 +8,7 @@ packages:
       Repository:
       TokenManager:
       AvatarStorage:
+      MonetizationClient:
   github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/delivery/http:
     interfaces:
       IdentityUsecase:

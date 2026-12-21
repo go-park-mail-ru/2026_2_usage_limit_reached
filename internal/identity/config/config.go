@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
@@ -21,15 +22,16 @@ import (
 const DefaultConfigPath = "configs/identity.yaml"
 
 type Config struct {
-	Identity   ServiceConfig              `mapstructure:"identity"`
-	Postgres   postgres.PostgresConfig    `mapstructure:"postgres"`
-	S3         s3.S3Config                `mapstructure:"s3"`
-	Log        logger.LoggerConfig        `mapstructure:"log"`
-	JWT        jwt.JWTConfig              `mapstructure:"jwt"`
-	CSRF       csrf.CSRFConfig            `mapstructure:"csrf"`
-	CORS       middleware.CORSConfig      `mapstructure:"cors"`
-	Validation validator.ValidationConfig `mapstructure:"validation"`
-	Metrics    metrics.Config             `mapstructure:"metrics"`
+	Monetization monetizationclient.Config  `mapstructure:"monetization"`
+	Identity     ServiceConfig              `mapstructure:"identity"`
+	Postgres     postgres.PostgresConfig    `mapstructure:"postgres"`
+	S3           s3.S3Config                `mapstructure:"s3"`
+	Log          logger.LoggerConfig        `mapstructure:"log"`
+	JWT          jwt.JWTConfig              `mapstructure:"jwt"`
+	CSRF         csrf.CSRFConfig            `mapstructure:"csrf"`
+	CORS         middleware.CORSConfig      `mapstructure:"cors"`
+	Validation   validator.ValidationConfig `mapstructure:"validation"`
+	Metrics      metrics.Config             `mapstructure:"metrics"`
 }
 
 type ServiceConfig struct {
@@ -45,15 +47,16 @@ func DefaultConfig() Config {
 	metricsCfg.Port = "9101"
 
 	return Config{
-		Identity:   ServiceConfig{HTTP: httpCfg, GRPC: grpcserver.DefaultConfig()},
-		Postgres:   postgres.DefaultConfig(),
-		S3:         s3.DefaultConfig(),
-		Log:        logger.DefaultConfig(),
-		JWT:        jwt.DefaultConfig(),
-		CSRF:       csrf.DefaultConfig(),
-		CORS:       middleware.DefaultCORSConfig(),
-		Validation: validator.DefaultConfig(),
-		Metrics:    metricsCfg,
+		Monetization: monetizationclient.DefaultConfig(),
+		Identity:     ServiceConfig{HTTP: httpCfg, GRPC: grpcserver.DefaultConfig()},
+		Postgres:     postgres.DefaultConfig(),
+		S3:           s3.DefaultConfig(),
+		Log:          logger.DefaultConfig(),
+		JWT:          jwt.DefaultConfig(),
+		CSRF:         csrf.DefaultConfig(),
+		CORS:         middleware.DefaultCORSConfig(),
+		Validation:   validator.DefaultConfig(),
+		Metrics:      metricsCfg,
 	}
 }
 
@@ -61,6 +64,7 @@ func (c Config) Validate() error {
 	return errors.Join(
 		c.Identity.HTTP.Validate(),
 		c.Identity.GRPC.Validate(),
+		c.Monetization.Validate(),
 		c.Postgres.Validate(),
 		c.S3.Validate(),
 		c.Log.Validate(),

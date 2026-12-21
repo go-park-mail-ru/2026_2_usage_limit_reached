@@ -6,6 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
 	identityconfig "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/config"
 	identitygrpc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/delivery/grpc"
 	identityhttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/delivery/http"
@@ -27,6 +28,7 @@ import (
 	"github.com/gorilla/mux"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func Run(configPath string) error {
@@ -61,7 +63,18 @@ func Run(configPath string) error {
 		return fmt.Errorf("validator initialization error: %w", err)
 	}
 
-	identityUc := identityuc.New(repo, tokens, s3Client, cfg.S3.PublicPath, appLogger)
+	monetizationConn, err := grpc.NewClient(
+		cfg.Monetization.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(metricsCollector.UnaryClientInterceptor()),
+	)
+	if err != nil {
+		return fmt.Errorf("monetization client initialization error: %w", err)
+	}
+	defer func() { _ = monetizationConn.Close() }()
+
+	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
+	identityUc := identityuc.New(repo, tokens, s3Client, cfg.S3.PublicPath, monetizationClient, appLogger)
 
 	grpcApp := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(

@@ -446,7 +446,9 @@ func TestContentUsecase_CreatePost_Success(t *testing.T) {
 	repo := mock_content_usecase.NewMockRepository(t)
 	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil)
 
-	uc := newTestContentUsecase(t, repo)
+	monetization := newMonetizationMock(t)
+	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(nil).Once()
+	uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
 	got, err := uc.CreatePost(context.Background(), &postUserID, postRequest)
 
 	require.NoError(t, err)
@@ -738,7 +740,11 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 				Once()
 			repo.EXPECT().UpdatePost(mock.Anything, &postUserID, updated, postTime).Return(nil, tt.repoErr)
 
-			uc := newTestContentUsecase(t, repo)
+			monetization := newMonetizationMock(t)
+			if tt.repoErr == nil {
+				monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(nil).Once()
+			}
+			uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
 			err := uc.UpdatePost(context.Background(), &postUserID, postID, postRequest, postTime)
 
 			if tt.wantErr != nil {
@@ -924,4 +930,16 @@ func newTestContentUsecaseWithMedia(
 		media,
 		testutils.SetupLogger(),
 	)
+}
+
+func TestContentUsecase_CreatePost_RegistrationFailure(t *testing.T) {
+	repo := mock_content_usecase.NewMockRepository(t)
+	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil).Once()
+	monetization := newMonetizationMock(t)
+	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(context.DeadlineExceeded).Once()
+	uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
+
+	got, err := uc.CreatePost(t.Context(), &postUserID, postRequest)
+	require.NoError(t, err)
+	require.Equal(t, postID, got)
 }

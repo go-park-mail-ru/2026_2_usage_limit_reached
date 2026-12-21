@@ -11,18 +11,21 @@ import (
 )
 
 type CreateDonationRequest struct {
-	SavePaymentMethod bool      `json:"save_payment_method"`
-	AuthorID          uuid.UUID `json:"-"`
-	RequestKey        string    `json:"request_key"`
-	Message           *string   `json:"message"`
-	IsAnonymous       bool      `json:"is_anonymous"`
-	AmountMinor       int64     `json:"amount_minor"`
-	Currency          string    `json:"currency"`
+	SavePaymentMethod bool       `json:"save_payment_method"`
+	AuthorID          uuid.UUID  `json:"-"`
+	PostID            *uuid.UUID `json:"post_id"`
+	RequestKey        string     `json:"request_key"`
+	Message           *string    `json:"message"`
+	IsAnonymous       bool       `json:"is_anonymous"`
+	AmountMinor       int64      `json:"amount_minor"`
+	Currency          string     `json:"currency"`
 }
 
 func (r CreateDonationRequest) Validate(v *validator.Validator) error {
 	errs := make([]error, 0)
 	switch {
+	case r.PostID != nil && *r.PostID == uuid.Nil:
+		errs = append(errs, fmt.Errorf("invalid post id"))
 	case r.Message != nil && !v.IsValidDonationMessage(*r.Message):
 		errs = append(errs, fmt.Errorf("invalid message"))
 	case !v.IsValidPaymentAmountMinor(r.AmountMinor):

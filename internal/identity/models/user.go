@@ -23,13 +23,14 @@ func IsActiveStatus(status string) bool {
 }
 
 type User struct {
-	ID           uuid.UUID
-	Username     string
-	Nickname     string
-	Email        string
-	PasswordHash string
-	AvatarKey    *string
-	Status       string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID              uuid.UUID
+	Username        string
+	Nickname        string
+	Email           string
+	PasswordHash    string
+	AvatarKey       *string
+	Status          string
+	AuthorCreatedAt *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }

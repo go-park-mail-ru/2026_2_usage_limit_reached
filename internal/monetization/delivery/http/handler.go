@@ -11,6 +11,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	donationusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
 )
@@ -23,6 +24,9 @@ const (
 )
 
 type MonetizationUsecase interface {
+	GetAuthorIncome(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (*dto.AuthorIncome, error)
+	GetAuthorSubscribersStatistics(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (*dto.AuthorSubscribersStatistics, error)
+	GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams) (*dto.ActiveSubscribersPage, error)
 	GetAuthorBalance(ctx context.Context, authorID uuid.UUID) (*dto.AuthorBalance, error)
 	CreateAuthorPayout(ctx context.Context, authorID uuid.UUID, req dto.CreatePayoutRequest) (*dto.PayoutResponse, error)
 	GetPayoutSettings(ctx context.Context, authorID uuid.UUID) (*dto.PayoutSettings, error)

@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 )
 
@@ -23,16 +23,6 @@ func NewPayoutHandler(uc MonetizationUsecase, v *validator.Validator, logger *sl
 	return &PayoutHandler{uc: uc, validator: v, logger: logger}
 }
 
-func payoutAuthorID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	w.Header().Set("Cache-Control", "private, no-store")
-	user, ok := middleware.UserInfoFromContext(r.Context())
-	if !ok {
-		response.ErrorUnauthorized(w)
-		return uuid.Nil, false
-	}
-	return user.ID, true
-}
-
 // @Summary Настройки привязки карты для выплат автору
 // @Description Возвращает account_id для виджета выплат, маску сохранённой карты и ставку комиссии Posty.
 // @Tags payouts
@@ -44,11 +34,13 @@ func payoutAuthorID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 // @Failure 500 {object} response.ErrorResponse
 // @Router /profile/me/payout-settings [get]
 func (h *PayoutHandler) GetPayoutSettings(w http.ResponseWriter, r *http.Request) {
-	id, ok := payoutAuthorID(w, r)
-	if !ok {
+	w.Header().Set("Cache-Control", "private, no-store")
+	id := util.GetUserIDFromContext(r.Context())
+	if id == nil || *id == uuid.Nil {
+		response.ErrorUnauthorized(w)
 		return
 	}
-	result, err := h.uc.GetPayoutSettings(r.Context(), id)
+	result, err := h.uc.GetPayoutSettings(r.Context(), *id)
 	if err != nil {
 		handleError(r.Context(), h.logger, w, "get payout settings", err)
 		return
@@ -75,8 +67,10 @@ func (h *PayoutHandler) GetPayoutSettings(w http.ResponseWriter, r *http.Request
 // @Failure 503 {object} response.ErrorResponse
 // @Router /profile/me/payout-method [put]
 func (h *PayoutHandler) BindPayoutMethod(w http.ResponseWriter, r *http.Request) {
-	id, ok := payoutAuthorID(w, r)
-	if !ok {
+	w.Header().Set("Cache-Control", "private, no-store")
+	id := util.GetUserIDFromContext(r.Context())
+	if id == nil || *id == uuid.Nil {
+		response.ErrorUnauthorized(w)
 		return
 	}
 	var req dto.BindPayoutMethodRequest
@@ -88,7 +82,7 @@ func (h *PayoutHandler) BindPayoutMethod(w http.ResponseWriter, r *http.Request)
 		handleError(r.Context(), h.logger, w, "validate payout method", err)
 		return
 	}
-	if err := h.uc.BindPayoutMethod(r.Context(), id, req); err != nil {
+	if err := h.uc.BindPayoutMethod(r.Context(), *id, req); err != nil {
 		handleError(r.Context(), h.logger, w, "bind payout method", err)
 		return
 	}
@@ -105,11 +99,13 @@ func (h *PayoutHandler) BindPayoutMethod(w http.ResponseWriter, r *http.Request)
 // @Failure 500 {object} response.ErrorResponse
 // @Router /profile/me/payout-method [delete]
 func (h *PayoutHandler) RevokePayoutMethod(w http.ResponseWriter, r *http.Request) {
-	id, ok := payoutAuthorID(w, r)
-	if !ok {
+	w.Header().Set("Cache-Control", "private, no-store")
+	id := util.GetUserIDFromContext(r.Context())
+	if id == nil || *id == uuid.Nil {
+		response.ErrorUnauthorized(w)
 		return
 	}
-	if err := h.uc.RevokePayoutMethod(r.Context(), id); err != nil {
+	if err := h.uc.RevokePayoutMethod(r.Context(), *id); err != nil {
 		handleError(r.Context(), h.logger, w, "revoke payout method", err)
 		return
 	}
@@ -129,8 +125,10 @@ func (h *PayoutHandler) RevokePayoutMethod(w http.ResponseWriter, r *http.Reques
 // @Failure 500 {object} response.ErrorResponse
 // @Router /profile/me/payouts [get]
 func (h *PayoutHandler) GetAuthorPayouts(w http.ResponseWriter, r *http.Request) {
-	id, ok := payoutAuthorID(w, r)
-	if !ok {
+	w.Header().Set("Cache-Control", "private, no-store")
+	id := util.GetUserIDFromContext(r.Context())
+	if id == nil || *id == uuid.Nil {
+		response.ErrorUnauthorized(w)
 		return
 	}
 	limit := 20
@@ -142,7 +140,7 @@ func (h *PayoutHandler) GetAuthorPayouts(w http.ResponseWriter, r *http.Request)
 		}
 		limit = parsed
 	}
-	result, err := h.uc.GetAuthorPayouts(r.Context(), id, limit)
+	result, err := h.uc.GetAuthorPayouts(r.Context(), *id, limit)
 	if err != nil {
 		handleError(r.Context(), h.logger, w, "get author payouts", err)
 		return
@@ -165,11 +163,13 @@ func (h *PayoutHandler) GetAuthorPayouts(w http.ResponseWriter, r *http.Request)
 // @Failure 500 {object} response.ErrorResponse
 // @Router /profile/me/balance [get]
 func (h *PayoutHandler) GetAuthorBalance(w http.ResponseWriter, r *http.Request) {
-	id, ok := payoutAuthorID(w, r)
-	if !ok {
+	w.Header().Set("Cache-Control", "private, no-store")
+	id := util.GetUserIDFromContext(r.Context())
+	if id == nil || *id == uuid.Nil {
+		response.ErrorUnauthorized(w)
 		return
 	}
-	result, err := h.uc.GetAuthorBalance(r.Context(), id)
+	result, err := h.uc.GetAuthorBalance(r.Context(), *id)
 	if err != nil {
 		handleError(r.Context(), h.logger, w, "get author balance", err)
 		return
@@ -197,8 +197,10 @@ func (h *PayoutHandler) GetAuthorBalance(w http.ResponseWriter, r *http.Request)
 // @Failure 503 {object} response.ErrorResponse
 // @Router /profile/me/payouts [post]
 func (h *PayoutHandler) CreateAuthorPayout(w http.ResponseWriter, r *http.Request) {
-	id, ok := payoutAuthorID(w, r)
-	if !ok {
+	w.Header().Set("Cache-Control", "private, no-store")
+	id := util.GetUserIDFromContext(r.Context())
+	if id == nil || *id == uuid.Nil {
+		response.ErrorUnauthorized(w)
 		return
 	}
 	var req dto.CreatePayoutRequest
@@ -210,7 +212,7 @@ func (h *PayoutHandler) CreateAuthorPayout(w http.ResponseWriter, r *http.Reques
 		handleError(r.Context(), h.logger, w, "validate author payout", err)
 		return
 	}
-	result, err := h.uc.CreateAuthorPayout(r.Context(), id, req)
+	result, err := h.uc.CreateAuthorPayout(r.Context(), *id, req)
 	if err != nil {
 		handleError(r.Context(), h.logger, w, "request author payout", err)
 		return

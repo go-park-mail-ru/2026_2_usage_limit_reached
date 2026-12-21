@@ -928,7 +928,7 @@ func (r *Repository) resolvePostUpdateFailure(ctx context.Context, tx pgx.Tx, po
 }
 
 func (r *Repository) DeletePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) ([]string, error) {
-	const query = `DELETE FROM post WHERE id = $1 AND author_id = $2`
+	const query = `UPDATE post SET status = 'archived' WHERE id = $1 AND author_id = $2`
 
 	r.logger.DebugContext(ctx, "executing transaction",
 		slog.String("op", "delete post"),

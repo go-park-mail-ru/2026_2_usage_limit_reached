@@ -52,7 +52,17 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 	if err != nil {
 		return uuid.Nil, mapRepoError("create post", err)
 	}
+	if post.Status == "published" {
+		uc.registerAuthorPost(ctx, *userID, postID)
+	}
 	return postID, nil
+}
+
+func (uc *ContentUsecase) registerAuthorPost(ctx context.Context, authorID, postID uuid.UUID) {
+	if err := uc.monetization.RegisterAuthorPost(ctx, authorID, postID); err != nil {
+		uc.logger.ErrorContext(ctx, "register author post in monetization",
+			"author_id", authorID, "post_id", postID, "error", err)
+	}
 }
 
 func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error) {
@@ -490,6 +500,9 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		return mapRepoError("update post", err)
 	}
 
+	if post.Status == "published" {
+		uc.registerAuthorPost(ctx, *userID, postID)
+	}
 	uc.deleteDetachedMedia(ctx, keys)
 
 	return nil

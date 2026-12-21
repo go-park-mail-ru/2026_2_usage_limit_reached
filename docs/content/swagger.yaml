@@ -1,5 +1,18 @@
 components:
   schemas:
+    dto.AccessRestriction:
+      properties:
+        currency:
+          type: string
+        current_tier:
+          $ref: '#/components/schemas/dto.AccessTierReference'
+        lowest_available_price_minor:
+          type: integer
+        reason:
+          type: string
+        required_tier:
+          $ref: '#/components/schemas/dto.AccessTierReference'
+      type: object
     dto.AccessStageRequest:
       properties:
         min_tier_id:
@@ -178,7 +191,7 @@ components:
     dto.PostInfo:
       properties:
         access_restriction:
-          $ref: '#/components/schemas/internal_content_dto.AccessRestriction'
+          $ref: '#/components/schemas/dto.AccessRestriction'
         access_schedule:
           items:
             $ref: '#/components/schemas/dto.AccessStageResponse'
@@ -294,6 +307,39 @@ components:
           example: Мой первый пост
           type: string
       type: object
+    dto.PostStatisticsItem:
+      properties:
+        cover_url:
+          type: string
+        donations_minor:
+          type: integer
+        id:
+          type: string
+        likes_count:
+          type: integer
+        new_subscribers_count:
+          type: integer
+        published_at:
+          type: string
+        title:
+          type: string
+        views_count:
+          type: integer
+      type: object
+    dto.PostStatisticsPage:
+      properties:
+        currency:
+          type: string
+        items:
+          items:
+            $ref: '#/components/schemas/dto.PostStatisticsItem'
+          type: array
+          uniqueItems: false
+        next_cursor:
+          type: string
+        period:
+          $ref: '#/components/schemas/dto.StatisticsPeriod'
+      type: object
     dto.PostsPageResponse:
       properties:
         items:
@@ -317,25 +363,19 @@ components:
         total_count:
           type: integer
       type: object
+    dto.StatisticsPeriod:
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+      type: object
     dto.UpdateCommentRequest:
       properties:
         last_updated_at:
           type: string
         text:
           type: string
-      type: object
-    internal_content_dto.AccessRestriction:
-      properties:
-        currency:
-          type: string
-        current_tier:
-          $ref: '#/components/schemas/dto.AccessTierReference'
-        lowest_available_price_minor:
-          type: integer
-        reason:
-          type: string
-        required_tier:
-          $ref: '#/components/schemas/dto.AccessTierReference'
       type: object
     internal_content_dto.AuthorResponse:
       properties:
@@ -1651,6 +1691,99 @@ paths:
       summary: Посты текущего пользователя
       tags:
       - posts
+  /profile/me/statistics/posts:
+    get:
+      parameters:
+      - description: Период
+        in: query
+        name: period
+        schema:
+          default: 30d
+          enum:
+          - 7d
+          - 30d
+          - year
+          - all
+          type: string
+      - description: Начало своего периода (YYYY-MM-DD)
+        in: query
+        name: from
+        schema:
+          type: string
+      - description: Конец своего периода включительно (YYYY-MM-DD)
+        in: query
+        name: to
+        schema:
+          type: string
+      - description: Часовой пояс IANA
+        in: query
+        name: timezone
+        schema:
+          default: UTC
+          type: string
+      - description: Сортировка
+        in: query
+        name: sort
+        schema:
+          default: donations_desc
+          enum:
+          - new
+          - old
+          - donations_desc
+          - donations_asc
+          - subscribers_desc
+          - subscribers_asc
+          - views_desc
+          - views_asc
+          - likes_desc
+          - likes_asc
+          type: string
+      - description: Поиск по названию поста
+        in: query
+        name: q
+        schema:
+          type: string
+      - description: Курсор следующей страницы
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.PostStatisticsPage'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Статистика постов автора
+      tags:
+      - statistics
   /users/{username}/posts:
     get:
       description: 'Возвращает опубликованные автора посты страницами. Авторизация

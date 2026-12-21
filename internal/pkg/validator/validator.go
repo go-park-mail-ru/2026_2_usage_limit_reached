@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
@@ -22,6 +23,22 @@ const (
 	postPublishedStatus         = "published"
 	postDraftStatus             = "draft"
 	postArchivedStatus          = "archived"
+
+	subscriberSortNew      = "new"
+	subscriberSortOld      = "old"
+	subscriberSortTierAsc  = "tier_asc"
+	subscriberSortTierDesc = "tier_desc"
+
+	postStatisticsSortNew             = "new"
+	postStatisticsSortOld             = "old"
+	postStatisticsSortDonationsDesc   = "donations_desc"
+	postStatisticsSortDonationsAsc    = "donations_asc"
+	postStatisticsSortSubscribersDesc = "subscribers_desc"
+	postStatisticsSortSubscribersAsc  = "subscribers_asc"
+	postStatisticsSortViewsDesc       = "views_desc"
+	postStatisticsSortViewsAsc        = "views_asc"
+	postStatisticsSortLikesDesc       = "likes_desc"
+	postStatisticsSortLikesAsc        = "likes_asc"
 
 	subscriptionStatusOpen      = "open"
 	subscriptionsStatusArchived = "archived"
@@ -52,6 +69,12 @@ type SearchRules struct {
 	MinLen        int `mapstructure:"min_len"`
 	MaxLen        int `mapstructure:"max_len"`
 	MaxCategories int `mapstructure:"max_categories"`
+}
+
+type StatisticsRules struct {
+	AllowedSubscriberSorts map[string]bool `mapstructure:"allowed_subscriber_sorts"`
+	AllowedPeriods         map[string]bool `mapstructure:"allowed_periods"`
+	AllowedPostSorts       map[string]bool `mapstructure:"allowed_post_sorts"`
 }
 
 type FeedRules struct {
@@ -139,6 +162,7 @@ type ValidationConfig struct {
 	Payment          PaymentRules          `mapstructure:"payment"`
 	Donation         DonationRules         `mapstructure:"donation"`
 	Search           SearchRules           `mapstructure:"search"`
+	Statistics       StatisticsRules       `mapstructure:"statistics"`
 	Feed             FeedRules             `mapstructure:"feed"`
 	SubscriptionTier SubscriptionTierRules `mapstructure:"subscription_tier"`
 }
@@ -202,6 +226,25 @@ func DefaultConfig() ValidationConfig {
 			MinLen:        2,
 			MaxLen:        64,
 			MaxCategories: 5,
+		},
+		Statistics: StatisticsRules{
+			AllowedSubscriberSorts: map[string]bool{
+				subscriberSortNew: true, subscriberSortOld: true,
+				subscriberSortTierAsc: true, subscriberSortTierDesc: true,
+			},
+			AllowedPeriods: map[string]bool{"7d": true, "30d": true, "year": true, "all": true},
+			AllowedPostSorts: map[string]bool{
+				postStatisticsSortNew:             true,
+				postStatisticsSortOld:             true,
+				postStatisticsSortDonationsDesc:   true,
+				postStatisticsSortDonationsAsc:    true,
+				postStatisticsSortSubscribersDesc: true,
+				postStatisticsSortSubscribersAsc:  true,
+				postStatisticsSortViewsDesc:       true,
+				postStatisticsSortViewsAsc:        true,
+				postStatisticsSortLikesDesc:       true,
+				postStatisticsSortLikesAsc:        true,
+			},
 		},
 		Feed: FeedRules{
 			DefaultLimit: 20,
@@ -314,6 +357,15 @@ func (c ValidationConfig) Validate() error {
 	}
 	if len(c.Post.AllowedPostStatus) == 0 {
 		errs = append(errs, errors.New("validator: post.allowed_post_status must not be empty"))
+	}
+	if len(c.Statistics.AllowedPeriods) == 0 {
+		errs = append(errs, errors.New("validator: statistics.allowed_periods must not be empty"))
+	}
+	if len(c.Statistics.AllowedSubscriberSorts) == 0 {
+		errs = append(errs, errors.New("validator: statistics.allowed_subscriber_sorts must not be empty"))
+	}
+	if len(c.Statistics.AllowedPostSorts) == 0 {
+		errs = append(errs, errors.New("validator: statistics.allowed_post_sorts must not be empty"))
 	}
 	if len(c.Payment.AllowedCurrency) == 0 {
 		errs = append(errs, errors.New("validator: payment.allowed_currency must not be empty"))
@@ -437,6 +489,35 @@ func (v Validator) IsValidSearchQuery(query string) bool {
 
 func (v Validator) MaxSearchCategories() int {
 	return v.cfg.Search.MaxCategories
+}
+
+func (v Validator) IsValidStatisticsTimezone(timezone string) bool {
+	_, err := time.LoadLocation(timezone)
+	return err == nil
+}
+
+func (v Validator) IsValidStatisticsPeriod(period, from, to, timezone string, now time.Time) bool {
+	if from == "" && to == "" {
+		return v.cfg.Statistics.AllowedPeriods[period]
+	}
+	if period != "" {
+		return false
+	}
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return false
+	}
+	start, fromErr := time.ParseInLocation(time.DateOnly, from, loc)
+	end, toErr := time.ParseInLocation(time.DateOnly, to, loc)
+	return fromErr == nil && toErr == nil && !start.After(end) && end.Format(time.DateOnly) <= now.In(loc).Format(time.DateOnly)
+}
+
+func (v Validator) IsValidSubscriberSort(sort string) bool {
+	return v.cfg.Statistics.AllowedSubscriberSorts[sort]
+}
+
+func (v Validator) IsValidPostStatisticsSort(sort string) bool {
+	return v.cfg.Statistics.AllowedPostSorts[sort]
 }
 
 func (v Validator) DefaultFeedLimit() int {

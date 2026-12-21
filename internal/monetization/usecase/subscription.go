@@ -169,12 +169,19 @@ func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID 
 		return nil, mapRepoError("create subscription", models.ErrSelfSubscription)
 	}
 	provider := uc.paymentProvider.Name()
-	if err := uc.checkActiveAuthor(ctx, req.AuthorID, "create subscription"); err != nil {
-		return nil, err
+	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{req.AuthorID, readerID})
+	if err != nil {
+		return nil, fmt.Errorf("create subscription: get users: %w", err)
+	}
+	reader, author := users[readerID], users[req.AuthorID]
+	if reader == nil || author == nil || author.Status != "active" {
+		return nil, ErrNotFound
 	}
 
 	expiresAt := time.Now().Add(15 * time.Minute)
 	subscription, order, err := uc.repo.CreateSubscriptionWithPayment(ctx, dto.CreateSubscriptionWithPayment{
+		ReaderUsername:         reader.Username,
+		ReaderNickname:         reader.Nickname,
 		ReaderID:               readerID,
 		AuthorID:               req.AuthorID,
 		Action:                 req.Action,

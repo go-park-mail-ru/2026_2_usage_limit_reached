@@ -13,10 +13,11 @@ var (
 )
 
 type UserInfo struct {
-	ID        uuid.UUID
-	Username  string
-	Nickname  string
-	AvatarURL string
-	CreatedAt *time.Time
-	Status    string
+	AuthorCreatedAt *time.Time
+	ID              uuid.UUID
+	Username        string
+	Nickname        string
+	AvatarURL       string
+	CreatedAt       *time.Time
+	Status          string
 }

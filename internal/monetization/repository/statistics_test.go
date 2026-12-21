@@ -473,9 +473,17 @@ func TestActiveSubscribersPostgres(t *testing.T) {
 		exec(`INSERT INTO subscription(id,user_id,billing_plan_id,status,started_at) VALUES ($1,$1,$2,'active',$3)`, id, tier, day(100))
 		return id
 	}
-	period := func(user, tier uuid.UUID, action string, start, activated time.Time, revoked *time.Time) {
+	paidOrder := func(user uuid.UUID, origin string, paidAt time.Time) uuid.UUID {
 		t.Helper()
 		order := uuid.New()
+		exec(`INSERT INTO payment_order(id,payer_id,request_key,purpose,origin,expected_amount_minor,currency,provider,
+			provider_payment_id,status,provider_status,charged_amount_minor,charged_currency,completed_at,paid_at)
+			VALUES ($1,$2,$3,'subscription_period',$5,10000,'RUB','yookassa',$3,'paid','succeeded',10000,'RUB',$4,$4)`,
+			order, user, order.String(), paidAt, origin)
+		return order
+	}
+	period := func(user, tier uuid.UUID, action string, start, activated time.Time, revoked *time.Time) {
+		t.Helper()
 		origin := "manual"
 		var previousTier *uuid.UUID
 		switch action {
@@ -484,14 +492,24 @@ func TestActiveSubscribersPostgres(t *testing.T) {
 		case "":
 			origin = "auto_renewal"
 		}
-		exec(`INSERT INTO payment_order(id,payer_id,request_key,purpose,origin,expected_amount_minor,currency,provider,
-			provider_payment_id,status,provider_status,charged_amount_minor,charged_currency,completed_at,paid_at)
-			VALUES ($1,$2,$3,'subscription_period',$5,10000,'RUB','yookassa',$3,'paid','succeeded',10000,'RUB',$4,$4)`,
-			order, user, order.String(), activated, origin)
+		order := paidOrder(user, origin, activated)
 		exec(`INSERT INTO subscription_period(payment_order_id,subscription_id,billing_plan_id,period_start,
 			activation_processed_at,revoked_at,request_action,expected_current_tier_id)
 			VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,''),$8)`, order, user, tier, start, activated, revoked, action, previousTier)
 	}
+	// Оплата уже прошла, но доступ ещё не активирован.
+	pending := reader(8, "Pending", low)
+	order := paidOrder(pending, "manual", day(1))
+	exec(`INSERT INTO subscription_period(payment_order_id,subscription_id,billing_plan_id,period_start,request_action)
+			VALUES ($1,$2,$3,$4,'subscribe')`, order, pending, low, day(1))
+	req := dto.AuthorStatisticsRequest{AuthorID: author, AuthorCreatedAt: day(100), From: day(2), To: now, Timezone: "UTC"}
+	count, err := getNewSubscribersCount(ctx, tx, req)
+	require.NoError(t, err)
+	require.Zero(t, count)
+	changes, err := getSubscriberChanges(ctx, tx, req, "day")
+	require.NoError(t, err)
+	require.Empty(t, changes)
+
 	a := reader(1, "Marta_%", high)
 	b := reader(2, "Marta AB", low)
 	c := reader(3, "Lena", low)
@@ -501,6 +519,8 @@ func TestActiveSubscribersPostgres(t *testing.T) {
 	period(a, low, "subscribe", day(40), day(40), &renewed)
 	period(a, low, "", day(10).Add(15*time.Second), renewed, new(day(5)))
 	period(a, high, "upgrade", day(5), day(5), nil)
+	// Вытесненный заказ обработан позже, но доступа не предоставил.
+	period(a, low, "subscribe", day(41), day(2), new(day(2)))
 	// Повторное оформление начинает новый срок с момента активации.
 	period(b, low, "subscribe", day(60), day(60), new(day(3)))
 	period(b, low, "subscribe", day(4), day(3), nil)
@@ -509,7 +529,17 @@ func TestActiveSubscribersPostgres(t *testing.T) {
 	period(reader(5, "Expired", low), low, "subscribe", day(30), day(30), nil)
 	period(reader(6, "Revoked", low), low, "subscribe", day(2), day(2), &now)
 	period(reader(7, "Future", low), low, "subscribe", day(-1), now, nil)
+	// Без успешного subscribe дата оформления неизвестна, строку не возвращаем.
+	period(pending, low, "", day(1), day(1), nil)
 	exec("UPDATE subscription_type SET retired_at = now() WHERE id = $1", low)
+	// Несколько оформлений одного читателя должны давать одну строку до применения LIMIT.
+	matches, err := repo.GetActiveSubscribers(ctx, author, dto.ActiveSubscribersParams{Sort: "new", Query: "Marta"}, nil, 2)
+	require.NoError(t, err)
+	require.Len(t, matches, 2)
+	require.Equal(t, b, matches[0].User.ID)
+	require.True(t, matches[0].SubscribedAt.Equal(day(3)))
+	require.Equal(t, a, matches[1].User.ID)
+
 	for sort, want := range map[string][]uuid.UUID{
 		"new": {d, b, c, a}, "old": {a, b, c, d}, "tier_asc": {b, c, d, a}, "tier_desc": {d, a, b, c},
 	} {
@@ -558,7 +588,8 @@ func TestGetActiveSubscribers(t *testing.T) {
 	cols := []string{"user_id", "username", "nickname", "id", "name", "status", "subscribed_at", "amount_minor"}
 	id, tier := uuid.New(), uuid.New()
 	rows := pgxmock.NewRows(cols).AddRow(id, "reader", "Reader", tier, "Tier", "open", repoTestTime, int64(500))
-	pool.ExpectQuery("ORDER BY subscribed_at DESC, p.user_id ASC LIMIT").WithArgs(args...).WillReturnRows(rows).RowsWillBeClosed()
+	pool.ExpectQuery(`WITH subscribers AS .*MAX\(purchase.activation_processed_at\) AS subscribed_at.*JOIN subscription_period purchase .*GROUP BY p.user_id, st.id, bp.id.*FROM subscribers ORDER BY subscribed_at DESC, user_id ASC LIMIT`).
+		WithArgs(args...).WillReturnRows(rows).RowsWillBeClosed()
 	items, err := repo.GetActiveSubscribers(ctx, repoTestAuthorID, params, nil, 21)
 	require.NoError(t, err)
 	require.Equal(t, []dto.ActiveSubscriber{{

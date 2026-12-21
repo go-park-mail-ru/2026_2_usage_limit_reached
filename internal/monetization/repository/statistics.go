@@ -21,8 +21,7 @@ const (
 			JOIN subscription s ON s.id = sp.subscription_id
 			JOIN billing_plan bp ON bp.id = sp.billing_plan_id
 			JOIN subscription_type st ON st.id = bp.subscription_type_id
-			JOIN payment_order po ON po.id = sp.payment_order_id
-			WHERE st.author_id = $1 AND po.status = 'paid'
+			WHERE st.author_id = $1
 				AND sp.activation_processed_at IS NOT NULL
 				AND (sp.revoked_at IS NULL OR sp.revoked_at > GREATEST(sp.period_start, sp.activation_processed_at))
 			ORDER BY s.user_id, started_at, sp.payment_order_id
@@ -364,8 +363,7 @@ func getSubscriberChanges(ctx context.Context, tx pgx.Tx, req dto.AuthorStatisti
 			FROM subscription_period sp
 			JOIN billing_plan bp ON bp.id = sp.billing_plan_id
 			JOIN subscription_type st ON st.id = bp.subscription_type_id
-			JOIN payment_order po ON po.id = sp.payment_order_id
-			WHERE st.author_id = $1 AND po.status = 'paid'
+			WHERE st.author_id = $1
 				AND sp.activation_processed_at IS NOT NULL AND sp.period_start < $3
 		)
 		SELECT tier_id,
@@ -422,29 +420,27 @@ func (r *MonetizationRepository) UpdateSubscriberNickname(ctx context.Context, u
 
 func (r *MonetizationRepository) GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int) ([]dto.ActiveSubscriber, error) {
 	const base = `
-		SELECT p.user_id, p.username, p.nickname, st.id, st.name,
-			CASE WHEN st.retired_at IS NULL THEN 'open' ELSE 'archived' END,
-			started.subscribed_at, bp.amount_minor
-		FROM subscription s
-		JOIN subscriber_profile p ON p.user_id = s.user_id
-		JOIN subscription_period sp ON sp.subscription_id = s.id
-		JOIN payment_order po ON po.id = sp.payment_order_id
-		JOIN billing_plan bp ON bp.id = sp.billing_plan_id
-		JOIN subscription_type st ON st.id = bp.subscription_type_id
-		JOIN LATERAL (
-			SELECT GREATEST(purchase.period_start, purchase.activation_processed_at) AS subscribed_at
-			FROM subscription_period purchase
-			JOIN payment_order payment ON payment.id = purchase.payment_order_id
-			WHERE purchase.subscription_id = s.id AND purchase.request_action = 'subscribe'
-				AND payment.status = 'paid' AND purchase.activation_processed_at IS NOT NULL
-				AND (purchase.revoked_at IS NULL OR purchase.revoked_at > GREATEST(purchase.period_start, purchase.activation_processed_at))
-			ORDER BY subscribed_at DESC
-			LIMIT 1
-		) started ON TRUE
-		WHERE st.author_id = $1 AND s.status = 'active' AND po.status = 'paid'
-			AND sp.revoked_at IS NULL AND sp.activation_processed_at <= now() AND sp.period_start <= now()
-			AND compute_subscription_period_end(sp.period_start, bp.interval_unit, bp.interval_count) > now()
-			AND ($2::text IS NULL OR p.username ILIKE $2 OR p.nickname ILIKE $2)
+		WITH subscribers AS (
+			SELECT p.user_id, p.username, p.nickname, st.id AS tier_id, st.name AS tier_name,
+				CASE WHEN st.retired_at IS NULL THEN 'open' ELSE 'archived' END AS tier_status,
+				MAX(purchase.activation_processed_at) AS subscribed_at, bp.amount_minor
+			FROM subscription s
+			JOIN subscriber_profile p ON p.user_id = s.user_id
+			JOIN subscription_period sp ON sp.subscription_id = s.id
+			JOIN billing_plan bp ON bp.id = sp.billing_plan_id
+			JOIN subscription_type st ON st.id = bp.subscription_type_id
+			JOIN subscription_period purchase ON purchase.subscription_id = s.id
+				AND purchase.request_action = 'subscribe'
+				AND purchase.activation_processed_at IS NOT NULL
+				AND (purchase.revoked_at IS NULL OR purchase.revoked_at > purchase.activation_processed_at)
+			WHERE st.author_id = $1
+				AND sp.revoked_at IS NULL AND sp.activation_processed_at <= now() AND sp.period_start <= now()
+				AND compute_subscription_period_end(sp.period_start, bp.interval_unit, bp.interval_count) > now()
+				AND ($2::text IS NULL OR p.username ILIKE $2 OR p.nickname ILIKE $2)
+			GROUP BY p.user_id, st.id, bp.id
+		)
+		SELECT user_id, username, nickname, tier_id, tier_name, tier_status, subscribed_at, amount_minor
+		FROM subscribers
 	`
 	var search *string
 	if params.Query != "" {
@@ -456,7 +452,7 @@ func (r *MonetizationRepository) GetActiveSubscribers(ctx context.Context, autho
 	condition, order := activeSubscribersOrder(params.Sort)
 
 	if after != nil {
-		query += " AND (" + condition + ")"
+		query += " WHERE " + condition
 		args = append(args, after.SubscribedAt, after.UserID)
 		if params.Sort == dto.SubscriberSortTierAsc || params.Sort == dto.SubscriberSortTierDesc {
 			args = append(args, after.PriceMinor)
@@ -495,16 +491,16 @@ func (r *MonetizationRepository) GetActiveSubscribers(ctx context.Context, autho
 
 func activeSubscribersOrder(sort string) (condition, order string) {
 	const (
-		newerFirst = "subscribed_at DESC, p.user_id ASC"
-		afterNew   = "subscribed_at < $4 OR (subscribed_at = $4 AND p.user_id > $5)"
+		newerFirst = "subscribed_at DESC, user_id ASC"
+		afterNew   = "subscribed_at < $4 OR (subscribed_at = $4 AND user_id > $5)"
 	)
 	switch sort {
 	case dto.SubscriberSortOld:
-		return "(subscribed_at, p.user_id) > ($4, $5)", "subscribed_at ASC, p.user_id ASC"
+		return "(subscribed_at, user_id) > ($4, $5)", "subscribed_at ASC, user_id ASC"
 	case dto.SubscriberSortTierAsc:
-		return "bp.amount_minor > $6 OR (bp.amount_minor = $6 AND (" + afterNew + "))", "bp.amount_minor ASC, " + newerFirst
+		return "amount_minor > $6 OR (amount_minor = $6 AND (" + afterNew + "))", "amount_minor ASC, " + newerFirst
 	case dto.SubscriberSortTierDesc:
-		return "bp.amount_minor < $6 OR (bp.amount_minor = $6 AND (" + afterNew + "))", "bp.amount_minor DESC, " + newerFirst
+		return "amount_minor < $6 OR (amount_minor = $6 AND (" + afterNew + "))", "amount_minor DESC, " + newerFirst
 	default:
 		return afterNew, newerFirst
 	}

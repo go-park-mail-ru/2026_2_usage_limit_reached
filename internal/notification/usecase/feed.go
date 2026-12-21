@@ -7,6 +7,7 @@ import (
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	identitycontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
@@ -33,6 +34,7 @@ type IdentityClient interface {
 }
 
 type ContentClient interface {
+	GetPublicationAudience(context.Context, uuid.UUID) ([]publication.AudienceRecipient, error)
 	GetNotificationPosts(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]*contentcontract.NotificationPost, error)
 }
 

@@ -6,7 +6,10 @@ import (
 	"github.com/google/uuid"
 )
 
+const PublicationAudiencePageSize = 1000
+
 const (
+	PostPublishedType  = "post_published"
 	CommentCreatedType = "comment_created"
 	CommentRepliedType = "comment_replied"
 	PostLikedType      = "post_liked"
@@ -16,9 +19,10 @@ const (
 )
 
 var (
-	ErrUnavailable     = errors.New("content service unavailable")
-	ErrInvalidRequest  = errors.New("invalid content request")
-	ErrInvalidResponse = errors.New("invalid content response")
+	ErrAudienceNotFound = errors.New("publication audience not found")
+	ErrUnavailable      = errors.New("content service unavailable")
+	ErrInvalidRequest   = errors.New("invalid content request")
+	ErrInvalidResponse  = errors.New("invalid content response")
 )
 
 type CommentCreated struct {
@@ -69,3 +73,10 @@ type CommentUnliked CommentLiked
 func (CommentLiked) EventType() string   { return CommentLikedType }
 func (PostUnliked) EventType() string    { return PostUnlikedType }
 func (CommentUnliked) EventType() string { return CommentUnlikedType }
+
+type PostPublished struct {
+	PostID   uuid.UUID `json:"post_id"`
+	AuthorID uuid.UUID `json:"author_id"`
+}
+
+func (PostPublished) EventType() string { return PostPublishedType }

@@ -19,15 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	MonetizationService_CheckAccess_FullMethodName         = "/monetization.v1.MonetizationService/CheckAccess"
-	MonetizationService_ValidateTiers_FullMethodName       = "/monetization.v1.MonetizationService/ValidateTiers"
-	MonetizationService_ListAccessibleTiers_FullMethodName = "/monetization.v1.MonetizationService/ListAccessibleTiers"
+	MonetizationService_ResolvePublicationAudience_FullMethodName = "/monetization.v1.MonetizationService/ResolvePublicationAudience"
+	MonetizationService_CheckAccess_FullMethodName                = "/monetization.v1.MonetizationService/CheckAccess"
+	MonetizationService_ValidateTiers_FullMethodName              = "/monetization.v1.MonetizationService/ValidateTiers"
+	MonetizationService_ListAccessibleTiers_FullMethodName        = "/monetization.v1.MonetizationService/ListAccessibleTiers"
 )
 
 // MonetizationServiceClient is the client API for MonetizationService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type MonetizationServiceClient interface {
+	ResolvePublicationAudience(ctx context.Context, in *ResolvePublicationAudienceRequest, opts ...grpc.CallOption) (*ResolvePublicationAudienceResponse, error)
 	CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
 	ValidateTiers(ctx context.Context, in *ValidateTiersRequest, opts ...grpc.CallOption) (*ValidateTiersResponse, error)
 	ListAccessibleTiers(ctx context.Context, in *ListAccessibleTiersRequest, opts ...grpc.CallOption) (*ListAccessibleTiersResponse, error)
@@ -39,6 +41,16 @@ type monetizationServiceClient struct {
 
 func NewMonetizationServiceClient(cc grpc.ClientConnInterface) MonetizationServiceClient {
 	return &monetizationServiceClient{cc}
+}
+
+func (c *monetizationServiceClient) ResolvePublicationAudience(ctx context.Context, in *ResolvePublicationAudienceRequest, opts ...grpc.CallOption) (*ResolvePublicationAudienceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolvePublicationAudienceResponse)
+	err := c.cc.Invoke(ctx, MonetizationService_ResolvePublicationAudience_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *monetizationServiceClient) CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error) {
@@ -75,6 +87,7 @@ func (c *monetizationServiceClient) ListAccessibleTiers(ctx context.Context, in 
 // All implementations must embed UnimplementedMonetizationServiceServer
 // for forward compatibility.
 type MonetizationServiceServer interface {
+	ResolvePublicationAudience(context.Context, *ResolvePublicationAudienceRequest) (*ResolvePublicationAudienceResponse, error)
 	CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error)
 	ValidateTiers(context.Context, *ValidateTiersRequest) (*ValidateTiersResponse, error)
 	ListAccessibleTiers(context.Context, *ListAccessibleTiersRequest) (*ListAccessibleTiersResponse, error)
@@ -88,6 +101,9 @@ type MonetizationServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedMonetizationServiceServer struct{}
 
+func (UnimplementedMonetizationServiceServer) ResolvePublicationAudience(context.Context, *ResolvePublicationAudienceRequest) (*ResolvePublicationAudienceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolvePublicationAudience not implemented")
+}
 func (UnimplementedMonetizationServiceServer) CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckAccess not implemented")
 }
@@ -116,6 +132,24 @@ func RegisterMonetizationServiceServer(s grpc.ServiceRegistrar, srv Monetization
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&MonetizationService_ServiceDesc, srv)
+}
+
+func _MonetizationService_ResolvePublicationAudience_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolvePublicationAudienceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MonetizationServiceServer).ResolvePublicationAudience(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MonetizationService_ResolvePublicationAudience_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MonetizationServiceServer).ResolvePublicationAudience(ctx, req.(*ResolvePublicationAudienceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _MonetizationService_CheckAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -179,6 +213,10 @@ var MonetizationService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "monetization.v1.MonetizationService",
 	HandlerType: (*MonetizationServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ResolvePublicationAudience",
+			Handler:    _MonetizationService_ResolvePublicationAudience_Handler,
+		},
 		{
 			MethodName: "CheckAccess",
 			Handler:    _MonetizationService_CheckAccess_Handler,

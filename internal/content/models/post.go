@@ -35,6 +35,12 @@ type Post struct {
 	CoverSet     bool
 }
 
+type Publication struct {
+	EventID        uuid.UUID
+	PublishedAt    time.Time
+	RequiredTierID *uuid.UUID
+}
+
 type NotificationPostCandidate struct {
 	ID             uuid.UUID
 	Title          string

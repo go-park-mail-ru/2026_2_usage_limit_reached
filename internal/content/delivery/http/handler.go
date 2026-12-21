@@ -101,7 +101,7 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 		response.ErrorRequestedRangeNotSatisfiable(w)
 	case errors.Is(err, contentusecase.ErrTooManyPendingMedia):
 		response.ErrorTooManyRequests(w)
-	case errors.Is(err, contentusecase.ErrCommentAccessUnavailable):
+	case errors.Is(err, contentusecase.ErrCommentAccessUnavailable), errors.Is(err, contentusecase.ErrPublicationAudienceUnavailable):
 		response.ErrorServiceUnavailable(w)
 	case errors.Is(err, validator.ErrValidation), errors.Is(err, contentusecase.ErrValidation):
 		response.ErrorBadRequest(w)

@@ -51,19 +51,23 @@ func (c *Client) GetNotificationPosts(ctx context.Context, viewer uuid.UUID, ids
 	if len(ids) == 0 {
 		return result, nil
 	}
+	
 	raw := make([]string, 0, len(ids))
 	for _, id := range ids {
 		raw = append(raw, id.String())
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	resp, err := c.client.GetNotificationPosts(ctx, &contentpb.GetNotificationPostsRequest{ViewerId: viewer.String(), PostIds: raw})
 	if err != nil {
 		return nil, c.wrapRPCError("get notification posts", err)
 	}
+
 	if resp == nil {
 		return nil, fmt.Errorf("%w: empty get notification posts response", contentcontract.ErrInvalidResponse)
 	}
+
 	for _, post := range resp.GetPosts() {
 		if post == nil {
 			if c.logger != nil {
@@ -85,6 +89,7 @@ func (c *Client) GetNotificationPosts(ctx context.Context, viewer uuid.UUID, ids
 			RequiredTierName: post.RequiredTierName,
 		}
 	}
+
 	return result, nil
 }
 

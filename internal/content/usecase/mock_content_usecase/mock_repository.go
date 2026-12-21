@@ -10,6 +10,8 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -48,6 +50,63 @@ type MockRepository_Expecter struct {
 
 func (_m *MockRepository) EXPECT() *MockRepository_Expecter {
 	return &MockRepository_Expecter{mock: &_m.Mock}
+}
+
+// CompletePublicationAudience provides a mock function for the type MockRepository
+func (_mock *MockRepository) CompletePublicationAudience(context1 context.Context, uUID uuid.UUID) error {
+	ret := _mock.Called(context1, uUID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CompletePublicationAudience")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(context1, uUID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_CompletePublicationAudience_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CompletePublicationAudience'
+type MockRepository_CompletePublicationAudience_Call struct {
+	*mock.Call
+}
+
+// CompletePublicationAudience is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+func (_e *MockRepository_Expecter) CompletePublicationAudience(context1 any, uUID any) *MockRepository_CompletePublicationAudience_Call {
+	return &MockRepository_CompletePublicationAudience_Call{Call: _e.mock.On("CompletePublicationAudience", context1, uUID)}
+}
+
+func (_c *MockRepository_CompletePublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID)) *MockRepository_CompletePublicationAudience_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CompletePublicationAudience_Call) Return(err error) *MockRepository_CompletePublicationAudience_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_CompletePublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID) error) *MockRepository_CompletePublicationAudience_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CountPendingMedia provides a mock function for the type MockRepository
@@ -2093,6 +2152,86 @@ func (_c *MockRepository_GetPostAccessRequirements_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// GetPublicationAudience provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPublicationAudience(context1 context.Context, uUID uuid.UUID, uUID1 *uuid.UUID, n int) ([]publication.AudienceRecipient, error) {
+	ret := _mock.Called(context1, uUID, uUID1, n)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPublicationAudience")
+	}
+
+	var r0 []publication.AudienceRecipient
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, int) ([]publication.AudienceRecipient, error)); ok {
+		return returnFunc(context1, uUID, uUID1, n)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, int) []publication.AudienceRecipient); ok {
+		r0 = returnFunc(context1, uUID, uUID1, n)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]publication.AudienceRecipient)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *uuid.UUID, int) error); ok {
+		r1 = returnFunc(context1, uUID, uUID1, n)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPublicationAudience_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPublicationAudience'
+type MockRepository_GetPublicationAudience_Call struct {
+	*mock.Call
+}
+
+// GetPublicationAudience is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+//   - uUID1 *uuid.UUID
+//   - n int
+func (_e *MockRepository_Expecter) GetPublicationAudience(context1 any, uUID any, uUID1 any, n any) *MockRepository_GetPublicationAudience_Call {
+	return &MockRepository_GetPublicationAudience_Call{Call: _e.mock.On("GetPublicationAudience", context1, uUID, uUID1, n)}
+}
+
+func (_c *MockRepository_GetPublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID, uUID1 *uuid.UUID, n int)) *MockRepository_GetPublicationAudience_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 *uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(*uuid.UUID)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPublicationAudience_Call) Return(recipients []publication.AudienceRecipient, err error) *MockRepository_GetPublicationAudience_Call {
+	_c.Call.Return(recipients, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, uUID1 *uuid.UUID, n int) ([]publication.AudienceRecipient, error)) *MockRepository_GetPublicationAudience_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetNotificationPostCandidates provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetNotificationPostCandidates(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error) {
 	ret := _mock.Called(ctx, postIDs)
@@ -2841,6 +2980,63 @@ func (_c *MockRepository_UpdatePost_Call) Return(strings []string, err error) *M
 }
 
 func (_c *MockRepository_UpdatePost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) ([]string, error)) *MockRepository_UpdatePost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// WithinPostTx provides a mock function for the type MockRepository
+func (_mock *MockRepository) WithinPostTx(context1 context.Context, fn func(usecase.PostTx) error) error {
+	ret := _mock.Called(context1, fn)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WithinPostTx")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, func(usecase.PostTx) error) error); ok {
+		r0 = returnFunc(context1, fn)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_WithinPostTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WithinPostTx'
+type MockRepository_WithinPostTx_Call struct {
+	*mock.Call
+}
+
+// WithinPostTx is a helper method to define mock.On call
+//   - context1 context.Context
+//   - fn func(usecase.PostTx) error
+func (_e *MockRepository_Expecter) WithinPostTx(context1 any, fn any) *MockRepository_WithinPostTx_Call {
+	return &MockRepository_WithinPostTx_Call{Call: _e.mock.On("WithinPostTx", context1, fn)}
+}
+
+func (_c *MockRepository_WithinPostTx_Call) Run(run func(context1 context.Context, fn func(usecase.PostTx) error)) *MockRepository_WithinPostTx_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 func(usecase.PostTx) error
+		if args[1] != nil {
+			arg1 = args[1].(func(usecase.PostTx) error)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_WithinPostTx_Call) Return(err error) *MockRepository_WithinPostTx_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_WithinPostTx_Call) RunAndReturn(run func(context1 context.Context, fn func(usecase.PostTx) error) error) *MockRepository_WithinPostTx_Call {
 	_c.Call.Return(run)
 	return _c
 }

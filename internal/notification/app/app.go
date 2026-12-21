@@ -19,6 +19,7 @@ import (
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/delivery/http/router"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/repository"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
@@ -54,6 +55,7 @@ func Run(configPath string) error {
 	defer identityConn.Close()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
+
 	contentConn, err := grpc.NewClient(cfg.Content.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithChainUnaryInterceptor(collector.UnaryClientInterceptor()),
@@ -62,8 +64,10 @@ func Run(configPath string) error {
 		return fmt.Errorf("content client initialization error: %w", err)
 	}
 	defer contentConn.Close()
+
 	contentClient := contentclient.New(contentConn, cfg.Content.Timeout, appLogger)
-	notificationUC := usecase.New(notificationRepo, notificationRepo, notificationRepo, identityClient, contentClient)
+	notificationUC := usecase.New(notificationRepo, notificationRepo, notificationRepo, identityClient, contentClient, notificationRepo)
+	publicationCleanup := worker.NewPublicationCleanup(notificationRepo, contentClient, appLogger)
 	notificationConsumer := amqpdelivery.NewConsumer(cfg.RabbitMQ, notificationUC, appLogger)
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
@@ -102,6 +106,12 @@ func Run(configPath string) error {
 
 	g.Go(func() error {
 		notificationConsumer.Run(ctx)
+
+		return nil
+	})
+
+	g.Go(func() error {
+		publicationCleanup.Run(ctx)
 
 		return nil
 	})

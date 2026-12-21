@@ -18,6 +18,7 @@ import (
 )
 
 type stubMonetization struct {
+	monetizationgrpc.MonetizationUsecase
 	checkAccess         func(context.Context, *uuid.UUID, []dto.AccessQuery, bool) ([]dto.AccessDecision, error)
 	validateTiers       func(context.Context, uuid.UUID, []uuid.UUID) ([]dto.TierValidation, error)
 	listAccessibleTiers func(context.Context, *uuid.UUID) ([]uuid.UUID, error)

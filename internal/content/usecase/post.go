@@ -48,7 +48,7 @@ func (uc *ContentUsecase) CreatePost(ctx context.Context, userID *uuid.UUID, p d
 		Attachments:  prepared.attachments,
 		CoverMediaID: p.CoverID.Value,
 	}
-	postID, err := uc.repo.CreatePost(ctx, userID, post)
+	postID, err := uc.createPost(ctx, userID, post)
 	if err != nil {
 		return uuid.Nil, mapRepoError("create post", err)
 	}
@@ -485,7 +485,7 @@ func (uc *ContentUsecase) UpdatePost(ctx context.Context, userID *uuid.UUID, pos
 		CoverSet:     p.CoverID.Set,
 	}
 
-	keys, err := uc.repo.UpdatePost(ctx, userID, post, lastUpdatedAt)
+	keys, err := uc.updatePost(ctx, userID, post, lastUpdatedAt)
 	if err != nil {
 		return mapRepoError("update post", err)
 	}

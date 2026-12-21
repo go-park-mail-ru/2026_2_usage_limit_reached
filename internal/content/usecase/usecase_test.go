@@ -12,6 +12,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase/mock_content_usecase"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
 	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/google/uuid"
@@ -440,17 +441,55 @@ func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 	}
 }
 
+type testPostTx struct {
+	*mock_content_usecase.MockRepository
+	publication models.Publication
+	recipients  []publication.AudienceRecipient
+}
+
+func (tx *testPostTx) LockFirstPublication(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
+func (tx *testPostTx) StartPublication(context.Context, uuid.UUID, uuid.UUID) (*models.Publication, error) {
+	return &tx.publication, nil
+}
+
+func (tx *testPostTx) SavePublicationRecipients(_ context.Context, eventID uuid.UUID, recipients []publication.AudienceRecipient) error {
+	if eventID != tx.publication.EventID {
+		return errors.New("unexpected publication event")
+	}
+
+	tx.recipients = append(tx.recipients, recipients...)
+	return nil
+}
+
+func expectPostTx(repo *mock_content_usecase.MockRepository, tx postusecase.PostTx) {
+	repo.EXPECT().WithinPostTx(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, fn func(postusecase.PostTx) error) error {
+		return fn(tx)
+	})
+}
+
 func TestContentUsecase_CreatePost_Success(t *testing.T) {
 	t.Parallel()
 
 	repo := mock_content_usecase.NewMockRepository(t)
+	postPublication := models.Publication{EventID: uuid.New(), PublishedAt: time.Now()}
+	tx := &testPostTx{MockRepository: repo, publication: postPublication}
+	expectPostTx(repo, tx)
 	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil)
 
-	uc := newTestContentUsecase(t, repo)
+	recipients := []publication.AudienceRecipient{{RecipientID: uuid.New(), AccessibleAtPublication: true}}
+	monetization := newMonetizationMock(t)
+	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, postUserID, postPublication.PublishedAt, (*uuid.UUID)(nil)).
+		Return(recipients, nil)
+
+	uc := newTestContentUsecaseWithDeps(repo, nil, monetization)
 	got, err := uc.CreatePost(context.Background(), &postUserID, postRequest)
 
 	require.NoError(t, err)
 	require.Equal(t, postID, got)
+	require.Equal(t, recipients, tx.recipients)
 }
 
 func TestContentUsecase_CreatePost_Anonymous(t *testing.T) {
@@ -485,6 +524,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 			t.Parallel()
 
 			repo := mock_content_usecase.NewMockRepository(t)
+			expectPostTx(repo, &testPostTx{MockRepository: repo})
 			repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(uuid.Nil, tt.repoErr)
 
 			uc := newTestContentUsecase(t, repo)
@@ -732,6 +772,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 			t.Parallel()
 
 			repo := mock_content_usecase.NewMockRepository(t)
+			expectPostTx(repo, &testPostTx{MockRepository: repo})
 			repo.EXPECT().
 				GetPostAccess(mock.Anything, &postUserID, postID).
 				Return(&models.PostAccess{Schedule: []models.AccessStage{}}, nil).

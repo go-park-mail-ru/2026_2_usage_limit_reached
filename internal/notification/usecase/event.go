@@ -7,12 +7,14 @@ import (
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	monetizationcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/google/uuid"
 )
 
 type EventTx interface {
+	InsertPublication(context.Context, models.NotificationEvent, []publication.AudienceRecipient) error
 	LockFeed(context.Context, uuid.UUID) error
 	ApplyLike(context.Context, models.NotificationEvent, models.LikeContribution, bool) error
 	RemoveLike(context.Context, models.LikeContribution) error
@@ -26,15 +28,19 @@ type Transactor interface {
 }
 
 type Usecase struct {
-	tx       Transactor
-	settings SettingsRepository
-	feed     FeedRepository
-	identity IdentityClient
-	content  ContentClient
+	tx              Transactor
+	settings        SettingsRepository
+	feed            FeedRepository
+	identity        IdentityClient
+	content         ContentClient
+	publicationRepo PublicationRepository
 }
 
-func New(tx Transactor, settings SettingsRepository, feed FeedRepository, identity IdentityClient, content ContentClient) *Usecase {
-	return &Usecase{tx: tx, settings: settings, feed: feed, identity: identity, content: content}
+func New(tx Transactor, settings SettingsRepository, feed FeedRepository, identity IdentityClient, content ContentClient, publicationRepo PublicationRepository) *Usecase {
+	return &Usecase{
+		tx: tx, settings: settings, feed: feed, identity: identity, content: content,
+		publicationRepo: publicationRepo,
+	}
 }
 
 func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error {
@@ -53,6 +59,13 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 	)
 
 	switch payload := input.Payload.(type) {
+	case *contentcontract.PostPublished:
+		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil || payload.AuthorID == uuid.Nil {
+			return fmt.Errorf("%w: invalid post_published payload or source", models.ErrInvalidEvent)
+		}
+		event.Type, event.PostID, event.ActorID = payload.EventType(), &payload.PostID, &payload.AuthorID
+
+		return u.processPublication(ctx, event)
 	case *contentcontract.CommentCreated:
 		if payload == nil || input.Source != "content" || payload.PostID == uuid.Nil || payload.CommentID == uuid.Nil {
 			return fmt.Errorf("%w: invalid comment_created payload or source", models.ErrInvalidEvent)

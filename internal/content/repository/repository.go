@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
@@ -36,9 +37,23 @@ func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
 }
 
 func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error) {
+	var postID uuid.UUID
+	err := r.WithinPostTx(ctx, func(tx usecase.PostTx) error {
+		var err error
+		postID, err = tx.CreatePost(ctx, userID, p)
+		return err
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	return postID, nil
+}
+
+func (r postTx) CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error) {
 	const query = `
 		INSERT INTO post (author_id, title, body, search_text, status, published_at, publication_ends_at, cover_media_id)
-		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN now() END, $6, $7)
+		VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN statement_timestamp() END, $6, $7)
 		RETURNING id
 	`
 
@@ -48,51 +63,45 @@ func (r *Repository) CreatePost(ctx context.Context, userID *uuid.UUID, p models
 	)
 
 	var postID uuid.UUID
-	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		if p.CoverMediaID != nil {
-			if err := r.checkCoverMedia(ctx, tx, *userID, *p.CoverMediaID); err != nil {
-				return fmt.Errorf("create post error: %w", err)
-			}
+	if p.CoverMediaID != nil {
+		if err := checkCoverMedia(ctx, r.tx, *userID, *p.CoverMediaID); err != nil {
+			return uuid.Nil, fmt.Errorf("create post error: %w", err)
 		}
+	}
 
-		err := tx.QueryRow(ctx, query,
-			userID, p.Title, p.Body, p.SearchText, p.Status, p.Access.PublicationEndsAt, p.CoverMediaID,
-		).Scan(&postID)
-		if err != nil {
-			err = postgres.ParseError(err)
-			switch {
-			case errors.Is(err, postgres.ErrFKViolation):
-				if p.CoverMediaID != nil {
-					return models.ErrPostValidation
-				}
-				return models.ErrInvalidAuthorID
-			case errors.Is(err, postgres.ErrCheckViolation):
-				return models.ErrPostValidation
-			}
-			return fmt.Errorf("create post error: %w", err)
-		}
-
-		if err := saveAccess(ctx, tx, postID, p.Access); err != nil {
-			return err
-		}
-
-		if len(p.Attachments) == 0 {
-			return nil
-		}
-
-		if err := r.checkMediaOwnership(ctx, tx, *userID, p.Attachments); err != nil {
-			return fmt.Errorf("create post error: %w", err)
-		}
-
-		if err := r.insertPostBlocks(ctx, tx, postID, p.Attachments); err != nil {
-			return fmt.Errorf("create post error: %w", err)
-		}
-
-		return nil
-	})
+	err := r.tx.QueryRow(ctx, query,
+		userID, p.Title, p.Body, p.SearchText, p.Status, p.Access.PublicationEndsAt, p.CoverMediaID,
+	).Scan(&postID)
 	if err != nil {
+		err = postgres.ParseError(err)
+		switch {
+		case errors.Is(err, postgres.ErrFKViolation):
+			if p.CoverMediaID != nil {
+				return uuid.Nil, models.ErrPostValidation
+			}
+			return uuid.Nil, models.ErrInvalidAuthorID
+		case errors.Is(err, postgres.ErrCheckViolation):
+			return uuid.Nil, models.ErrPostValidation
+		}
+		return uuid.Nil, fmt.Errorf("create post error: %w", err)
+	}
+
+	if err := saveAccess(ctx, r.tx, postID, p.Access); err != nil {
 		return uuid.Nil, err
 	}
+
+	if len(p.Attachments) == 0 {
+		return postID, nil
+	}
+
+	if err := checkMediaOwnership(ctx, r.tx, *userID, p.Attachments); err != nil {
+		return uuid.Nil, fmt.Errorf("create post error: %w", err)
+	}
+
+	if err := insertPostBlocks(ctx, r.tx, postID, p.Attachments); err != nil {
+		return uuid.Nil, fmt.Errorf("create post error: %w", err)
+	}
+
 	return postID, nil
 }
 
@@ -805,26 +814,42 @@ func scanPosts(rows pgx.Rows) ([]*dto.PostPreview, error) {
 }
 
 func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) ([]string, error) {
-	const query = `
-		UPDATE post SET
-			title = $3,
-			body   = $4,
-			search_text = $5,
-			status = $6,
-			cover_media_id = CASE WHEN $8 THEN $9::uuid ELSE cover_media_id END,
-			published_at = CASE WHEN $6 = 'published'
-								THEN COALESCE(published_at, now())
-								ELSE published_at END,
-			publication_ends_at = $10
-		WHERE id = $1 AND author_id = $2
-			AND CASE
-				WHEN publication_ends_at IS NOT NULL
-				AND publication_ends_at <= statement_timestamp()
-				THEN GREATEST(updated_at, publication_ends_at)
-				ELSE updated_at
-			END = $7
-	`
-	const deleteBlocks = `DELETE FROM post_block WHERE post_id = $1`
+	var detachedKeys []string
+	err := r.WithinPostTx(ctx, func(tx usecase.PostTx) error {
+		var err error
+		detachedKeys, err = tx.UpdatePost(ctx, userID, p, lastUpdatedAt)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return detachedKeys, nil
+}
+
+func (r postTx) UpdatePost(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) ([]string, error) {
+	const (
+		query = `
+			UPDATE post SET
+				title = $3,
+				body   = $4,
+				search_text = $5,
+				status = $6,
+				cover_media_id = CASE WHEN $8 THEN $9::uuid ELSE cover_media_id END,
+				published_at = CASE WHEN $6 = 'published'
+									THEN COALESCE(published_at, statement_timestamp())
+									ELSE published_at END,
+				publication_ends_at = $10
+			WHERE id = $1 AND author_id = $2
+				AND CASE
+					WHEN publication_ends_at IS NOT NULL
+					AND publication_ends_at <= statement_timestamp()
+					THEN GREATEST(updated_at, publication_ends_at)
+					ELSE updated_at
+				END = $7
+		`
+		deleteBlocks = `DELETE FROM post_block WHERE post_id = $1`
+	)
 
 	r.logger.DebugContext(ctx, "executing transaction",
 		slog.String("op", "update post"),
@@ -833,74 +858,63 @@ func (r *Repository) UpdatePost(ctx context.Context, userID *uuid.UUID, p models
 		slog.Time("lastUpdatedAt", lastUpdatedAt),
 	)
 
-	detachedKeys := make([]string, 0)
-	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		if p.CoverSet && p.CoverMediaID != nil {
-			if err := r.checkCoverMedia(ctx, tx, *userID, *p.CoverMediaID); err != nil {
-				return fmt.Errorf("update post error: %w", err)
-			}
+	if p.CoverSet && p.CoverMediaID != nil {
+		if err := checkCoverMedia(ctx, r.tx, *userID, *p.CoverMediaID); err != nil {
+			return nil, fmt.Errorf("update post error: %w", err)
 		}
+	}
 
-		result, err := tx.Exec(ctx, query,
-			p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt,
-			p.CoverSet, p.CoverMediaID, p.Access.PublicationEndsAt,
-		)
-		if err != nil {
-			err = postgres.ParseError(err)
-			if errors.Is(err, postgres.ErrFKViolation) || errors.Is(err, postgres.ErrCheckViolation) {
-				return models.ErrPostValidation
-			}
-			return fmt.Errorf("update post error: %w", err)
-		}
-
-		if result.RowsAffected() == 0 {
-			return r.resolvePostUpdateFailure(ctx, tx, p.ID, *userID, lastUpdatedAt)
-		}
-
-		if err := saveAccess(ctx, tx, p.ID, p.Access); err != nil {
-			return err
-		}
-
-		if len(p.Attachments) > 0 {
-			if err := r.checkMediaOwnership(ctx, tx, *userID, p.Attachments); err != nil {
-				return fmt.Errorf("update post error: %w", err)
-			}
-		}
-
-		previous, err := r.selectPostMediaIDs(ctx, tx, p.ID)
-		if err != nil {
-			return fmt.Errorf("update post error: %w", err)
-		}
-
-		if _, err := tx.Exec(ctx, deleteBlocks, p.ID); err != nil {
-			return fmt.Errorf("update post error: delete blocks: %w", err)
-		}
-
-		if len(p.Attachments) > 0 {
-			if err := r.insertPostBlocks(ctx, tx, p.ID, p.Attachments); err != nil {
-				return fmt.Errorf("update post error: %w", err)
-			}
-		}
-
-		keys, err := r.deleteDetachedMedia(ctx, tx, *userID, previous)
-		if err != nil {
-			return fmt.Errorf("update post error: %w", err)
-		}
-		detachedKeys = keys
-
-		return nil
-	})
+	result, err := r.tx.Exec(ctx, query,
+		p.ID, userID, p.Title, p.Body, p.SearchText, p.Status, lastUpdatedAt,
+		p.CoverSet, p.CoverMediaID, p.Access.PublicationEndsAt,
+	)
 	if err != nil {
-		if errors.Is(postgres.ParseError(err), postgres.ErrCheckViolation) {
-			return nil, models.ErrInvalidAccessSchedule
+		err = postgres.ParseError(err)
+		if errors.Is(err, postgres.ErrFKViolation) || errors.Is(err, postgres.ErrCheckViolation) {
+			return nil, models.ErrPostValidation
 		}
+		return nil, fmt.Errorf("update post error: %w", err)
+	}
+
+	if result.RowsAffected() == 0 {
+		return nil, r.resolvePostUpdateFailure(ctx, r.tx, p.ID, *userID, lastUpdatedAt)
+	}
+
+	if err := saveAccess(ctx, r.tx, p.ID, p.Access); err != nil {
 		return nil, err
 	}
-	return detachedKeys, nil
+
+	if len(p.Attachments) > 0 {
+		if err := checkMediaOwnership(ctx, r.tx, *userID, p.Attachments); err != nil {
+			return nil, fmt.Errorf("update post error: %w", err)
+		}
+	}
+
+	previous, err := selectPostMediaIDs(ctx, r.tx, p.ID)
+	if err != nil {
+		return nil, fmt.Errorf("update post error: %w", err)
+	}
+
+	if _, err := r.tx.Exec(ctx, deleteBlocks, p.ID); err != nil {
+		return nil, fmt.Errorf("update post error: delete blocks: %w", err)
+	}
+
+	if len(p.Attachments) > 0 {
+		if err := insertPostBlocks(ctx, r.tx, p.ID, p.Attachments); err != nil {
+			return nil, fmt.Errorf("update post error: %w", err)
+		}
+	}
+
+	keys, err := deleteDetachedMedia(ctx, r.tx, *userID, previous)
+	if err != nil {
+		return nil, fmt.Errorf("update post error: %w", err)
+	}
+
+	return keys, nil
 }
 
 // resolvePostUpdateFailure разбирает причину, по которой UPDATE post не затронул строку
-func (r *Repository) resolvePostUpdateFailure(ctx context.Context, tx pgx.Tx, postID, userID uuid.UUID, lastUpdatedAt time.Time) error {
+func (r postTx) resolvePostUpdateFailure(ctx context.Context, tx pgx.Tx, postID, userID uuid.UUID, lastUpdatedAt time.Time) error {
 	var (
 		authorID uuid.UUID
 		ts       time.Time
@@ -947,7 +961,7 @@ func (r *Repository) DeletePost(ctx context.Context, userID *uuid.UUID, postID u
 
 	detachedKeys := make([]string, 0)
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		mediaIDs, err := r.selectPostMediaIDs(ctx, tx, postID)
+		mediaIDs, err := selectPostMediaIDs(ctx, tx, postID)
 		if err != nil {
 			return fmt.Errorf("delete post error: %w", err)
 		}
@@ -960,7 +974,7 @@ func (r *Repository) DeletePost(ctx context.Context, userID *uuid.UUID, postID u
 			return models.ErrPostNotFound
 		}
 
-		keys, err := r.deleteDetachedMedia(ctx, tx, *userID, mediaIDs)
+		keys, err := deleteDetachedMedia(ctx, tx, *userID, mediaIDs)
 		if err != nil {
 			return fmt.Errorf("delete post error: %w", err)
 		}

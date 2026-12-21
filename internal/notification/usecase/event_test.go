@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
@@ -18,6 +19,10 @@ type testTx struct {
 	settings           models.Settings
 	settingsReads      int
 	notificationWrites int
+}
+
+func (tx *testTx) InsertPublication(context.Context, models.NotificationEvent, []publication.AudienceRecipient) error {
+	panic("unexpected publication")
 }
 
 func (tx *testTx) InsertEventIfNew(context.Context, models.NotificationEvent) (bool, error) {
@@ -84,7 +89,7 @@ func TestProcessEventNotificationDecision(t *testing.T) {
 				payload.CommentAuthorID = owner
 			}
 			copyInput.Payload = payload
-			err := New(testTransactor{tx}, nil, nil, nil, nil).ProcessEvent(t.Context(), &copyInput)
+			err := New(testTransactor{tx}, nil, nil, nil, nil, nil).ProcessEvent(t.Context(), &copyInput)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantReads, tx.settingsReads)
 			require.Equal(t, tt.wantWrites, tx.notificationWrites)

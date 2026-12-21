@@ -873,12 +873,9 @@ func TestRepository_LikePost_Success(t *testing.T) {
 		expect func(pool pgxmock.PgxPoolIface)
 	}{
 		{
-			name: "new like notifies author",
+			name: "new like",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				expectLikeInserted(pool, postAuthorID)
-				pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
-				pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_liked", likeCreatedAt, pgxmock.AnyArg()).
-					WillReturnResult(pgxmock.NewResult("INSERT", 1))
 			},
 		},
 		{
@@ -920,9 +917,6 @@ func TestRepository_LikePost_WithAccessibleTier(t *testing.T) {
 		WillReturnRows(pgxmock.NewRows(authorIDColumn).AddRow(postAuthorID))
 	pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).
 		WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(likeCreatedAt))
-	pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
-	pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_liked", likeCreatedAt, pgxmock.AnyArg()).
-		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	pool.ExpectQuery(likesCountQuery).WithArgs(postID).
 		WillReturnRows(pgxmock.NewRows(likesCountColumn).AddRow(int64(13)))
 	testutils.ExpectTxCommitted(pool)
@@ -962,15 +956,6 @@ func TestRepository_LikePost_Errors(t *testing.T) {
 			expect: func(pool pgxmock.PgxPoolIface) {
 				expectAvailablePost(pool, postAuthorID)
 				pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).WillReturnError(errTechnical)
-			},
-			wantErr: errTechnical,
-		},
-		{
-			name: "notification storage failure",
-			expect: func(pool pgxmock.PgxPoolIface) {
-				expectLikeInserted(pool, postAuthorID)
-				pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
-				pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_liked", likeCreatedAt, pgxmock.AnyArg()).WillReturnError(errTechnical)
 			},
 			wantErr: errTechnical,
 		},

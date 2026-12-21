@@ -11,7 +11,6 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
-	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
@@ -998,11 +997,6 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 		ON CONFLICT (post_id, user_id) DO NOTHING
 		RETURNING created_at`
 
-	const insertLikeFact = `
-		INSERT INTO post_like_notification_fact (post_id, user_id)
-		VALUES ($1, $2)
-		ON CONFLICT (post_id, user_id) DO NOTHING`
-
 	const getLikesCount = `SELECT likes_count FROM post WHERE id = $1`
 
 	r.logger.DebugContext(ctx, "executing transaction",
@@ -1037,26 +1031,7 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 			)
 		case err != nil:
 			return fmt.Errorf("like post error: insert like: %w", err)
-		case authorID != *userID:
-			fact, err := tx.Exec(ctx, insertLikeFact, postID, userID)
-			if err != nil {
-				return fmt.Errorf("like post error: insert notification fact: %w", err)
-			}
 
-			if fact.RowsAffected() == 1 {
-				_, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
-					Type:       contentcontract.PostLikedType,
-					OccurredAt: occurredAt,
-					Payload: contentcontract.PostLiked{
-						PostID:       postID,
-						PostAuthorID: authorID,
-						LikerID:      *userID,
-					},
-				})
-				if err != nil {
-					return fmt.Errorf("like post error: enqueue notification: %w", err)
-				}
-			}
 		}
 
 		if err := tx.QueryRow(ctx, getLikesCount, postID).Scan(&likesCount); err != nil {

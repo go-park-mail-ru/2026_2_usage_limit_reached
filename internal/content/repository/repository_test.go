@@ -489,7 +489,8 @@ func TestVisibleExprHandlesAnonymousViewer(t *testing.T) {
 	expr := visibleExpr(1, 3)
 
 	require.Contains(t, expr, "COALESCE(p.author_id = $1, false)")
-	require.Contains(t, expr, "COALESCE(COALESCE(active_stage.subscription_type_id, pa.subscription_type_id) = ANY($3::uuid[]), false)")
+	require.Contains(t, expr, activeTierExpr+" IS NULL")
+	require.Contains(t, expr, "COALESCE("+activeTierExpr+" = ANY($3::uuid[]), false)")
 }
 
 func TestRepository_ListPosts_Success(t *testing.T) {

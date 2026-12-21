@@ -5,7 +5,9 @@ import (
 	"fmt"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -39,7 +41,7 @@ const (
 	`
 )
 
-func (r *MonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error) {
+func (r *MonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) (*dto.AuthorIncomeData, error) {
 	const query = `
 		SELECT date_trunc($5::text, po.paid_at AT TIME ZONE $4)::date AS bucket,
 			COALESCE(SUM(e.amount_minor) FILTER (WHERE po.purpose = 'subscription_period'), 0)::bigint AS subscriptions_minor,
@@ -317,4 +319,94 @@ func (r *MonetizationRepository) RegisterAuthorPost(ctx context.Context, authorI
 		return fmt.Errorf("insert author post: %w", err)
 	}
 	return nil
+}
+
+func (r *MonetizationRepository) GetAuthorSubscribersStatistics(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error) {
+	var (
+		changes []dto.SubscriberChange
+		tiers   map[uuid.UUID]*models.SubscriptionTier
+		count   int64
+	)
+
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+		var err error
+		changes, err = getSubscriberChanges(ctx, tx, req, groupBy)
+		if err != nil {
+			return err
+		}
+
+		count, err = getNewSubscribersCount(ctx, tx, req)
+		if err != nil || len(changes) == 0 {
+			return err
+		}
+
+		ids := make([]uuid.UUID, 0)
+		for _, change := range changes {
+			if len(ids) == 0 || ids[len(ids)-1] != change.TierID {
+				ids = append(ids, change.TierID)
+			}
+		}
+
+		tiers, err = getSubscriptionTiersByIDs(ctx, tx, ids)
+		return err
+	})
+	return changes, tiers, count, err
+}
+
+func getSubscriberChanges(ctx context.Context, tx pgx.Tx, req dto.AuthorStatisticsRequest, groupBy string) ([]dto.SubscriberChange, error) {
+	// каждую активацию и завершение подписки возвращаем как событие с +1 или -1 соответственно
+	const query = `
+		WITH periods AS (
+			SELECT st.id AS tier_id,
+				GREATEST(sp.period_start, sp.activation_processed_at) AS started_at,
+				LEAST(sp.revoked_at, compute_subscription_period_end(sp.period_start, bp.interval_unit, bp.interval_count)) AS ended_at
+			FROM subscription_period sp
+			JOIN billing_plan bp ON bp.id = sp.billing_plan_id
+			JOIN subscription_type st ON st.id = bp.subscription_type_id
+			JOIN payment_order po ON po.id = sp.payment_order_id
+			WHERE st.author_id = $1 AND po.status = 'paid'
+				AND sp.activation_processed_at IS NOT NULL AND sp.period_start < $3
+		)
+		SELECT tier_id,
+			CASE WHEN event_at >= $2 THEN date_trunc($5::text, event_at AT TIME ZONE $4)::date END AS bucket,
+			SUM(delta)
+		FROM periods
+		CROSS JOIN LATERAL (VALUES (started_at, 1), (ended_at, -1)) AS events(event_at, delta)
+		WHERE started_at < ended_at AND ended_at >= $2 AND started_at >= $6
+			AND event_at < $3
+		GROUP BY tier_id, bucket
+		ORDER BY tier_id
+	`
+
+	rows, err := tx.Query(ctx, query, req.AuthorID, req.From, req.To, req.Timezone, groupBy, req.AuthorCreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("get subscriber changes: %w", err)
+	}
+	defer rows.Close()
+
+	changes := make([]dto.SubscriberChange, 0)
+	for rows.Next() {
+		var change dto.SubscriberChange
+		if err := rows.Scan(&change.TierID, &change.Date, &change.Change); err != nil {
+			return nil, fmt.Errorf("get subscriber changes: scan: %w", err)
+		}
+		changes = append(changes, change)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get subscriber changes: rows: %w", err)
+	}
+	return changes, nil
+}
+
+func getNewSubscribersCount(ctx context.Context, tx pgx.Tx, req dto.AuthorStatisticsRequest) (int64, error) {
+	const query = firstSubscriptionsQuery + `
+		SELECT COUNT(*) FROM first_subscriptions
+		WHERE started_at >= $2 AND started_at < $3
+	`
+
+	var count int64
+	if err := tx.QueryRow(ctx, query, req.AuthorID, req.From, req.To).Scan(&count); err != nil {
+		return 0, fmt.Errorf("get new subscribers count: %w", err)
+	}
+	return count, nil
 }

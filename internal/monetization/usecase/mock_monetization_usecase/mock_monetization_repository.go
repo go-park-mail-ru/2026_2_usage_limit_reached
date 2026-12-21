@@ -606,7 +606,7 @@ func (_c *MockMonetizationRepository_GetActiveSubscriptions_Call) RunAndReturn(r
 }
 
 // GetAuthorIncome provides a mock function for the type MockMonetizationRepository
-func (_mock *MockMonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error) {
+func (_mock *MockMonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) (*dto.AuthorIncomeData, error) {
 	ret := _mock.Called(ctx, req, groupBy)
 
 	if len(ret) == 0 {
@@ -615,17 +615,17 @@ func (_mock *MockMonetizationRepository) GetAuthorIncome(ctx context.Context, re
 
 	var r0 *dto.AuthorIncomeData
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorIncomeRequest, string) (*dto.AuthorIncomeData, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) (*dto.AuthorIncomeData, error)); ok {
 		return returnFunc(ctx, req, groupBy)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorIncomeRequest, string) *dto.AuthorIncomeData); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) *dto.AuthorIncomeData); ok {
 		r0 = returnFunc(ctx, req, groupBy)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.AuthorIncomeData)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.AuthorIncomeRequest, string) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.AuthorStatisticsRequest, string) error); ok {
 		r1 = returnFunc(ctx, req, groupBy)
 	} else {
 		r1 = ret.Error(1)
@@ -640,21 +640,21 @@ type MockMonetizationRepository_GetAuthorIncome_Call struct {
 
 // GetAuthorIncome is a helper method to define mock.On call
 //   - ctx context.Context
-//   - req dto.AuthorIncomeRequest
+//   - req dto.AuthorStatisticsRequest
 //   - groupBy string
 func (_e *MockMonetizationRepository_Expecter) GetAuthorIncome(ctx any, req any, groupBy any) *MockMonetizationRepository_GetAuthorIncome_Call {
 	return &MockMonetizationRepository_GetAuthorIncome_Call{Call: _e.mock.On("GetAuthorIncome", ctx, req, groupBy)}
 }
 
-func (_c *MockMonetizationRepository_GetAuthorIncome_Call) Run(run func(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string)) *MockMonetizationRepository_GetAuthorIncome_Call {
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) Run(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string)) *MockMonetizationRepository_GetAuthorIncome_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 dto.AuthorIncomeRequest
+		var arg1 dto.AuthorStatisticsRequest
 		if args[1] != nil {
-			arg1 = args[1].(dto.AuthorIncomeRequest)
+			arg1 = args[1].(dto.AuthorStatisticsRequest)
 		}
 		var arg2 string
 		if args[2] != nil {
@@ -674,7 +674,95 @@ func (_c *MockMonetizationRepository_GetAuthorIncome_Call) Return(authorIncomeDa
 	return _c
 }
 
-func (_c *MockMonetizationRepository_GetAuthorIncome_Call) RunAndReturn(run func(ctx context.Context, req dto.AuthorIncomeRequest, groupBy string) (*dto.AuthorIncomeData, error)) *MockMonetizationRepository_GetAuthorIncome_Call {
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) RunAndReturn(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) (*dto.AuthorIncomeData, error)) *MockMonetizationRepository_GetAuthorIncome_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAuthorSubscribersStatistics provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetAuthorSubscribersStatistics(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error) {
+	ret := _mock.Called(ctx, req, groupBy)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAuthorSubscribersStatistics")
+	}
+
+	var r0 []dto.SubscriberChange
+	var r1 map[uuid.UUID]*models.SubscriptionTier
+	var r2 int64
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error)); ok {
+		return returnFunc(ctx, req, groupBy)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) []dto.SubscriberChange); ok {
+		r0 = returnFunc(ctx, req, groupBy)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.SubscriberChange)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.AuthorStatisticsRequest, string) map[uuid.UUID]*models.SubscriptionTier); ok {
+		r1 = returnFunc(ctx, req, groupBy)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(map[uuid.UUID]*models.SubscriptionTier)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, dto.AuthorStatisticsRequest, string) int64); ok {
+		r2 = returnFunc(ctx, req, groupBy)
+	} else {
+		r2 = ret.Get(2).(int64)
+	}
+	if returnFunc, ok := ret.Get(3).(func(context.Context, dto.AuthorStatisticsRequest, string) error); ok {
+		r3 = returnFunc(ctx, req, groupBy)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
+}
+
+// MockMonetizationRepository_GetAuthorSubscribersStatistics_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAuthorSubscribersStatistics'
+type MockMonetizationRepository_GetAuthorSubscribersStatistics_Call struct {
+	*mock.Call
+}
+
+// GetAuthorSubscribersStatistics is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req dto.AuthorStatisticsRequest
+//   - groupBy string
+func (_e *MockMonetizationRepository_Expecter) GetAuthorSubscribersStatistics(ctx any, req any, groupBy any) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
+	return &MockMonetizationRepository_GetAuthorSubscribersStatistics_Call{Call: _e.mock.On("GetAuthorSubscribersStatistics", ctx, req, groupBy)}
+}
+
+func (_c *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call) Run(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string)) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.AuthorStatisticsRequest
+		if args[1] != nil {
+			arg1 = args[1].(dto.AuthorStatisticsRequest)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call) Return(subscriberChanges []dto.SubscriberChange, uUIDToSubscriptionTier map[uuid.UUID]*models.SubscriptionTier, n int64, err error) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
+	_c.Call.Return(subscriberChanges, uUIDToSubscriptionTier, n, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call) RunAndReturn(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error)) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
 	_c.Call.Return(run)
 	return _c
 }

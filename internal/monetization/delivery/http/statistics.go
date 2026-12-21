@@ -59,3 +59,42 @@ func (h *StatisticsHandler) GetAuthorIncome(w http.ResponseWriter, r *http.Reque
 	}
 	response.WriteJSON(w, http.StatusOK, income)
 }
+
+// GetAuthorSubscribersStatistics возвращает динамику подписчиков автора за период.
+// @Summary Динамика подписчиков автора
+// @Tags statistics
+// @Security CookieAuth
+// @Produce json
+// @Param period query string false "Период" Enums(7d, 30d, year, all) default(30d)
+// @Param from query string false "Начало своего периода (YYYY-MM-DD)"
+// @Param to query string false "Конец своего периода включительно (YYYY-MM-DD)"
+// @Param timezone query string false "Часовой пояс IANA" default(UTC)
+// @Success 200 {object} dto.AuthorSubscribersStatistics
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 401 {object} response.ErrorResponse
+// @Failure 403 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /profile/me/statistics/subscribers [get]
+func (h *StatisticsHandler) GetAuthorSubscribersStatistics(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
+		response.ErrorUnauthorized(w)
+		return
+	}
+
+	params := statistics.ParsePeriod(r.URL.Query())
+	if err := params.Validate(h.validator); err != nil {
+		handleError(ctx, h.logger, w, "get author subscriber statistics", err)
+		return
+	}
+
+	result, err := h.uc.GetAuthorSubscribersStatistics(ctx, *userID, params)
+	if err != nil {
+		handleError(ctx, h.logger, w, "get author subscriber statistics", err)
+		return
+	}
+	response.WriteJSON(w, http.StatusOK, result)
+}

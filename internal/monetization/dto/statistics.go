@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type AuthorIncomeRequest struct {
+type AuthorStatisticsRequest struct {
 	AuthorCreatedAt time.Time
 	AuthorID        uuid.UUID
 	From            time.Time
@@ -14,7 +14,7 @@ type AuthorIncomeRequest struct {
 	Timezone        string
 }
 
-type IncomePeriod struct {
+type StatisticsPeriod struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
@@ -36,7 +36,7 @@ type IncomePoint struct {
 }
 
 type AuthorIncome struct {
-	Period          IncomePeriod     `json:"period"`
+	Period          StatisticsPeriod `json:"period"`
 	GroupBy         string           `json:"group_by"`
 	Currency        string           `json:"currency"`
 	Totals          IncomeAmounts    `json:"totals"`
@@ -92,4 +92,35 @@ type PostStatisticsPage struct {
 type PostStatisticsCursor struct {
 	PostID uuid.UUID
 	Value  int64
+}
+
+type AuthorSubscribersStatistics struct {
+	Period                StatisticsPeriod  `json:"period"`
+	GroupBy               string            `json:"group_by"`
+	ActiveAtEnd           *int64            `json:"active_at_end"`
+	ActiveChange          *int64            `json:"active_change"`
+	NewSubscriptionsCount *int64            `json:"new_subscriptions_count"`
+	Tiers                 []SubscriberTier  `json:"tiers"`
+	Points                []SubscriberPoint `json:"points"`
+}
+
+type SubscriberTier struct {
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	Status       string    `json:"status"`
+	ActiveAtEnd  int64     `json:"active_at_end"`
+	ActiveChange int64     `json:"active_change"`
+}
+
+type SubscriberPoint struct {
+	From        string           `json:"from"`
+	To          string           `json:"to"`
+	ActiveCount *int64           `json:"active_count"`
+	ByTier      map[string]int64 `json:"by_tier"`
+}
+
+type SubscriberChange struct {
+	TierID uuid.UUID
+	Date   *time.Time
+	Change int64
 }

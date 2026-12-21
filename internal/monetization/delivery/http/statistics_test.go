@@ -15,7 +15,7 @@ import (
 func TestAuthorIncomeHTTP(t *testing.T) {
 	r, uc := newRouter(t)
 	author := uuid.New()
-	period := dto.IncomePeriod{From: "2026-01-01", To: "2026-01-01"}
+	period := dto.StatisticsPeriod{From: "2026-01-01", To: "2026-01-01"}
 	zero := int64(0)
 	params := statistics.PeriodParams{From: period.From, To: period.To, Timezone: "Europe/Moscow"}
 	uc.EXPECT().GetAuthorIncome(mock.Anything, author, params).Return(&dto.AuthorIncome{
@@ -48,4 +48,31 @@ func TestAuthorIncomeHTTPDefaultsAndErrors(t *testing.T) {
 	for _, query := range []string{"?period=week", "?from=2026-01-01", "?timezone=bad_timezone", "?period=all&from=2026-01-01&to=2026-01-02"} {
 		require.Equal(t, http.StatusBadRequest, serve(r, newRequest(http.MethodGet, path+query, "", &author)).Code)
 	}
+}
+
+func TestAuthorSubscribersStatisticsHTTP(t *testing.T) {
+	const path = "/profile/me/statistics/subscribers"
+	r, uc := newRouter(t)
+	author := uuid.New()
+	params := statistics.PeriodParams{From: "2025-01-01", To: "2025-01-01", Timezone: "Europe/Moscow"}
+	uc.EXPECT().GetAuthorSubscribersStatistics(mock.Anything, author, params).Return(&dto.AuthorSubscribersStatistics{
+		Period: dto.StatisticsPeriod{From: params.From, To: params.To}, GroupBy: "day",
+		ActiveAtEnd: new(int64(0)), ActiveChange: new(int64(-1)), NewSubscriptionsCount: new(int64(0)),
+		Tiers:  []dto.SubscriberTier{{ID: uuid.Nil, Name: "A", Status: "archived", ActiveChange: -1}},
+		Points: []dto.SubscriberPoint{{From: params.From, To: params.To, ActiveCount: new(int64(0)), ByTier: map[string]int64{uuid.Nil.String(): 0}}},
+	}, nil).Once()
+	rec := serve(r, newRequest(http.MethodGet, path+"?from=2025-01-01&to=2025-01-01&timezone=Europe%2FMoscow", "", &author))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+	require.JSONEq(t, `{
+		"period":{"from":"2025-01-01","to":"2025-01-01"},"group_by":"day",
+		"active_at_end":0,"active_change":-1,"new_subscriptions_count":0,
+		"tiers":[{"id":"00000000-0000-0000-0000-000000000000","name":"A","status":"archived","active_at_end":0,"active_change":-1}],
+		"points":[{"from":"2025-01-01","to":"2025-01-01","active_count":0,"by_tier":{"00000000-0000-0000-0000-000000000000":0}}]
+	}`, rec.Body.String())
+
+	uc.EXPECT().GetAuthorSubscribersStatistics(mock.Anything, author, statistics.PeriodParams{Period: "30d", Timezone: "UTC"}).Return(nil, usecase.ErrForbidden).Once()
+	require.Equal(t, http.StatusForbidden, serve(r, newRequest(http.MethodGet, path, "", &author)).Code)
+	require.Equal(t, http.StatusUnauthorized, serve(r, newRequest(http.MethodGet, path, "", nil)).Code)
+	require.Equal(t, http.StatusBadRequest, serve(r, newRequest(http.MethodGet, path+"?period=week", "", &author)).Code)
 }

@@ -18,7 +18,7 @@ components:
         group_by:
           type: string
         period:
-          $ref: '#/components/schemas/dto.IncomePeriod'
+          $ref: '#/components/schemas/dto.StatisticsPeriod'
         points:
           items:
             $ref: '#/components/schemas/dto.IncomePoint'
@@ -26,6 +26,29 @@ components:
           uniqueItems: false
         totals:
           $ref: '#/components/schemas/dto.IncomeAmounts'
+      type: object
+    dto.AuthorSubscribersStatistics:
+      properties:
+        active_at_end:
+          type: integer
+        active_change:
+          type: integer
+        group_by:
+          type: string
+        new_subscriptions_count:
+          type: integer
+        period:
+          $ref: '#/components/schemas/dto.StatisticsPeriod'
+        points:
+          items:
+            $ref: '#/components/schemas/dto.SubscriberPoint'
+          type: array
+          uniqueItems: false
+        tiers:
+          items:
+            $ref: '#/components/schemas/dto.SubscriberTier'
+          type: array
+          uniqueItems: false
       type: object
     dto.BindPayoutMethodRequest:
       properties:
@@ -173,13 +196,6 @@ components:
         subscriptions_minor:
           type: integer
       type: object
-    dto.IncomePeriod:
-      properties:
-        from:
-          type: string
-        to:
-          type: string
-      type: object
     dto.IncomePoint:
       properties:
         donations_minor:
@@ -238,6 +254,39 @@ components:
           type: integer
         min_withdrawal_minor:
           type: integer
+      type: object
+    dto.StatisticsPeriod:
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+      type: object
+    dto.SubscriberPoint:
+      properties:
+        active_count:
+          type: integer
+        by_tier:
+          additionalProperties:
+            type: integer
+          type: object
+        from:
+          type: string
+        to:
+          type: string
+      type: object
+    dto.SubscriberTier:
+      properties:
+        active_at_end:
+          type: integer
+        active_change:
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
       type: object
     dto.SubscriptionOptionsResponse:
       properties:
@@ -969,6 +1018,72 @@ paths:
       security:
       - CookieAuth: []
       summary: Доход автора
+      tags:
+      - statistics
+  /profile/me/statistics/subscribers:
+    get:
+      parameters:
+      - description: Период
+        in: query
+        name: period
+        schema:
+          default: 30d
+          enum:
+          - 7d
+          - 30d
+          - year
+          - all
+          type: string
+      - description: Начало своего периода (YYYY-MM-DD)
+        in: query
+        name: from
+        schema:
+          type: string
+      - description: Конец своего периода включительно (YYYY-MM-DD)
+        in: query
+        name: to
+        schema:
+          type: string
+      - description: Часовой пояс IANA
+        in: query
+        name: timezone
+        schema:
+          default: UTC
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.AuthorSubscribersStatistics'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Динамика подписчиков автора
       tags:
       - statistics
   /profile/me/tiers:

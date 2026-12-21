@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -11,13 +13,14 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/pashagolub/pgxmock/v5"
 	"github.com/stretchr/testify/require"
 )
 
 func TestGetAuthorIncomeRepository(t *testing.T) {
 	bucketDate := time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
-	req := dto.AuthorIncomeRequest{AuthorID: repoTestAuthorID, AuthorCreatedAt: repoTestTime.AddDate(0, 0, 1), From: repoTestTime, To: repoTestTime.AddDate(0, 0, 2), Timezone: "UTC"}
+	req := dto.AuthorStatisticsRequest{AuthorID: repoTestAuthorID, AuthorCreatedAt: repoTestTime.AddDate(0, 0, 1), From: repoTestTime, To: repoTestTime.AddDate(0, 0, 2), Timezone: "UTC"}
 	columns := []string{"bucket", "subscriptions_minor", "post_donations_minor", "profile_donations_minor"}
 	tests := []struct {
 		name              string
@@ -263,4 +266,169 @@ func TestRegisterAuthorPost(t *testing.T) {
 	}
 	pool.ExpectExec(query).WithArgs(authorID, postID).WillReturnError(errRepoTestDB)
 	require.ErrorIs(t, repo.RegisterAuthorPost(t.Context(), authorID, postID), errRepoTestDB)
+}
+
+func TestSubscriberStatisticsRepository(t *testing.T) {
+	repo, pool := newRepository(t)
+	req := dto.AuthorStatisticsRequest{AuthorID: repoTestAuthorID, From: repoTestTime, To: repoTestTime.AddDate(0, 0, 2), Timezone: "UTC"}
+	args := []any{req.AuthorID, req.From, req.To, req.Timezone, "day", req.AuthorCreatedAt}
+	id := uuid.New()
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead}
+	rows := pgxmock.NewRows([]string{"tier_id", "bucket", "change"}).
+		AddRow(id, nil, int64(4)).
+		AddRow(id, &req.From, int64(-2))
+	pool.ExpectBeginTx(opts)
+	pool.ExpectQuery("WITH periods AS").WithArgs(args...).WillReturnRows(rows).RowsWillBeClosed()
+	pool.ExpectQuery("WITH first_subscriptions AS").WithArgs(req.AuthorID, req.From, req.To).
+		WillReturnRows(pgxmock.NewRows([]string{"count"}).AddRow(int64(1)))
+	pool.ExpectQuery("WHERE st.id = ANY").WithArgs([]uuid.UUID{id}).WillReturnRows(pgxmock.NewRows([]string{
+		"id", "author_id", "name", "description", "amount_minor", "currency", "retired_at", "created_at", "updated_at",
+	}).AddRow(id, req.AuthorID, "A", "A", int64(100), "RUB", &req.From, req.From, req.From))
+	repoExpectCommit(pool)
+	changes, tiers, count, err := repo.GetAuthorSubscribersStatistics(t.Context(), req, "day")
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+	require.Equal(t, "A", tiers[id].Name)
+	require.Equal(t, []dto.SubscriberChange{
+		{TierID: id, Change: 4}, {TierID: id, Date: &req.From, Change: -2},
+	}, changes)
+
+	pool.ExpectBeginTx(opts)
+	pool.ExpectQuery("WITH periods AS").WithArgs(args...).WillReturnRows(pgxmock.NewRows([]string{"tier_id", "bucket", "change"}))
+	pool.ExpectQuery("WITH first_subscriptions AS").WithArgs(req.AuthorID, req.From, req.To).
+		WillReturnRows(pgxmock.NewRows([]string{"count"}).AddRow(int64(1)))
+	repoExpectCommit(pool)
+	changes, tiers, count, err = repo.GetAuthorSubscribersStatistics(t.Context(), req, "day")
+	require.NoError(t, err)
+	require.Empty(t, changes)
+	require.Empty(t, tiers)
+	require.EqualValues(t, 1, count)
+
+	pool.ExpectBeginTx(opts)
+	pool.ExpectQuery("WITH periods AS").WithArgs(args...).WillReturnRows(
+		pgxmock.NewRows([]string{"tier_id", "bucket", "change"}).AddRow(id, nil, "invalid"),
+	).RowsWillBeClosed()
+	repoExpectRollback(pool)
+	_, _, _, err = repo.GetAuthorSubscribersStatistics(t.Context(), req, "day")
+	require.ErrorContains(t, err, "get subscriber changes: scan")
+
+	pool.ExpectBeginTx(opts)
+	pool.ExpectQuery("WITH periods AS").WithArgs(args...).WillReturnRows(
+		pgxmock.NewRows([]string{"tier_id", "bucket", "change"}).AddRow(id, nil, int64(4)).RowError(1, errRepoTestDB),
+	).RowsWillBeClosed()
+	repoExpectRollback(pool)
+	_, _, _, err = repo.GetAuthorSubscribersStatistics(t.Context(), req, "day")
+	require.ErrorIs(t, err, errRepoTestDB)
+	require.ErrorContains(t, err, "get subscriber changes: rows")
+
+	pool.ExpectBeginTx(opts)
+	pool.ExpectQuery("WITH periods AS").WithArgs(args...).WillReturnError(errRepoTestDB)
+	repoExpectRollback(pool)
+	_, _, _, err = repo.GetAuthorSubscribersStatistics(t.Context(), req, "day")
+	require.ErrorIs(t, err, errRepoTestDB)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestSubscriberStatisticsPostgres(t *testing.T) {
+	dsn := os.Getenv("POSTY_STATISTICS_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("POSTY_STATISTICS_TEST_DATABASE_URL is not set")
+	}
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, dsn)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+	tx, err := conn.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, tx.Rollback(ctx)) }()
+
+	exec := func(query string, args ...any) {
+		t.Helper()
+		_, err := tx.Exec(ctx, query, args...)
+		require.NoError(t, err)
+	}
+	schema := pgx.Identifier{"statistics_" + uuid.NewString()}.Sanitize()
+	exec("CREATE SCHEMA " + schema)
+	exec("SET LOCAL search_path TO " + schema + ", public")
+	files, err := filepath.Glob("../../../database/migrations/*.up.sql")
+	require.NoError(t, err)
+	for _, path := range files {
+		sql, err := os.ReadFile(path)
+		require.NoError(t, err)
+		exec(string(sql))
+	}
+	author, reader, sub := uuid.New(), uuid.New(), uuid.New()
+	a, b := uuid.New(), uuid.New()
+	exec(`INSERT INTO "user"(id,username,nickname,email,password_hash) VALUES
+		($1,'author','author','author@example.test','test'), ($2,'reader','reader','reader@example.test','test')`, author, reader)
+	exec(`INSERT INTO author(id,bio,category,created_at) VALUES ($1,'test','Другое','2020-01-01')`, author)
+	exec(`INSERT INTO subscription_type(id,author_id,name,description) VALUES ($1,$3,'A','tier'), ($2,$3,'B','tier')`, a, b, author)
+	exec(`INSERT INTO billing_plan(id,subscription_type_id,interval_unit,interval_count,amount_minor,currency)
+		VALUES ($1,$1,'day',30,10000,'RUB'), ($2,$2,'day',30,20000,'RUB')`, a, b)
+	exec(`INSERT INTO subscription(id,user_id,billing_plan_id,status,started_at) VALUES ($1,$2,$3,'active','2025-12-01')`, sub, reader, b)
+	period := func(plan uuid.UUID, start, activated, revoked string) {
+		t.Helper()
+		id := uuid.New()
+		exec(`INSERT INTO payment_order(id,payer_id,request_key,purpose,origin,expected_amount_minor,currency,provider,
+			provider_payment_id,status,provider_status,charged_amount_minor,charged_currency,completed_at,paid_at)
+			VALUES ($1,$2,$3,'subscription_period','manual',10000,'RUB','yookassa',$3,'paid','succeeded',10000,'RUB',$4::text::timestamptz,$4::text::timestamptz)`,
+			id, reader, id.String(), start)
+		exec(`INSERT INTO subscription_period(payment_order_id,subscription_id,billing_plan_id,period_start,activation_processed_at,revoked_at,request_action)
+			VALUES ($1,$2,$3,$4::text::timestamptz,$5::text::timestamptz,NULLIF($6,'')::timestamptz,'subscribe')`, id, sub, plan, start, activated, revoked)
+	}
+	// Активация после окончания оплаченного периода не даёт доступа.
+	period(a, "2025-09-01 00:00Z", "2025-11-01 00:00Z", "2025-11-02 00:00Z")
+	period(a, "2025-12-01 00:00Z", "2025-12-01 00:00Z", "2025-12-31 00:00Z")
+	period(a, "2025-12-31 00:00Z", "2025-12-31 00:00Z", "2026-01-01 21:00Z")
+	period(b, "2026-01-01 00:00Z", "2026-01-01 21:00Z", "2026-01-02 21:00Z")
+	period(b, "2026-01-03 00:00Z", "2026-01-03 00:00Z", "2026-01-03 04:00Z")
+	period(b, "2026-01-03 21:00Z", "2026-01-03 21:00Z", "")
+	exec("UPDATE subscription_type SET retired_at = now() WHERE id = $1", a)
+	req := dto.AuthorStatisticsRequest{AuthorID: author, AuthorCreatedAt: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
+		From: time.Date(2025, 12, 30, 21, 0, 0, 0, time.UTC), To: time.Date(2026, 1, 3, 21, 0, 0, 0, time.UTC), Timezone: "Europe/Moscow"}
+	changes, err := getSubscriberChanges(ctx, tx, req, "day")
+	require.NoError(t, err)
+	date := func(day string) *time.Time {
+		t.Helper()
+		value, err := time.Parse(time.DateOnly, day)
+		require.NoError(t, err)
+		return &value
+	}
+	require.ElementsMatch(t, []dto.SubscriberChange{
+		{TierID: a, Change: 1},
+		{TierID: a, Date: date("2025-12-31"), Change: 0},
+		{TierID: a, Date: date("2026-01-02"), Change: -1},
+		{TierID: b, Date: date("2026-01-02"), Change: 1},
+		{TierID: b, Date: date("2026-01-03"), Change: -1},
+	}, changes)
+	count, err := getNewSubscribersCount(ctx, tx, req)
+	require.NoError(t, err)
+	require.Zero(t, count)
+	tiers, err := getSubscriptionTiersByIDs(ctx, tx, []uuid.UUID{a, b})
+	require.NoError(t, err)
+	require.NotNil(t, tiers[a].ArchivedAt)
+	require.Nil(t, tiers[b].ArchivedAt)
+	req.From = time.Date(2026, 1, 1, 21, 0, 0, 0, time.UTC)
+	changes, err = getSubscriberChanges(ctx, tx, req, "day")
+	require.NoError(t, err)
+	require.Contains(t, changes, dto.SubscriberChange{TierID: a, Change: 1})
+	require.Contains(t, changes, dto.SubscriberChange{TierID: a, Date: date("2026-01-02"), Change: -1})
+	req.From = time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
+	changes, err = getSubscriberChanges(ctx, tx, req, "month")
+	require.NoError(t, err)
+	require.Contains(t, changes, dto.SubscriberChange{TierID: a, Date: date("2025-12-01"), Change: 1})
+	require.Contains(t, changes, dto.SubscriberChange{TierID: a, Date: date("2026-01-01"), Change: -1})
+	count, err = getNewSubscribersCount(ctx, tx, req)
+	require.NoError(t, err)
+	require.Zero(t, count)
+
+	// Поздняя активация учитывается как первая подписка, но не даёт активного доступа.
+	req.From = time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC)
+	req.To = time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
+	changes, err = getSubscriberChanges(ctx, tx, req, "day")
+	require.NoError(t, err)
+	require.Empty(t, changes)
+	count, err = getNewSubscribersCount(ctx, tx, req)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
 }

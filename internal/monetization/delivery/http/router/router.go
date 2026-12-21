@@ -35,6 +35,7 @@ type PayoutHandler interface {
 
 type StatisticsHandler interface {
 	GetAuthorIncome(w http.ResponseWriter, r *http.Request)
+	GetAuthorSubscribersStatistics(w http.ResponseWriter, r *http.Request)
 }
 
 type Router struct {
@@ -66,6 +67,7 @@ func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
 	private.HandleFunc("/authors/{author_id}/subscriptions", deps.Subscription.CreateSubscription).Methods(http.MethodPost, http.MethodOptions)
 
 	private.HandleFunc("/profile/me/statistics/income", deps.Statistics.GetAuthorIncome).Methods(http.MethodGet, http.MethodOptions)
+	private.HandleFunc("/profile/me/statistics/subscribers", deps.Statistics.GetAuthorSubscribersStatistics).Methods(http.MethodGet, http.MethodOptions)
 }
 
 type WebhookHandler interface {

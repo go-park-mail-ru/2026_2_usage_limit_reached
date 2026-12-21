@@ -1,50 +1,59 @@
 package usecase
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
 	"github.com/google/uuid"
 )
 
 func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (*dto.AuthorIncome, error) {
+	req, err := uc.authorStatisticsRequest(ctx, authorID, params)
+	if err != nil {
+		return nil, err
+	}
+	return uc.calculateAuthorIncome(ctx, req)
+}
+
+func (uc *MonetizationUsecase) authorStatisticsRequest(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (dto.AuthorStatisticsRequest, error) {
 	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{authorID})
 	if err != nil {
-		return nil, fmt.Errorf("get statistics author: %w", err)
+		return dto.AuthorStatisticsRequest{}, fmt.Errorf("get statistics author: %w", err)
 	}
 
 	author := users[authorID]
 	if author == nil || author.AuthorCreatedAt == nil {
-		return nil, ErrForbidden
+		return dto.AuthorStatisticsRequest{}, ErrForbidden
 	}
 
 	from, to, err := params.Resolve(*author.AuthorCreatedAt, time.Now())
 	if err != nil {
-		return nil, fmt.Errorf("resolve statistics period: %w: %w", ErrValidation, err)
+		return dto.AuthorStatisticsRequest{}, fmt.Errorf("resolve statistics period: %w: %w", ErrValidation, err)
 	}
 
-	return uc.calculateAuthorIncome(ctx, dto.AuthorIncomeRequest{
+	return dto.AuthorStatisticsRequest{
 		AuthorID:        authorID,
 		AuthorCreatedAt: *author.AuthorCreatedAt,
 		From:            from,
 		To:              to,
 		Timezone:        params.Timezone,
-	})
+	}, nil
 }
 
-func (uc *MonetizationUsecase) calculateAuthorIncome(ctx context.Context, req dto.AuthorIncomeRequest) (*dto.AuthorIncome, error) {
+func (uc *MonetizationUsecase) calculateAuthorIncome(ctx context.Context, req dto.AuthorStatisticsRequest) (*dto.AuthorIncome, error) {
 	from, to := req.From, req.To
-	groupBy := "day"
-	if to.After(from.AddDate(0, 0, 31)) {
-		groupBy = "month"
-	}
+	groupBy := statisticsGroupBy(from, to)
 
 	result := &dto.AuthorIncome{
-		Period:   dto.IncomePeriod{From: from.Format(time.DateOnly), To: to.Add(-time.Nanosecond).Format(time.DateOnly)},
+		Period:   dto.StatisticsPeriod{From: from.Format(time.DateOnly), To: to.Add(-time.Nanosecond).Format(time.DateOnly)},
 		GroupBy:  groupBy,
 		Currency: "RUB",
 		Points:   make([]dto.IncomePoint, 0),
@@ -52,7 +61,7 @@ func (uc *MonetizationUsecase) calculateAuthorIncome(ctx context.Context, req dt
 
 	if !to.After(req.AuthorCreatedAt) { // весь переданный период - до создания автора
 		for start := from; start.Before(to); {
-			end, _ := incomeGroupBounds(start, to, groupBy)
+			end, _ := statisticsGroupBounds(start, to, groupBy)
 			result.Points = append(result.Points, dto.IncomePoint{
 				From: start.Format(time.DateOnly), To: end.Add(-time.Nanosecond).Format(time.DateOnly),
 			})
@@ -76,7 +85,7 @@ func (uc *MonetizationUsecase) calculateAuthorIncome(ctx context.Context, req dt
 		sources                  dto.DonationSources
 	)
 	for start := from; start.Before(to); {
-		end, key := incomeGroupBounds(start, to, groupBy)
+		end, key := statisticsGroupBounds(start, to, groupBy)
 
 		point := dto.IncomePoint{From: start.Format(time.DateOnly), To: end.Add(-time.Nanosecond).Format(time.DateOnly)}
 		if end.After(req.AuthorCreatedAt) {
@@ -101,7 +110,14 @@ func (uc *MonetizationUsecase) calculateAuthorIncome(ctx context.Context, req dt
 	return result, nil
 }
 
-func incomeGroupBounds(start, to time.Time, groupBy string) (time.Time, string) {
+func statisticsGroupBy(from, to time.Time) string {
+	if to.After(from.AddDate(0, 0, 31)) {
+		return "month"
+	}
+	return "day"
+}
+
+func statisticsGroupBounds(start, to time.Time, groupBy string) (time.Time, string) {
 	end := start.AddDate(0, 0, 1)
 	key := start.Format(time.DateOnly)
 	if groupBy == "month" {
@@ -153,4 +169,94 @@ func (uc *MonetizationUsecase) RegisterAuthorPost(ctx context.Context, authorID,
 		return mapRepoError("register author post", err)
 	}
 	return nil
+}
+
+func (uc *MonetizationUsecase) GetAuthorSubscribersStatistics(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (*dto.AuthorSubscribersStatistics, error) {
+	req, err := uc.authorStatisticsRequest(ctx, authorID, params)
+	if err != nil {
+		return nil, err
+	}
+
+	groupBy := statisticsGroupBy(req.From, req.To)
+	result := &dto.AuthorSubscribersStatistics{
+		Period:  dto.StatisticsPeriod{From: req.From.Format(time.DateOnly), To: req.To.Add(-time.Nanosecond).Format(time.DateOnly)},
+		GroupBy: groupBy,
+		Tiers:   []dto.SubscriberTier{},
+		Points:  []dto.SubscriberPoint{},
+	}
+
+	atStart := make(map[uuid.UUID]int64)
+	var initial int64
+	byDate := make(map[string]map[uuid.UUID]int64)
+	if req.To.After(req.AuthorCreatedAt) {
+		query := req
+		if query.From.Before(req.AuthorCreatedAt) {
+			query.From = req.AuthorCreatedAt
+		}
+
+		changes, tiers, count, err := uc.repo.GetAuthorSubscribersStatistics(ctx, query, groupBy)
+		if err != nil {
+			return nil, mapRepoError("get author subscriber statistics", err)
+		}
+
+		result.NewSubscriptionsCount = &count
+		result.Tiers = subscriberTiers(tiers)
+		for _, change := range changes {
+			if change.Date == nil { // точка перед выбранным периодом (начальное число подписчиков)
+				atStart[change.TierID] = change.Change
+				initial += change.Change
+				continue
+			}
+
+			key := change.Date.Format(time.DateOnly)
+			if byDate[key] == nil {
+				byDate[key] = make(map[uuid.UUID]int64)
+			}
+			byDate[key][change.TierID] = change.Change
+		}
+	}
+
+	for start := req.From; start.Before(req.To); {
+		end, key := statisticsGroupBounds(start, req.To, groupBy)
+		point := dto.SubscriberPoint{From: start.Format(time.DateOnly), To: end.Add(-time.Nanosecond).Format(time.DateOnly)}
+		if end.After(req.AuthorCreatedAt) {
+			point.ByTier = make(map[string]int64, len(result.Tiers))
+			var total int64
+			for i := range result.Tiers {
+				tier := &result.Tiers[i]
+				tier.ActiveChange += byDate[key][tier.ID]               // считаем измнеение количества подписчиков для точки
+				tier.ActiveAtEnd = atStart[tier.ID] + tier.ActiveChange // считаем конечное число подписчиков в точке
+				point.ByTier[tier.ID.String()] = tier.ActiveAtEnd
+				total += tier.ActiveAtEnd // общее количество подписчиков за период
+			}
+			point.ActiveCount = &total
+			result.ActiveAtEnd = &total
+		}
+		result.Points = append(result.Points, point)
+		start = end
+	}
+
+	if result.ActiveAtEnd != nil {
+		result.ActiveChange = new(*result.ActiveAtEnd - initial)
+	}
+	return result, nil
+}
+
+func subscriberTiers(tiers map[uuid.UUID]*models.SubscriptionTier) []dto.SubscriberTier {
+	result := make([]dto.SubscriberTier, 0, len(tiers))
+	for _, tier := range tiers {
+		status := dto.TierStatusOpen
+		if tier.ArchivedAt != nil {
+			status = dto.TierStatusArchived
+		}
+		result = append(result, dto.SubscriberTier{ID: tier.ID, Name: tier.Name, Status: status})
+	}
+
+	slices.SortFunc(result, func(a, b dto.SubscriberTier) int { // сортируем для корректного отображения на фронте
+		if order := cmp.Compare(tiers[a.ID].PriceMinor, tiers[b.ID].PriceMinor); order != 0 {
+			return order
+		}
+		return bytes.Compare(a.ID[:], b.ID[:])
+	})
+	return result
 }

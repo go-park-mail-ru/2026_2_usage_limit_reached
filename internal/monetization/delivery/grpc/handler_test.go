@@ -19,6 +19,7 @@ import (
 )
 
 type stubMonetization struct {
+	monetizationgrpc.MonetizationUsecase
 	updateSubscriberNickname func(context.Context, uuid.UUID, string) error
 	registerAuthorPost       func(context.Context, uuid.UUID, uuid.UUID) error
 	byDonations              func(context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)

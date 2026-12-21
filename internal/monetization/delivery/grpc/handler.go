@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	monetizationuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
 	monetizationpb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1"
@@ -20,6 +22,7 @@ type MonetizationUsecase interface {
 	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
 	GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error)
+	ResolvePublicationAudience(context.Context, uuid.UUID, time.Time, *uuid.UUID) ([]publication.AudienceRecipient, error)
 	CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []dto.AccessQuery, includeRestriction bool) ([]dto.AccessDecision, error)
 	ValidateTiers(ctx context.Context, authorID uuid.UUID, tierIDs []uuid.UUID) ([]dto.TierValidation, error)
 	ListAccessibleTiers(ctx context.Context, viewerID *uuid.UUID) ([]uuid.UUID, error)

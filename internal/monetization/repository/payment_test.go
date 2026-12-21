@@ -11,6 +11,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -45,7 +46,7 @@ func newPaymentRepositoryTest(t *testing.T) (*MonetizationRepository, pgxmock.Pg
 	t.Cleanup(pool.Close)
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return &MonetizationRepository{pool: pool, logger: logger}, pool
+	return &MonetizationRepository{pool: pool, logger: logger, outbox: outbox.NewWriter(OutboxTable)}, pool
 }
 
 func repoExpectBegin(pool pgxmock.PgxPoolIface) {
@@ -417,6 +418,7 @@ func TestMonetizationRepository_CompleteSuccessfulPayment(t *testing.T) {
 		repoTestOrderID, int64(15000), "RUB",
 	).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	expectAuthorIncome(pool, repoTestOrderID, 15000)
+	expectDonationNotification(pool)
 	repoExpectCommit(pool)
 
 	requireRefund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{
@@ -816,6 +818,9 @@ func TestMonetizationRepository_CompleteSuccessfulPayment_SavedMethod(t *testing
 			}
 			if tt.purpose == models.PurposeDonation {
 				expectAuthorIncome(pool, repoTestOrderID, 15000)
+				if !tt.duplicate {
+					expectDonationNotification(pool)
+				}
 			}
 			repoExpectCommit(pool)
 			refund, err := repo.CompleteSuccessfulPayment(context.Background(), dto.PaymentToComplete{OrderID: repoTestOrderID, ProviderPaymentID: repoTestExternalID, ProviderStatus: "succeeded", ChargedAmountMinor: 15000, ChargedCurrency: "RUB", CompletedAt: repoTestTime, PaymentMethod: &info})
@@ -833,4 +838,16 @@ func TestMonetizationRepository_DonationRetryAfterSavingMethod(t *testing.T) {
 	require.NoError(t, validateExistingDonationOrder(order, req))
 	req.SavePaymentMethod = false
 	require.ErrorIs(t, validateExistingDonationOrder(order, req), models.ErrIdempotencyKeyReused)
+}
+
+func expectDonationNotification(pool pgxmock.PgxPoolIface) {
+	pool.ExpectQuery("SELECT author_id, is_anonymous, statement_timestamp").WithArgs(repoTestOrderID).
+		WillReturnRows(pgxmock.NewRows([]string{"author_id", "is_anonymous", "occurred_at"}).AddRow(repoTestAuthorID, false, repoTestTime))
+	pool.ExpectExec("INSERT INTO \"monetization_event_outbox\"").WithArgs(pgxmock.AnyArg(), "donation_received", repoTestTime.UTC(), pgxmock.AnyArg()).
+		WillReturnResult(pgxmock.NewResult("INSERT", 1))
+}
+
+func expectSubscriberNotificationFact(pool pgxmock.PgxPoolIface) {
+	pool.ExpectQuery("INSERT INTO subscriber_notification_fact").WithArgs(repoTestOrderID).
+		WillReturnRows(pgxmock.NewRows([]string{"reader_id", "author_id", "activation_processed_at"}))
 }

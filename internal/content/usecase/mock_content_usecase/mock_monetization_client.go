@@ -6,8 +6,10 @@ package mock_content_usecase
 
 import (
 	"context"
+	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -323,6 +325,86 @@ func (_c *MockMonetizationClient_RegisterAuthorPost_Call) Return(err error) *Moc
 }
 
 func (_c *MockMonetizationClient_RegisterAuthorPost_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, postID uuid.UUID) error) *MockMonetizationClient_RegisterAuthorPost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ResolvePublicationAudience provides a mock function for the type MockMonetizationClient
+func (_mock *MockMonetizationClient) ResolvePublicationAudience(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID) ([]publication.AudienceRecipient, error) {
+	ret := _mock.Called(context1, uUID, time1, uUID1)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ResolvePublicationAudience")
+	}
+
+	var r0 []publication.AudienceRecipient
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID) ([]publication.AudienceRecipient, error)); ok {
+		return returnFunc(context1, uUID, time1, uUID1)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID) []publication.AudienceRecipient); ok {
+		r0 = returnFunc(context1, uUID, time1, uUID1)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]publication.AudienceRecipient)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID) error); ok {
+		r1 = returnFunc(context1, uUID, time1, uUID1)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationClient_ResolvePublicationAudience_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolvePublicationAudience'
+type MockMonetizationClient_ResolvePublicationAudience_Call struct {
+	*mock.Call
+}
+
+// ResolvePublicationAudience is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+//   - time1 time.Time
+//   - uUID1 *uuid.UUID
+func (_e *MockMonetizationClient_Expecter) ResolvePublicationAudience(context1 any, uUID any, time1 any, uUID1 any) *MockMonetizationClient_ResolvePublicationAudience_Call {
+	return &MockMonetizationClient_ResolvePublicationAudience_Call{Call: _e.mock.On("ResolvePublicationAudience", context1, uUID, time1, uUID1)}
+}
+
+func (_c *MockMonetizationClient_ResolvePublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID)) *MockMonetizationClient_ResolvePublicationAudience_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationClient_ResolvePublicationAudience_Call) Return(audienceRecipients []publication.AudienceRecipient, err error) *MockMonetizationClient_ResolvePublicationAudience_Call {
+	_c.Call.Return(audienceRecipients, err)
+	return _c
+}
+
+func (_c *MockMonetizationClient_ResolvePublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID) ([]publication.AudienceRecipient, error)) *MockMonetizationClient_ResolvePublicationAudience_Call {
 	_c.Call.Return(run)
 	return _c
 }

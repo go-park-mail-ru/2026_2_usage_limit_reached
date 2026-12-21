@@ -35,6 +35,13 @@ var (
 		},
 	}
 
+	likesCursorCodec = cursor.Codec[dto.LikeCursor]{
+		Kind: "likes",
+		Valid: func(c *dto.LikeCursor) bool {
+			return c.Target.PostID != uuid.Nil && c.ID != uuid.Nil && !c.CreatedAt.IsZero()
+		},
+	}
+
 	PopularCommentsCursor = cursor.Codec[dto.PopularCommentsCursor]{
 		Kind: "popular_comments",
 		Valid: func(c *dto.PopularCommentsCursor) bool {

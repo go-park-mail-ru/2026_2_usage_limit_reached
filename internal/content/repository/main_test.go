@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
 	"github.com/google/uuid"
 	"github.com/pashagolub/pgxmock/v5"
 )
@@ -15,7 +16,12 @@ func newRepository(t *testing.T) (*Repository, pgxmock.PgxPoolIface) {
 	t.Helper()
 
 	pool := testutils.SetupPgxMock(t)
-	return &Repository{pool: pool, logger: testutils.SetupLogger()}, pool
+
+	return &Repository{
+		pool:   pool,
+		logger: testutils.SetupLogger(),
+		outbox: outbox.NewWriter(outboxTable),
+	}, pool
 }
 
 func previewRows(posts []*dto.PostPreview) *pgxmock.Rows {
@@ -174,7 +180,7 @@ func expectAvailablePost(pool pgxmock.PgxPoolIface, authorID uuid.UUID) {
 func expectLikeInserted(pool pgxmock.PgxPoolIface, authorID uuid.UUID) {
 	expectAvailablePost(pool, authorID)
 	pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).
-		WillReturnRows(pgxmock.NewRows(likeIDColumn).AddRow(postLikeID))
+		WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(postID, likeCreatedAt))
 }
 
 func expectLikesCount(pool pgxmock.PgxPoolIface, likes int64) {

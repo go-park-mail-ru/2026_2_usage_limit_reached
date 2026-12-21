@@ -281,6 +281,9 @@ components:
         body_preview:
           example: Первые 200 символов текста поста
           type: string
+        comments_count:
+          example: 3
+          type: integer
         cover_url:
           example: /api/attachments/00000000-0000-4000-8000-000000000301
           type: string

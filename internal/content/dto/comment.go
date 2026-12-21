@@ -29,20 +29,18 @@ type CommentResponse struct {
 }
 
 type TimedCommentsCursor struct {
-	PostID    uuid.UUID  `json:"post_id"`
-	ParentID  *uuid.UUID `json:"parent_id"`
-	Sort      string     `json:"sort"`
-	CreatedAt time.Time  `json:"created_at"`
-	ID        uuid.UUID  `json:"id"`
+	PostID    uuid.UUID `json:"post_id"`
+	Sort      string    `json:"sort"`
+	CreatedAt time.Time `json:"created_at"`
+	ID        uuid.UUID `json:"id"`
 }
 
 type PopularCommentsCursor struct {
-	PostID     uuid.UUID  `json:"post_id"`
-	ParentID   *uuid.UUID `json:"parent_id"`
-	Sort       string     `json:"sort"`
-	CreatedAt  time.Time  `json:"created_at"`
-	ID         uuid.UUID  `json:"id"`
-	LikesCount *int64     `json:"likes_count"`
+	PostID     uuid.UUID `json:"post_id"`
+	Sort       string    `json:"sort"`
+	CreatedAt  time.Time `json:"created_at"`
+	ID         uuid.UUID `json:"id"`
+	LikesCount *int64    `json:"likes_count"`
 }
 
 type CommentBranchCursor struct {

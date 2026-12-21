@@ -51,11 +51,11 @@ func loadCommentPage[C any](
 }
 
 func timedCursorScope(c *dto.TimedCommentsCursor) commentCursorScope {
-	return commentCursorScope{PostID: c.PostID, ParentID: c.ParentID, Sort: c.Sort}
+	return commentCursorScope{PostID: c.PostID, Sort: c.Sort}
 }
 
 func popularCursorScope(c *dto.PopularCommentsCursor) commentCursorScope {
-	return commentCursorScope{PostID: c.PostID, ParentID: c.ParentID, Sort: c.Sort}
+	return commentCursorScope{PostID: c.PostID, Sort: c.Sort}
 }
 
 func branchCursorScope(c *dto.CommentBranchCursor) commentCursorScope {

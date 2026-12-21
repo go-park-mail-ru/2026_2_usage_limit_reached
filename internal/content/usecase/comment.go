@@ -99,7 +99,7 @@ func (uc *ContentUsecase) getTimedComments(ctx context.Context, params dto.Comme
 	}
 
 	page := feed.Paginate(list.Items, params.Limit, func(row *models.CommentListItem) dto.TimedCommentsCursor {
-		return dto.TimedCommentsCursor{PostID: params.PostID, ParentID: params.ParentID, Sort: params.Sort, CreatedAt: row.CreatedAt, ID: row.ID}
+		return dto.TimedCommentsCursor{PostID: params.PostID, Sort: params.Sort, CreatedAt: row.CreatedAt, ID: row.ID}
 	})
 
 	items, err := uc.prepareCommentItems(ctx, page.Items, params.ViewerID)
@@ -133,7 +133,7 @@ func (uc *ContentUsecase) GetPopularComments(ctx context.Context, params dto.Com
 	}
 
 	page := feed.Paginate(list.Items, params.Limit, func(row *models.CommentListItem) dto.PopularCommentsCursor {
-		return dto.PopularCommentsCursor{PostID: params.PostID, ParentID: params.ParentID, Sort: params.Sort, CreatedAt: row.CreatedAt, ID: row.ID, LikesCount: &row.LikesCount}
+		return dto.PopularCommentsCursor{PostID: params.PostID, Sort: params.Sort, CreatedAt: row.CreatedAt, ID: row.ID, LikesCount: &row.LikesCount}
 	})
 
 	items, err := uc.prepareCommentItems(ctx, page.Items, params.ViewerID)

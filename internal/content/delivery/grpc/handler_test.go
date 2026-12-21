@@ -13,6 +13,7 @@ import (
 )
 
 type testContent struct {
+	ContentUsecase
 	viewer uuid.UUID
 	ids    []uuid.UUID
 }

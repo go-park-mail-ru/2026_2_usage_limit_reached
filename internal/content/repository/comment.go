@@ -382,15 +382,23 @@ func (r *Repository) GetCommentPostID(ctx context.Context, commentID uuid.UUID) 
 }
 
 func (r *Repository) LikeComment(ctx context.Context, commentID, postID, userID uuid.UUID, access models.CommentPostAccess) (int64, error) {
-	const lockComment = `
-		SELECT 1 FROM comments
-		WHERE id = $1 AND post_id = $2 AND deleted_at IS NULL FOR NO KEY UPDATE`
+	const (
+		lockComment = `
+			SELECT user_id FROM comments
+			WHERE id = $1 AND post_id = $2 AND deleted_at IS NULL FOR NO KEY UPDATE`
 
-	const insertLike = `
-		INSERT INTO comment_likes (comment_id, user_id)
-		VALUES ($1, $2) ON CONFLICT (comment_id, user_id) DO NOTHING`
+		insertLike = `
+			INSERT INTO comment_likes (comment_id, user_id, created_at)
+			VALUES ($1, $2, statement_timestamp())
+			ON CONFLICT (comment_id, user_id) DO NOTHING
+			RETURNING id, created_at`
 
-	const getCount = `SELECT likes_count FROM comments WHERE id = $1`
+		insertFact = `
+			INSERT INTO comment_like_notification_fact (comment_id, user_id, like_id)
+			VALUES ($1, $2, $3) ON CONFLICT (comment_id, user_id) DO NOTHING`
+
+		getCount = `SELECT likes_count FROM comments WHERE id = $1`
+	)
 
 	var count int64
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
@@ -398,14 +406,36 @@ func (r *Repository) LikeComment(ctx context.Context, commentID, postID, userID 
 			return err
 		}
 
-		var found int
-		err := tx.QueryRow(ctx, lockComment, commentID, postID).Scan(&found)
+		var authorID uuid.UUID
+		err := tx.QueryRow(ctx, lockComment, commentID, postID).Scan(&authorID)
 		if err != nil {
 			return mapCommentQueryError(err, "lock comment for reaction", models.ErrCommentNotFound)
 		}
 
-		if _, err := tx.Exec(ctx, insertLike, commentID, userID); err != nil {
+		var (
+			likeID     uuid.UUID
+			occurredAt time.Time
+		)
+		err = tx.QueryRow(ctx, insertLike, commentID, userID).Scan(&likeID, &occurredAt)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+		case err != nil:
 			return fmt.Errorf("insert comment like: %w", err)
+		case userID != authorID:
+			fact, err := tx.Exec(ctx, insertFact, commentID, userID, likeID)
+			if err != nil {
+				return fmt.Errorf("insert comment like notification fact: %w", err)
+			}
+
+			if fact.RowsAffected() == 1 {
+				payload := contentcontract.CommentLiked{
+					LikeID: likeID, PostID: postID, CommentID: commentID,
+					CommentAuthorID: authorID, LikerID: userID,
+				}
+				if err := r.enqueueLikeEvent(ctx, tx, occurredAt, payload); err != nil {
+					return err
+				}
+			}
 		}
 
 		if err := tx.QueryRow(ctx, getCount, commentID).Scan(&count); err != nil {
@@ -419,24 +449,42 @@ func (r *Repository) LikeComment(ctx context.Context, commentID, postID, userID 
 }
 
 func (r *Repository) DeleteCommentLike(ctx context.Context, commentID, userID uuid.UUID) (int64, error) {
-	const lockComment = `
-		SELECT 1 FROM comments
-		WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`
+	const (
+		lockComment = `
+			SELECT post_id, user_id FROM comments
+			WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`
 
-	const deleteLike = `DELETE FROM comment_likes WHERE comment_id = $1 AND user_id = $2`
+		deleteLike = `
+			WITH removed AS (
+				DELETE FROM comment_likes
+				WHERE comment_id = $1 AND user_id = $2
+				RETURNING id
+			)
+			SELECT removed.id, statement_timestamp()
+			FROM removed
+			JOIN comment_like_notification_fact f
+			  ON f.comment_id = $1 AND f.user_id = $2 AND f.like_id = removed.id`
 
-	const getCount = `SELECT likes_count FROM comments WHERE id = $1`
+		getCount = `SELECT likes_count FROM comments WHERE id = $1`
+	)
 
 	var count int64
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		var found int
-		err := tx.QueryRow(ctx, lockComment, commentID).Scan(&found)
+		payload := contentcontract.CommentUnliked{CommentID: commentID, LikerID: userID}
+		err := tx.QueryRow(ctx, lockComment, commentID).Scan(&payload.PostID, &payload.CommentAuthorID)
 		if err != nil {
 			return mapCommentQueryError(err, "lock comment for reaction", models.ErrCommentNotFound)
 		}
 
-		if _, err := tx.Exec(ctx, deleteLike, commentID, userID); err != nil {
+		likeID, occurredAt, err := deleteNotifiedLike(ctx, tx, deleteLike, commentID, userID)
+		if err != nil {
 			return fmt.Errorf("delete comment like: %w", err)
+		}
+		if likeID != uuid.Nil {
+			payload.LikeID = likeID
+			if err := r.enqueueLikeEvent(ctx, tx, occurredAt, payload); err != nil {
+				return err
+			}
 		}
 
 		if err := tx.QueryRow(ctx, getCount, commentID).Scan(&count); err != nil {

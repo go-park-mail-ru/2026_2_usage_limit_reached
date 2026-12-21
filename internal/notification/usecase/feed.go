@@ -7,6 +7,7 @@ import (
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	identitycontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
@@ -33,6 +34,7 @@ type IdentityClient interface {
 }
 
 type ContentClient interface {
+	GetPublicationAudience(context.Context, uuid.UUID) ([]publication.AudienceRecipient, error)
 	GetNotificationPosts(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]*contentcontract.NotificationPost, error)
 }
 
@@ -54,6 +56,10 @@ func (u *Usecase) MarkRead(ctx context.Context, recipientID, notificationID uuid
 		return nil, fmt.Errorf("mark notification read: %w", err)
 	}
 
+	if result.Changed && u.notifier != nil {
+		u.notifier.Notify(recipientID)
+	}
+
 	return &dto.ReadNotificationResponse{
 		ReadAt:      result.ReadAt,
 		UnreadCount: result.UnreadCount,
@@ -69,6 +75,10 @@ func (u *Usecase) MarkAllRead(ctx context.Context, recipientID uuid.UUID, catego
 	result, err := u.feed.MarkAllRead(ctx, recipientID, types)
 	if err != nil {
 		return nil, fmt.Errorf("mark notifications read: %w", err)
+	}
+
+	if result.MarkedCount > 0 && u.notifier != nil {
+		u.notifier.Notify(recipientID)
 	}
 
 	return &dto.ReadAllNotificationsResponse{
@@ -248,7 +258,7 @@ func (u *Usecase) enrichNotifications(ctx context.Context, recipient uuid.UUID, 
 			data = dto.PostLikedData{
 				PostID:     *item.PostID,
 				PostTitle:  title,
-				LikesCount: 1,
+				LikesCount: item.LikesCount,
 			}
 		case "comment_liked":
 			if item.PostID == nil || item.CommentID == nil {
@@ -259,7 +269,7 @@ func (u *Usecase) enrichNotifications(ctx context.Context, recipient uuid.UUID, 
 				PostID:     *item.PostID,
 				PostTitle:  title,
 				CommentID:  *item.CommentID,
-				LikesCount: 1,
+				LikesCount: item.LikesCount,
 			}
 		case "subscriber_joined":
 			if item.TierName == nil {

@@ -19,12 +19,20 @@ func decodeEvent(body []byte) (*dto.EventInput, error) {
 	var payload dto.EventPayload
 
 	switch message.Type {
+	case contentcontract.PostPublishedType:
+		payload = new(contentcontract.PostPublished)
 	case contentcontract.CommentCreatedType:
 		payload = new(contentcontract.CommentCreated)
 	case contentcontract.CommentRepliedType:
 		payload = new(contentcontract.CommentReplied)
 	case contentcontract.PostLikedType:
 		payload = new(contentcontract.PostLiked)
+	case contentcontract.CommentLikedType:
+		payload = new(contentcontract.CommentLiked)
+	case contentcontract.PostUnlikedType:
+		payload = new(contentcontract.PostUnliked)
+	case contentcontract.CommentUnlikedType:
+		payload = new(contentcontract.CommentUnliked)
 	case monetizationcontract.SubscriberJoinedType:
 		payload = new(monetizationcontract.SubscriberJoined)
 	case monetizationcontract.DonationReceivedType:

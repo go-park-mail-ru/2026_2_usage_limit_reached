@@ -2046,6 +2046,86 @@ func (_c *MockContentUsecase_LikePost_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// ListLikes provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) ListLikes(context1 context.Context, uUID *uuid.UUID, likeTarget dto.LikeTarget, likeCursor *dto.LikeCursor) (*dto.LikesPage, error) {
+	ret := _mock.Called(context1, uUID, likeTarget, likeCursor)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListLikes")
+	}
+
+	var r0 *dto.LikesPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.LikeTarget, *dto.LikeCursor) (*dto.LikesPage, error)); ok {
+		return returnFunc(context1, uUID, likeTarget, likeCursor)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.LikeTarget, *dto.LikeCursor) *dto.LikesPage); ok {
+		r0 = returnFunc(context1, uUID, likeTarget, likeCursor)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.LikesPage)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, dto.LikeTarget, *dto.LikeCursor) error); ok {
+		r1 = returnFunc(context1, uUID, likeTarget, likeCursor)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_ListLikes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListLikes'
+type MockContentUsecase_ListLikes_Call struct {
+	*mock.Call
+}
+
+// ListLikes is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID *uuid.UUID
+//   - likeTarget dto.LikeTarget
+//   - likeCursor *dto.LikeCursor
+func (_e *MockContentUsecase_Expecter) ListLikes(context1 any, uUID any, likeTarget any, likeCursor any) *MockContentUsecase_ListLikes_Call {
+	return &MockContentUsecase_ListLikes_Call{Call: _e.mock.On("ListLikes", context1, uUID, likeTarget, likeCursor)}
+}
+
+func (_c *MockContentUsecase_ListLikes_Call) Run(run func(context1 context.Context, uUID *uuid.UUID, likeTarget dto.LikeTarget, likeCursor *dto.LikeCursor)) *MockContentUsecase_ListLikes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		var arg2 dto.LikeTarget
+		if args[2] != nil {
+			arg2 = args[2].(dto.LikeTarget)
+		}
+		var arg3 *dto.LikeCursor
+		if args[3] != nil {
+			arg3 = args[3].(*dto.LikeCursor)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_ListLikes_Call) Return(likesPage *dto.LikesPage, err error) *MockContentUsecase_ListLikes_Call {
+	_c.Call.Return(likesPage, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_ListLikes_Call) RunAndReturn(run func(context1 context.Context, uUID *uuid.UUID, likeTarget dto.LikeTarget, likeCursor *dto.LikeCursor) (*dto.LikesPage, error)) *MockContentUsecase_ListLikes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // OpenAttachment provides a mock function for the type MockContentUsecase
 func (_mock *MockContentUsecase) OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error) {
 	ret := _mock.Called(ctx, userID, id, rng)

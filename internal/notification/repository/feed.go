@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
@@ -14,8 +15,8 @@ import (
 
 const (
 	listNotificationsQuery = `
-		SELECT n.id, n.type, n.created_at, n.read_at, e.actor_id, e.post_id,
-		       e.comment_id, e.tier_name, e.amount_minor, e.currency, e.is_anonymous
+		SELECT n.id, n.type, n.created_at, n.read_at, COALESCE(n.like_actor_id, e.actor_id), e.post_id,
+		       e.comment_id, e.tier_name, e.amount_minor, e.currency, e.is_anonymous, COALESCE(n.likes_count, 1)
 		FROM notification n
 		JOIN notification_event e ON e.event_id = n.event_id
 		WHERE n.recipient_id = $1
@@ -52,8 +53,15 @@ const (
 )
 
 func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest, types []string, limit int) ([]*dto.FeedItem, int64, error) {
-	var items []*dto.FeedItem
-	var count int64
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "list notifications"),
+		slog.String("recipient_id", req.RecipientID.String()),
+	)
+
+	var (
+		items []*dto.FeedItem
+		count int64
+	)
 
 	txOptions := pgx.TxOptions{
 		IsoLevel:   pgx.RepeatableRead,
@@ -110,6 +118,7 @@ func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest,
 				&item.AmountMinor,
 				&item.Currency,
 				&item.IsAnonymous,
+				&item.LikesCount,
 			)
 			if scanErr != nil {
 				return fmt.Errorf("scan notification: %w", scanErr)
@@ -132,10 +141,19 @@ func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest,
 }
 
 func (r *Repository) MarkRead(ctx context.Context, recipientID, notificationID uuid.UUID, types []string) (*models.MarkReadResult, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "mark notification read"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	result := &models.MarkReadResult{}
 	txOptions := pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
 	err := pgx.BeginTxFunc(ctx, r.pool, txOptions, func(tx pgx.Tx) error {
+		if err := lockFeed(ctx, tx, recipientID); err != nil {
+			return err
+		}
+
 		err := tx.QueryRow(
 			ctx,
 			markNotificationReadQuery,
@@ -165,6 +183,8 @@ func (r *Repository) MarkRead(ctx context.Context, recipientID, notificationID u
 			result.ReadAt = *readAt
 		} else if err != nil {
 			return fmt.Errorf("mark notification read: %w", err)
+		} else {
+			result.Changed = true
 		}
 
 		result.UnreadCount, err = countUnread(ctx, tx, recipientID, types)
@@ -178,10 +198,19 @@ func (r *Repository) MarkRead(ctx context.Context, recipientID, notificationID u
 }
 
 func (r *Repository) MarkAllRead(ctx context.Context, recipientID uuid.UUID, types []string) (*models.MarkAllReadResult, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "mark all notifications read"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	result := &models.MarkAllReadResult{}
 	txOptions := pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
 	err := pgx.BeginTxFunc(ctx, r.pool, txOptions, func(tx pgx.Tx) error {
+		if err := lockFeed(ctx, tx, recipientID); err != nil {
+			return err
+		}
+
 		tag, err := tx.Exec(ctx, markAllNotificationsReadQuery, recipientID, types)
 		if err != nil {
 			return fmt.Errorf("mark notifications read: %w", err)
@@ -209,5 +238,10 @@ func countUnread(ctx context.Context, db settingsQuerier, recipientID uuid.UUID,
 }
 
 func (r *Repository) CountUnread(ctx context.Context, recipientID uuid.UUID, types []string) (int64, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "count unread notifications"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	return countUnread(ctx, r.pool, recipientID, types)
 }

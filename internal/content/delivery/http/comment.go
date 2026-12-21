@@ -44,7 +44,7 @@ func (h *PostHandler) NewComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	postID, err := commentPathID(r, pathKeyID)
+	postID, err := pathUUID(r, pathKeyID)
 	if err != nil {
 		handleError(ctx, h.logger, w, action, fmt.Errorf("invalid post id: %w", err))
 		return
@@ -105,7 +105,7 @@ func (h *PostHandler) Comments(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} response.ErrorResponse "Проверка доступа временно недоступна"
 // @Router /posts/{id}/comments/{comment_id}/replies [get]
 func (h *PostHandler) CommentReplies(w http.ResponseWriter, r *http.Request) {
-	id, err := commentPathID(r, "comment_id")
+	id, err := pathUUID(r, "comment_id")
 	if err != nil {
 		handleError(r.Context(), h.logger, w, "list comment replies", err)
 		return
@@ -118,7 +118,7 @@ func (h *PostHandler) listComments(w http.ResponseWriter, r *http.Request, paren
 	const action = "list comments"
 
 	ctx := r.Context()
-	postID, err := commentPathID(r, pathKeyID)
+	postID, err := pathUUID(r, pathKeyID)
 	if err != nil {
 		handleError(ctx, h.logger, w, action, err)
 		return
@@ -162,7 +162,7 @@ func (h *PostHandler) listComments(w http.ResponseWriter, r *http.Request, paren
 	response.WriteJSON(w, http.StatusOK, resp)
 }
 
-func commentPathID(r *http.Request, key string) (uuid.UUID, error) {
+func pathUUID(r *http.Request, key string) (uuid.UUID, error) {
 	id, err := uuid.Parse(mux.Vars(r)[key])
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%s: %w: %w", key, validator.ErrValidation, err)
@@ -203,7 +203,7 @@ func (h *PostHandler) EditComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := commentPathID(r, pathKeyID)
+	id, err := pathUUID(r, pathKeyID)
 	if err != nil {
 		handleError(ctx, h.logger, w, action, err)
 		return
@@ -249,7 +249,7 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := commentPathID(r, pathKeyID)
+	id, err := pathUUID(r, pathKeyID)
 	if err != nil {
 		handleError(ctx, h.logger, w, action, err)
 		return
@@ -289,7 +289,7 @@ func (h *PostHandler) LikeComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := commentPathID(r, pathKeyID)
+	id, err := pathUUID(r, pathKeyID)
 	if err != nil {
 		handleError(ctx, h.logger, w, action, err)
 		return
@@ -332,7 +332,7 @@ func (h *PostHandler) UnlikeComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := commentPathID(r, pathKeyID)
+	id, err := pathUUID(r, pathKeyID)
 	if err != nil {
 		handleError(ctx, h.logger, w, action, err)
 		return
@@ -368,13 +368,13 @@ func (h *PostHandler) CommentContext(w http.ResponseWriter, r *http.Request) {
 	const action = "get comment context"
 
 	ctx := r.Context()
-	postID, err := commentPathID(r, pathKeyID)
+	postID, err := pathUUID(r, pathKeyID)
 	if err != nil {
 		handleError(ctx, h.logger, w, action, err)
 		return
 	}
 
-	commentID, err := commentPathID(r, "comment_id")
+	commentID, err := pathUUID(r, "comment_id")
 	if err != nil {
 		handleError(ctx, h.logger, w, action, err)
 		return

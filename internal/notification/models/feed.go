@@ -8,6 +8,7 @@ import (
 var ErrNotificationNotFound = errors.New("notification not found")
 
 type MarkReadResult struct {
+	Changed     bool
 	ReadAt      time.Time
 	UnreadCount int64
 }

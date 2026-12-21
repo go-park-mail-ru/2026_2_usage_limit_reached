@@ -7,6 +7,7 @@ import (
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	identitycontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/google/uuid"
@@ -39,6 +40,14 @@ func (c contextClients) GetNotificationPosts(context.Context, uuid.UUID, []uuid.
 	return c.posts, nil
 }
 
+func (testFeedClients) GetPublicationAudience(context.Context, uuid.UUID) ([]publication.AudienceRecipient, error) {
+	panic("unexpected publication audience request")
+}
+
+func (contextClients) GetPublicationAudience(context.Context, uuid.UUID) ([]publication.AudienceRecipient, error) {
+	panic("unexpected publication audience request")
+}
+
 func TestListNotificationsEnrichesComment(t *testing.T) {
 	actorID := uuid.New()
 	postID := uuid.New()
@@ -51,7 +60,7 @@ func TestListNotificationsEnrichesComment(t *testing.T) {
 		users: map[uuid.UUID]*identitycontract.UserInfo{actorID: {ID: actorID, Status: "active", Username: "anna"}},
 		posts: map[uuid.UUID]*contentcontract.NotificationPost{postID: {ID: postID, Title: "Post"}},
 	}
-	uc := New(nil, nil, store, clients, clients)
+	uc := New(nil, nil, store, clients, clients, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 	require.Equal(t, "anna", page.Items[0].Actor.Username)
@@ -82,7 +91,7 @@ func TestListNotificationsEnrichesPostPublished(t *testing.T) {
 			postID: {ID: postID, Title: "Post", Locked: true, RequiredTierName: &tierName},
 		},
 	}
-	uc := New(nil, nil, store, clients, clients)
+	uc := New(nil, nil, store, clients, clients, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 
@@ -110,8 +119,8 @@ func TestListNotificationsEnrichesContractTypes(t *testing.T) {
 	amountMinor := int64(15000)
 	currency := "RUB"
 	store := &testFeedRepository{items: []*dto.FeedItem{
-		{ID: uuid.New(), Type: "post_liked", CreatedAt: time.Now(), PostID: &postID},
-		{ID: uuid.New(), Type: "comment_liked", CreatedAt: time.Now(), PostID: &postID, CommentID: &commentID},
+		{ID: uuid.New(), LikesCount: 1, Type: "post_liked", CreatedAt: time.Now(), PostID: &postID},
+		{ID: uuid.New(), LikesCount: 1, Type: "comment_liked", CreatedAt: time.Now(), PostID: &postID, CommentID: &commentID},
 		{ID: uuid.New(), Type: "subscriber_joined", CreatedAt: time.Now(), TierName: &tierName},
 		{
 			ID: uuid.New(), Type: "donation_received", CreatedAt: time.Now(),
@@ -121,7 +130,7 @@ func TestListNotificationsEnrichesContractTypes(t *testing.T) {
 	clients := contextClients{
 		posts: map[uuid.UUID]*contentcontract.NotificationPost{postID: {ID: postID, Title: "Post"}},
 	}
-	uc := New(nil, nil, store, clients, clients)
+	uc := New(nil, nil, store, clients, clients, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 
@@ -157,7 +166,7 @@ func TestListNotificationsRejectsIncompleteTypeData(t *testing.T) {
 		},
 		{
 			name: "comment_liked without comment id",
-			item: &dto.FeedItem{ID: uuid.New(), Type: "comment_liked", CreatedAt: time.Now(), PostID: new(uuid.UUID)},
+			item: &dto.FeedItem{ID: uuid.New(), LikesCount: 1, Type: "comment_liked", CreatedAt: time.Now(), PostID: new(uuid.UUID)},
 		},
 		{
 			name: "subscriber_joined without tier name",
@@ -176,7 +185,7 @@ func TestListNotificationsRejectsIncompleteTypeData(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &testFeedRepository{items: []*dto.FeedItem{tt.item}}
-			uc := New(nil, nil, store, testFeedClients{}, testFeedClients{})
+			uc := New(nil, nil, store, testFeedClients{}, testFeedClients{}, nil, nil)
 			_, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 			require.Error(t, err)
 		})
@@ -213,7 +222,7 @@ func TestListNotificationsPaginationAndFilters(t *testing.T) {
 	for i := 0; i < 21; i++ {
 		store.items = append(store.items, &dto.FeedItem{ID: uuid.New(), Type: "comment_created", PostID: &postID, CommentID: &commentID, CreatedAt: time.Now()})
 	}
-	uc := New(nil, nil, store, testFeedClients{}, testFeedClients{})
+	uc := New(nil, nil, store, testFeedClients{}, testFeedClients{}, nil, nil)
 	req := dto.FeedRequest{RecipientID: uuid.New(), Status: "unread", Category: "comments"}
 	page, err := uc.ListNotifications(t.Context(), req)
 	require.NoError(t, err)
@@ -229,7 +238,7 @@ func TestListNotificationsPaginationAndFilters(t *testing.T) {
 
 func TestListNotificationsRejectsDifferentCursorScope(t *testing.T) {
 	store := &testFeedRepository{}
-	uc := New(nil, nil, store, nil, nil)
+	uc := New(nil, nil, store, nil, nil, nil, nil)
 	req := dto.FeedRequest{
 		RecipientID: uuid.New(),
 		Status:      "all",
@@ -248,7 +257,7 @@ func TestListNotificationsRejectsDifferentCursorScope(t *testing.T) {
 }
 
 func TestListNotificationsEmpty(t *testing.T) {
-	uc := New(nil, nil, &testFeedRepository{}, nil, nil)
+	uc := New(nil, nil, &testFeedRepository{}, nil, nil, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 	require.NotNil(t, page.Items)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
@@ -20,6 +21,10 @@ type testTx struct {
 	notificationWrites int
 }
 
+func (tx *testTx) InsertPublication(context.Context, models.NotificationEvent, []publication.AudienceRecipient) ([]uuid.UUID, error) {
+	panic("unexpected publication")
+}
+
 func (tx *testTx) InsertEventIfNew(context.Context, models.NotificationEvent) (bool, error) {
 	return tx.inserted, nil
 }
@@ -27,6 +32,16 @@ func (tx *testTx) InsertEventIfNew(context.Context, models.NotificationEvent) (b
 func (tx *testTx) GetSettings(context.Context, uuid.UUID) (*models.Settings, error) {
 	tx.settingsReads++
 	return &tx.settings, nil
+}
+
+func (tx *testTx) LockFeed(context.Context, uuid.UUID) error { return nil }
+
+func (tx *testTx) ApplyLike(context.Context, models.NotificationEvent, models.LikeContribution, bool) (bool, error) {
+	panic("unexpected grouped like")
+}
+
+func (tx *testTx) RemoveLike(context.Context, models.LikeContribution) (bool, error) {
+	panic("unexpected unlike")
 }
 
 func (tx *testTx) InsertNotification(context.Context, models.NotificationEvent) error {
@@ -74,7 +89,7 @@ func TestProcessEventNotificationDecision(t *testing.T) {
 				payload.CommentAuthorID = owner
 			}
 			copyInput.Payload = payload
-			err := New(testTransactor{tx}, nil, nil, nil, nil).ProcessEvent(t.Context(), &copyInput)
+			err := New(testTransactor{tx}, nil, nil, nil, nil, nil, nil).ProcessEvent(t.Context(), &copyInput)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantReads, tx.settingsReads)
 			require.Equal(t, tt.wantWrites, tx.notificationWrites)

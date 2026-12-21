@@ -9,6 +9,7 @@ package contentpb
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -185,12 +186,220 @@ func (x *GetNotificationPostsResponse) GetPosts() []*NotificationPost {
 	return nil
 }
 
+type GetPublicationAudienceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	Cursor        string                 `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPublicationAudienceRequest) Reset() {
+	*x = GetPublicationAudienceRequest{}
+	mi := &file_content_v1_content_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPublicationAudienceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPublicationAudienceRequest) ProtoMessage() {}
+
+func (x *GetPublicationAudienceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_v1_content_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPublicationAudienceRequest.ProtoReflect.Descriptor instead.
+func (*GetPublicationAudienceRequest) Descriptor() ([]byte, []int) {
+	return file_content_v1_content_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetPublicationAudienceRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *GetPublicationAudienceRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *GetPublicationAudienceRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type PublicationRecipient struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RecipientId   string                 `protobuf:"bytes,1,opt,name=recipient_id,json=recipientId,proto3" json:"recipient_id,omitempty"`
+	Accessible    bool                   `protobuf:"varint,2,opt,name=accessible,proto3" json:"accessible,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicationRecipient) Reset() {
+	*x = PublicationRecipient{}
+	mi := &file_content_v1_content_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicationRecipient) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicationRecipient) ProtoMessage() {}
+
+func (x *PublicationRecipient) ProtoReflect() protoreflect.Message {
+	mi := &file_content_v1_content_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicationRecipient.ProtoReflect.Descriptor instead.
+func (*PublicationRecipient) Descriptor() ([]byte, []int) {
+	return file_content_v1_content_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PublicationRecipient) GetRecipientId() string {
+	if x != nil {
+		return x.RecipientId
+	}
+	return ""
+}
+
+func (x *PublicationRecipient) GetAccessible() bool {
+	if x != nil {
+		return x.Accessible
+	}
+	return false
+}
+
+type GetPublicationAudienceResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Recipients    []*PublicationRecipient `protobuf:"bytes,1,rep,name=recipients,proto3" json:"recipients,omitempty"`
+	NextCursor    string                  `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPublicationAudienceResponse) Reset() {
+	*x = GetPublicationAudienceResponse{}
+	mi := &file_content_v1_content_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPublicationAudienceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPublicationAudienceResponse) ProtoMessage() {}
+
+func (x *GetPublicationAudienceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_v1_content_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPublicationAudienceResponse.ProtoReflect.Descriptor instead.
+func (*GetPublicationAudienceResponse) Descriptor() ([]byte, []int) {
+	return file_content_v1_content_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetPublicationAudienceResponse) GetRecipients() []*PublicationRecipient {
+	if x != nil {
+		return x.Recipients
+	}
+	return nil
+}
+
+func (x *GetPublicationAudienceResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
+}
+
+type CompletePublicationAudienceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompletePublicationAudienceRequest) Reset() {
+	*x = CompletePublicationAudienceRequest{}
+	mi := &file_content_v1_content_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompletePublicationAudienceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompletePublicationAudienceRequest) ProtoMessage() {}
+
+func (x *CompletePublicationAudienceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_v1_content_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompletePublicationAudienceRequest.ProtoReflect.Descriptor instead.
+func (*CompletePublicationAudienceRequest) Descriptor() ([]byte, []int) {
+	return file_content_v1_content_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CompletePublicationAudienceRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
 var File_content_v1_content_proto protoreflect.FileDescriptor
 
 const file_content_v1_content_proto_rawDesc = "" +
 	"\n" +
 	"\x18content/v1/content.proto\x12\n" +
-	"content.v1\"U\n" +
+	"content.v1\x1a\x1bgoogle/protobuf/empty.proto\"U\n" +
 	"\x1bGetNotificationPostsRequest\x12\x1b\n" +
 	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12\x19\n" +
 	"\bpost_ids\x18\x02 \x03(\tR\apostIds\"\x9a\x01\n" +
@@ -201,8 +410,27 @@ const file_content_v1_content_proto_rawDesc = "" +
 	"\x12required_tier_name\x18\x04 \x01(\tH\x00R\x10requiredTierName\x88\x01\x01B\x15\n" +
 	"\x13_required_tier_name\"R\n" +
 	"\x1cGetNotificationPostsResponse\x122\n" +
-	"\x05posts\x18\x01 \x03(\v2\x1c.content.v1.NotificationPostR\x05posts2{\n" +
-	"\x0eContentService\x12i\n" +
+	"\x05posts\x18\x01 \x03(\v2\x1c.content.v1.NotificationPostR\x05posts\"h\n" +
+	"\x1dGetPublicationAudienceRequest\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"Y\n" +
+	"\x14PublicationRecipient\x12!\n" +
+	"\frecipient_id\x18\x01 \x01(\tR\vrecipientId\x12\x1e\n" +
+	"\n" +
+	"accessible\x18\x02 \x01(\bR\n" +
+	"accessible\"\x83\x01\n" +
+	"\x1eGetPublicationAudienceResponse\x12@\n" +
+	"\n" +
+	"recipients\x18\x01 \x03(\v2 .content.v1.PublicationRecipientR\n" +
+	"recipients\x12\x1f\n" +
+	"\vnext_cursor\x18\x02 \x01(\tR\n" +
+	"nextCursor\"?\n" +
+	"\"CompletePublicationAudienceRequest\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId2\xd3\x02\n" +
+	"\x0eContentService\x12o\n" +
+	"\x16GetPublicationAudience\x12).content.v1.GetPublicationAudienceRequest\x1a*.content.v1.GetPublicationAudienceResponse\x12e\n" +
+	"\x1bCompletePublicationAudience\x12..content.v1.CompletePublicationAudienceRequest\x1a\x16.google.protobuf.Empty\x12i\n" +
 	"\x14GetNotificationPosts\x12'.content.v1.GetNotificationPostsRequest\x1a(.content.v1.GetNotificationPostsResponseBVZTgithub.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/content/v1;contentpbb\x06proto3"
 
 var (
@@ -217,21 +445,31 @@ func file_content_v1_content_proto_rawDescGZIP() []byte {
 	return file_content_v1_content_proto_rawDescData
 }
 
-var file_content_v1_content_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_content_v1_content_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_content_v1_content_proto_goTypes = []any{
-	(*GetNotificationPostsRequest)(nil),  // 0: content.v1.GetNotificationPostsRequest
-	(*NotificationPost)(nil),             // 1: content.v1.NotificationPost
-	(*GetNotificationPostsResponse)(nil), // 2: content.v1.GetNotificationPostsResponse
+	(*GetNotificationPostsRequest)(nil),        // 0: content.v1.GetNotificationPostsRequest
+	(*NotificationPost)(nil),                   // 1: content.v1.NotificationPost
+	(*GetNotificationPostsResponse)(nil),       // 2: content.v1.GetNotificationPostsResponse
+	(*GetPublicationAudienceRequest)(nil),      // 3: content.v1.GetPublicationAudienceRequest
+	(*PublicationRecipient)(nil),               // 4: content.v1.PublicationRecipient
+	(*GetPublicationAudienceResponse)(nil),     // 5: content.v1.GetPublicationAudienceResponse
+	(*CompletePublicationAudienceRequest)(nil), // 6: content.v1.CompletePublicationAudienceRequest
+	(*emptypb.Empty)(nil),                      // 7: google.protobuf.Empty
 }
 var file_content_v1_content_proto_depIdxs = []int32{
 	1, // 0: content.v1.GetNotificationPostsResponse.posts:type_name -> content.v1.NotificationPost
-	0, // 1: content.v1.ContentService.GetNotificationPosts:input_type -> content.v1.GetNotificationPostsRequest
-	2, // 2: content.v1.ContentService.GetNotificationPosts:output_type -> content.v1.GetNotificationPostsResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 1: content.v1.GetPublicationAudienceResponse.recipients:type_name -> content.v1.PublicationRecipient
+	3, // 2: content.v1.ContentService.GetPublicationAudience:input_type -> content.v1.GetPublicationAudienceRequest
+	6, // 3: content.v1.ContentService.CompletePublicationAudience:input_type -> content.v1.CompletePublicationAudienceRequest
+	0, // 4: content.v1.ContentService.GetNotificationPosts:input_type -> content.v1.GetNotificationPostsRequest
+	5, // 5: content.v1.ContentService.GetPublicationAudience:output_type -> content.v1.GetPublicationAudienceResponse
+	7, // 6: content.v1.ContentService.CompletePublicationAudience:output_type -> google.protobuf.Empty
+	2, // 7: content.v1.ContentService.GetNotificationPosts:output_type -> content.v1.GetNotificationPostsResponse
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_content_v1_content_proto_init() }
@@ -246,7 +484,7 @@ func file_content_v1_content_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_content_v1_content_proto_rawDesc), len(file_content_v1_content_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

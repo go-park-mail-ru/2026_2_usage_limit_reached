@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	contentpb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/content/v1"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -12,6 +13,8 @@ import (
 )
 
 type ContentUsecase interface {
+	GetPublicationAudience(context.Context, uuid.UUID, *uuid.UUID, int) ([]publication.AudienceRecipient, *uuid.UUID, error)
+	CompletePublicationAudience(context.Context, uuid.UUID) error
 	GetNotificationPosts(context.Context, uuid.UUID, []uuid.UUID) ([]*dto.NotificationPost, error)
 }
 

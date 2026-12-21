@@ -50,7 +50,7 @@ func settingsRouter(t *testing.T, store *settingsStore) (*mux.Router, string) {
 	manager := csrf.NewManager(csrf.CSRFConfig{Secret: strings.Repeat("s", 32), ContextTTL: 1})
 	token, err := manager.Token(csrf.AuthBinding("test-session"))
 	require.NoError(t, err)
-	uc := usecase.New(eventTransactor{}, store, nil, nil, nil)
+	uc := usecase.New(eventTransactor{}, store, nil, nil, nil, nil, nil)
 	router := mux.NewRouter()
 	private := router.NewRoute().Subrouter()
 	private.Use(middleware.AuthMiddleware(tokenVerifier{id: uuid.New()}), middleware.CSRFMiddleware(manager))

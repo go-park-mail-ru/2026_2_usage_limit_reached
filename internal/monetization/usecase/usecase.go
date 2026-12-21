@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
+
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
@@ -26,6 +29,8 @@ type IdentityClient interface {
 }
 
 type MonetizationRepository interface {
+	ResolvePublicationAudience(context.Context, uuid.UUID, time.Time, *uuid.UUID) ([]publication.AudienceRecipient, error)
+
 	UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error
 	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
 	GetSubscriptionAuthorByPayment(ctx context.Context, orderID uuid.UUID) (uuid.UUID, error)

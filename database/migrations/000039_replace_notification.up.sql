@@ -22,5 +22,6 @@ CREATE INDEX notification_recipient_unread_idx
 CREATE TABLE post_like_notification_fact (
     post_id UUID NOT NULL REFERENCES post (id) ON DELETE CASCADE,
     user_id UUID NOT NULL,
+    like_id UUID,
     PRIMARY KEY (post_id, user_id)
 );

@@ -11,6 +11,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -19,13 +20,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ContentService_GetNotificationPosts_FullMethodName = "/content.v1.ContentService/GetNotificationPosts"
+	ContentService_GetPublicationAudience_FullMethodName      = "/content.v1.ContentService/GetPublicationAudience"
+	ContentService_CompletePublicationAudience_FullMethodName = "/content.v1.ContentService/CompletePublicationAudience"
+	ContentService_GetNotificationPosts_FullMethodName        = "/content.v1.ContentService/GetNotificationPosts"
 )
 
 // ContentServiceClient is the client API for ContentService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ContentServiceClient interface {
+	GetPublicationAudience(ctx context.Context, in *GetPublicationAudienceRequest, opts ...grpc.CallOption) (*GetPublicationAudienceResponse, error)
+	CompletePublicationAudience(ctx context.Context, in *CompletePublicationAudienceRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	GetNotificationPosts(ctx context.Context, in *GetNotificationPostsRequest, opts ...grpc.CallOption) (*GetNotificationPostsResponse, error)
 }
 
@@ -35,6 +40,26 @@ type contentServiceClient struct {
 
 func NewContentServiceClient(cc grpc.ClientConnInterface) ContentServiceClient {
 	return &contentServiceClient{cc}
+}
+
+func (c *contentServiceClient) GetPublicationAudience(ctx context.Context, in *GetPublicationAudienceRequest, opts ...grpc.CallOption) (*GetPublicationAudienceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPublicationAudienceResponse)
+	err := c.cc.Invoke(ctx, ContentService_GetPublicationAudience_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *contentServiceClient) CompletePublicationAudience(ctx context.Context, in *CompletePublicationAudienceRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, ContentService_CompletePublicationAudience_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *contentServiceClient) GetNotificationPosts(ctx context.Context, in *GetNotificationPostsRequest, opts ...grpc.CallOption) (*GetNotificationPostsResponse, error) {
@@ -51,6 +76,8 @@ func (c *contentServiceClient) GetNotificationPosts(ctx context.Context, in *Get
 // All implementations must embed UnimplementedContentServiceServer
 // for forward compatibility.
 type ContentServiceServer interface {
+	GetPublicationAudience(context.Context, *GetPublicationAudienceRequest) (*GetPublicationAudienceResponse, error)
+	CompletePublicationAudience(context.Context, *CompletePublicationAudienceRequest) (*emptypb.Empty, error)
 	GetNotificationPosts(context.Context, *GetNotificationPostsRequest) (*GetNotificationPostsResponse, error)
 	mustEmbedUnimplementedContentServiceServer()
 }
@@ -62,6 +89,12 @@ type ContentServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedContentServiceServer struct{}
 
+func (UnimplementedContentServiceServer) GetPublicationAudience(context.Context, *GetPublicationAudienceRequest) (*GetPublicationAudienceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPublicationAudience not implemented")
+}
+func (UnimplementedContentServiceServer) CompletePublicationAudience(context.Context, *CompletePublicationAudienceRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompletePublicationAudience not implemented")
+}
 func (UnimplementedContentServiceServer) GetNotificationPosts(context.Context, *GetNotificationPostsRequest) (*GetNotificationPostsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetNotificationPosts not implemented")
 }
@@ -84,6 +117,42 @@ func RegisterContentServiceServer(s grpc.ServiceRegistrar, srv ContentServiceSer
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&ContentService_ServiceDesc, srv)
+}
+
+func _ContentService_GetPublicationAudience_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPublicationAudienceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContentServiceServer).GetPublicationAudience(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContentService_GetPublicationAudience_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContentServiceServer).GetPublicationAudience(ctx, req.(*GetPublicationAudienceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ContentService_CompletePublicationAudience_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompletePublicationAudienceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ContentServiceServer).CompletePublicationAudience(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ContentService_CompletePublicationAudience_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ContentServiceServer).CompletePublicationAudience(ctx, req.(*CompletePublicationAudienceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _ContentService_GetNotificationPosts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -111,6 +180,14 @@ var ContentService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "content.v1.ContentService",
 	HandlerType: (*ContentServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "GetPublicationAudience",
+			Handler:    _ContentService_GetPublicationAudience_Handler,
+		},
+		{
+			MethodName: "CompletePublicationAudience",
+			Handler:    _ContentService_CompletePublicationAudience_Handler,
+		},
 		{
 			MethodName: "GetNotificationPosts",
 			Handler:    _ContentService_GetNotificationPosts_Handler,

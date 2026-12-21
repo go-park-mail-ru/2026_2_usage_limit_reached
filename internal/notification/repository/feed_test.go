@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"os"
 	"sync"
 	"testing"
@@ -19,7 +21,7 @@ import (
 
 func TestListNotificationsUsesOneSnapshot(t *testing.T) {
 	pool := testutils.SetupPgxMock(t)
-	repo := &Repository{pool: pool}
+	repo := &Repository{pool: pool, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	owner := uuid.New()
 	types := []string{"comment_created", "comment_replied"}
 
@@ -90,7 +92,7 @@ func TestMarkReadConcurrentPostgres(t *testing.T) {
 		id UUID PRIMARY KEY, recipient_id UUID NOT NULL, type TEXT NOT NULL, read_at TIMESTAMPTZ
 	)`)
 	require.NoError(t, err)
-	repo := &Repository{pool: pool}
+	repo := &Repository{pool: pool, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 
 	for i := 0; i < 20; i++ {
 		owner := uuid.New()

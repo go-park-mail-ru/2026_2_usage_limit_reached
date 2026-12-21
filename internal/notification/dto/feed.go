@@ -33,6 +33,7 @@ type FeedItem struct {
 	AmountMinor *int64
 	Currency    *string
 	IsAnonymous bool
+	LikesCount  int
 }
 
 type FeedPage struct {

@@ -40,8 +40,8 @@ var (
 	deletePostAccessStagesQuery = testutils.SQLInOrder("DELETE FROM post_access_stage WHERE post_id = $1")
 	postVersionQuery            = testutils.SQLInOrder("SELECT author_id, updated_at FROM post WHERE id = $1")
 	deletePostQuery             = testutils.SQLInOrder("UPDATE post SET status = 'archived' WHERE id = $1 AND author_id = $2")
-	availablePostQuery          = testutils.SQLInOrder("SELECT p.author_id", "LEFT JOIN post_access pa", "active_stage", "WHERE p.id = $2", "AND p.status = 'published'", "p.publication_ends_at IS NULL", "ANY($3::uuid[])", "FOR KEY SHARE OF p")
-	insertLikeQuery             = testutils.SQLInOrder("INSERT INTO post_like (post_id, user_id)", "ON CONFLICT (post_id, user_id) DO NOTHING", "RETURNING created_at")
+	availablePostQuery          = testutils.SQLInOrder("SELECT p.author_id", "LEFT JOIN post_access pa", "active_stage", "WHERE p.id = $2", "AND p.status = 'published'", "p.publication_ends_at IS NULL", "ANY($3::uuid[])", "FOR NO KEY UPDATE OF p")
+	insertLikeQuery             = testutils.SQLInOrder("INSERT INTO post_like (post_id, user_id, created_at)", "ON CONFLICT (post_id, user_id) DO NOTHING", "RETURNING id, created_at")
 	insertNotifyQuery           = testutils.SQLInOrder(`INSERT INTO "content_event_outbox"`)
 	likesCountQuery             = testutils.SQLInOrder("SELECT likes_count FROM post WHERE id = $1")
 	deleteLikeQuery             = testutils.SQLInOrder("DELETE FROM post_like WHERE post_id = $1 AND user_id = $2")
@@ -50,7 +50,7 @@ var (
 	previewColumns      = []string{"id", "author_id", "title", "body_preview", "published_at", "likes_count", "locked", "liked_by_me", "cover_media_id"}
 	postVersionColumns  = []string{"author_id", "updated_at"}
 	authorIDColumn      = []string{"author_id"}
-	likeCreatedAtColumn = []string{"created_at"}
+	likeCreatedAtColumn = []string{"id", "created_at"}
 	likesCountColumn    = []string{"likes_count"}
 	createdPostIDColumn = []string{"id"}
 	mediaIDColumn       = []string{"id"}
@@ -876,7 +876,7 @@ func TestRepository_LikePost_Success(t *testing.T) {
 			name: "new like notifies author",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				expectLikeInserted(pool, postAuthorID)
-				pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
+				pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID, postID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
 				pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_liked", likeCreatedAt, pgxmock.AnyArg()).
 					WillReturnResult(pgxmock.NewResult("INSERT", 1))
 			},
@@ -919,8 +919,8 @@ func TestRepository_LikePost_WithAccessibleTier(t *testing.T) {
 	pool.ExpectQuery(availablePostQuery).WithArgs(&postUserID, postID, []uuid.UUID{tierID}).
 		WillReturnRows(pgxmock.NewRows(authorIDColumn).AddRow(postAuthorID))
 	pool.ExpectQuery(insertLikeQuery).WithArgs(postID, &postUserID).
-		WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(likeCreatedAt))
-	pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
+		WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(postID, likeCreatedAt))
+	pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID, postID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_liked", likeCreatedAt, pgxmock.AnyArg()).
 		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	pool.ExpectQuery(likesCountQuery).WithArgs(postID).
@@ -969,7 +969,7 @@ func TestRepository_LikePost_Errors(t *testing.T) {
 			name: "notification storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
 				expectLikeInserted(pool, postAuthorID)
-				pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
+				pool.ExpectExec("INSERT INTO post_like_notification_fact").WithArgs(postID, &postUserID, postID).WillReturnResult(pgxmock.NewResult("INSERT", 1))
 				pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_liked", likeCreatedAt, pgxmock.AnyArg()).WillReturnError(errTechnical)
 			},
 			wantErr: errTechnical,
@@ -1011,6 +1011,12 @@ func TestRepository_LikePost_BeginFailure(t *testing.T) {
 	require.ErrorIs(t, err, errTechnical)
 }
 
+const lockUnlikePostQuery = `SELECT author_id FROM post WHERE id = \$1 FOR NO KEY UPDATE`
+
+func expectUnlikePostLock(pool pgxmock.PgxPoolIface) {
+	pool.ExpectQuery(lockUnlikePostQuery).WithArgs(postID).WillReturnRows(pgxmock.NewRows(authorIDColumn).AddRow(postAuthorID))
+}
+
 func TestRepository_DeletePostLike(t *testing.T) {
 	t.Parallel()
 
@@ -1023,7 +1029,9 @@ func TestRepository_DeletePostLike(t *testing.T) {
 		{
 			name: "existing like is removed",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("DELETE", 1))
+				expectUnlikePostLock(pool)
+				pool.ExpectQuery(deleteLikeQuery).WithArgs(postID, postUserID).WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(postID, likeCreatedAt))
+				pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_unliked", likeCreatedAt, pgxmock.AnyArg()).WillReturnResult(pgxmock.NewResult("INSERT", 1))
 				expectLikesCount(pool, 12)
 			},
 			wantLikes: 12,
@@ -1031,7 +1039,8 @@ func TestRepository_DeletePostLike(t *testing.T) {
 		{
 			name: "missing like is idempotent",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("DELETE", 0))
+				expectUnlikePostLock(pool)
+				pool.ExpectQuery(deleteLikeQuery).WithArgs(postID, postUserID).WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn))
 				expectLikesCount(pool, 12)
 			},
 			wantLikes: 12,
@@ -1039,22 +1048,24 @@ func TestRepository_DeletePostLike(t *testing.T) {
 		{
 			name: "unknown post",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("DELETE", 0))
-				pool.ExpectQuery(likesCountQuery).WithArgs(postID).WillReturnRows(pgxmock.NewRows(likesCountColumn))
+				pool.ExpectQuery(lockUnlikePostQuery).WithArgs(postID).WillReturnRows(pgxmock.NewRows(authorIDColumn))
 			},
 			wantErr: models.ErrPostNotFound,
 		},
 		{
 			name: "delete storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnError(errTechnical)
+				expectUnlikePostLock(pool)
+				pool.ExpectQuery(deleteLikeQuery).WithArgs(postID, postUserID).WillReturnError(errTechnical)
 			},
 			wantErr: errTechnical,
 		},
 		{
 			name: "likes count storage failure",
 			expect: func(pool pgxmock.PgxPoolIface) {
-				pool.ExpectExec(deleteLikeQuery).WithArgs(postID, &postUserID).WillReturnResult(pgxmock.NewResult("DELETE", 1))
+				expectUnlikePostLock(pool)
+				pool.ExpectQuery(deleteLikeQuery).WithArgs(postID, postUserID).WillReturnRows(pgxmock.NewRows(likeCreatedAtColumn).AddRow(postID, likeCreatedAt))
+				pool.ExpectExec(insertNotifyQuery).WithArgs(pgxmock.AnyArg(), "post_unliked", likeCreatedAt, pgxmock.AnyArg()).WillReturnResult(pgxmock.NewResult("INSERT", 1))
 				pool.ExpectQuery(likesCountQuery).WithArgs(postID).WillReturnError(errTechnical)
 			},
 			wantErr: errTechnical,
@@ -1065,7 +1076,13 @@ func TestRepository_DeletePostLike(t *testing.T) {
 			t.Parallel()
 
 			repo, pool := newRepository(t)
+			pool.ExpectBeginTx(likeTxOptions)
 			tt.expect(pool)
+			if tt.wantErr == nil {
+				testutils.ExpectTxCommitted(pool)
+			} else {
+				testutils.ExpectTxRolledBack(pool)
+			}
 
 			got, err := repo.DeletePostLike(context.Background(), &postUserID, postID)
 

@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"testing"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
@@ -26,7 +28,7 @@ func TestSettingsRepositoryDefaultAndFullRow(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pool := testutils.SetupPgxMock(t)
-			repo := &Repository{pool: pool}
+			repo := &Repository{pool: pool, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 			pool.ExpectQuery(`SELECT new_posts_enabled`).WithArgs(recipient).WillReturnRows(tc.rows)
 			got, err := repo.GetSettings(context.Background(), recipient)
 			require.NoError(t, err)
@@ -38,7 +40,7 @@ func TestSettingsRepositoryDefaultAndFullRow(t *testing.T) {
 
 func TestSettingsRepositorySavePreservesDisabledNestedValues(t *testing.T) {
 	pool := testutils.SetupPgxMock(t)
-	repo := &Repository{pool: pool}
+	repo := &Repository{pool: pool, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	recipient := uuid.New()
 	settings := models.DefaultSettings()
 	settings.CommentsEnabled = false

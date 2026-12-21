@@ -28,23 +28,23 @@ const insertLikeContribution = `
 	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 	ON CONFLICT (target_type, like_id) DO NOTHING`
 
-func (r eventTx) ApplyLike(ctx context.Context, event models.NotificationEvent, like models.LikeContribution, enabled bool) error {
+func (r eventTx) ApplyLike(ctx context.Context, event models.NotificationEvent, like models.LikeContribution, enabled bool) (bool, error) {
 	tag, err := r.tx.Exec(ctx, insertLikeContribution, like.TargetType(), like.LikeID, like.RecipientID,
 		like.ActorID, like.PostID, like.CommentID, event.OccurredAt, "ignored")
 	if err != nil {
-		return fmt.Errorf("register like contribution: %w", err)
+		return false, fmt.Errorf("register like contribution: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
 		_, err := r.likeGroup(ctx, like)
-		return err
+		return false, err
 	}
 	if !enabled {
-		return nil
+		return false, nil
 	}
 
 	groupID, created, err := r.openLikeGroup(ctx, event, like)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	const attach = `
@@ -52,13 +52,14 @@ func (r eventTx) ApplyLike(ctx context.Context, event models.NotificationEvent, 
 		SET state = 'included', notification_id = $3
 		WHERE target_type = $1 AND like_id = $2`
 	if _, err := r.tx.Exec(ctx, attach, like.TargetType(), like.LikeID, groupID); err != nil {
-		return fmt.Errorf("attach like contribution: %w", err)
+		return false, fmt.Errorf("attach like contribution: %w", err)
 	}
 	if created {
-		return nil
+		return true, nil
 	}
 
-	return r.updateLikeGroup(ctx, groupID, 1)
+	_, err = r.updateLikeGroup(ctx, groupID, 1)
+	return err == nil, err
 }
 
 func (r eventTx) openLikeGroup(ctx context.Context, event models.NotificationEvent, like models.LikeContribution) (uuid.UUID, bool, error) {
@@ -116,44 +117,44 @@ func (r eventTx) likeGroup(ctx context.Context, like models.LikeContribution) (*
 	return groupID, nil
 }
 
-func (r eventTx) RemoveLike(ctx context.Context, like models.LikeContribution) error {
+func (r eventTx) RemoveLike(ctx context.Context, like models.LikeContribution) (bool, error) {
 	tag, err := r.tx.Exec(ctx, insertLikeContribution, like.TargetType(), like.LikeID, like.RecipientID,
 		like.ActorID, like.PostID, like.CommentID, nil, "removed")
 	if err != nil {
-		return fmt.Errorf("register like removal: %w", err)
+		return false, fmt.Errorf("register like removal: %w", err)
 	}
 	if tag.RowsAffected() == 1 {
-		return nil
+		return false, nil
 	}
 
 	groupID, err := r.likeGroup(ctx, like)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	const detach = `
 		UPDATE notification_like_contribution SET state = 'removed', notification_id = NULL
 		WHERE target_type = $1 AND like_id = $2 AND state <> 'removed'`
 	if _, err := r.tx.Exec(ctx, detach, like.TargetType(), like.LikeID); err != nil {
-		return fmt.Errorf("remove like contribution: %w", err)
+		return false, fmt.Errorf("remove like contribution: %w", err)
 	}
 	if groupID == nil {
-		return nil
+		return false, nil
 	}
 
 	const deleteEmpty = `DELETE FROM notification WHERE id = $1 AND read_at IS NULL AND likes_count = 1`
 	deleted, err := r.tx.Exec(ctx, deleteEmpty, *groupID)
 	if err != nil {
-		return fmt.Errorf("delete empty like group: %w", err)
+		return false, fmt.Errorf("delete empty like group: %w", err)
 	}
 	if deleted.RowsAffected() > 0 {
-		return nil
+		return true, nil
 	}
 
 	return r.updateLikeGroup(ctx, *groupID, -1)
 }
 
-func (r eventTx) updateLikeGroup(ctx context.Context, groupID uuid.UUID, delta int) error {
+func (r eventTx) updateLikeGroup(ctx context.Context, groupID uuid.UUID, delta int) (bool, error) {
 	const query = `
 		UPDATE notification n
 		SET likes_count = n.likes_count + $2,
@@ -165,8 +166,9 @@ func (r eventTx) updateLikeGroup(ctx context.Context, groupID uuid.UUID, delta i
 		        LIMIT 1
 		    )
 		WHERE n.id = $1 AND n.read_at IS NULL`
-	if _, err := r.tx.Exec(ctx, query, groupID, delta); err != nil {
-		return fmt.Errorf("update like group: %w", err)
+	tag, err := r.tx.Exec(ctx, query, groupID, delta)
+	if err != nil {
+		return false, fmt.Errorf("update like group: %w", err)
 	}
-	return nil
+	return tag.RowsAffected() > 0, nil
 }

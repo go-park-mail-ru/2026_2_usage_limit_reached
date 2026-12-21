@@ -60,7 +60,7 @@ func TestListNotificationsEnrichesComment(t *testing.T) {
 		users: map[uuid.UUID]*identitycontract.UserInfo{actorID: {ID: actorID, Status: "active", Username: "anna"}},
 		posts: map[uuid.UUID]*contentcontract.NotificationPost{postID: {ID: postID, Title: "Post"}},
 	}
-	uc := New(nil, nil, store, clients, clients, nil)
+	uc := New(nil, nil, store, clients, clients, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 	require.Equal(t, "anna", page.Items[0].Actor.Username)
@@ -91,7 +91,7 @@ func TestListNotificationsEnrichesPostPublished(t *testing.T) {
 			postID: {ID: postID, Title: "Post", Locked: true, RequiredTierName: &tierName},
 		},
 	}
-	uc := New(nil, nil, store, clients, clients, nil)
+	uc := New(nil, nil, store, clients, clients, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 
@@ -130,7 +130,7 @@ func TestListNotificationsEnrichesContractTypes(t *testing.T) {
 	clients := contextClients{
 		posts: map[uuid.UUID]*contentcontract.NotificationPost{postID: {ID: postID, Title: "Post"}},
 	}
-	uc := New(nil, nil, store, clients, clients, nil)
+	uc := New(nil, nil, store, clients, clients, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 
@@ -185,7 +185,7 @@ func TestListNotificationsRejectsIncompleteTypeData(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &testFeedRepository{items: []*dto.FeedItem{tt.item}}
-			uc := New(nil, nil, store, testFeedClients{}, testFeedClients{}, nil)
+			uc := New(nil, nil, store, testFeedClients{}, testFeedClients{}, nil, nil)
 			_, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 			require.Error(t, err)
 		})
@@ -222,7 +222,7 @@ func TestListNotificationsPaginationAndFilters(t *testing.T) {
 	for i := 0; i < 21; i++ {
 		store.items = append(store.items, &dto.FeedItem{ID: uuid.New(), Type: "comment_created", PostID: &postID, CommentID: &commentID, CreatedAt: time.Now()})
 	}
-	uc := New(nil, nil, store, testFeedClients{}, testFeedClients{}, nil)
+	uc := New(nil, nil, store, testFeedClients{}, testFeedClients{}, nil, nil)
 	req := dto.FeedRequest{RecipientID: uuid.New(), Status: "unread", Category: "comments"}
 	page, err := uc.ListNotifications(t.Context(), req)
 	require.NoError(t, err)
@@ -238,7 +238,7 @@ func TestListNotificationsPaginationAndFilters(t *testing.T) {
 
 func TestListNotificationsRejectsDifferentCursorScope(t *testing.T) {
 	store := &testFeedRepository{}
-	uc := New(nil, nil, store, nil, nil, nil)
+	uc := New(nil, nil, store, nil, nil, nil, nil)
 	req := dto.FeedRequest{
 		RecipientID: uuid.New(),
 		Status:      "all",
@@ -257,7 +257,7 @@ func TestListNotificationsRejectsDifferentCursorScope(t *testing.T) {
 }
 
 func TestListNotificationsEmpty(t *testing.T) {
-	uc := New(nil, nil, &testFeedRepository{}, nil, nil, nil)
+	uc := New(nil, nil, &testFeedRepository{}, nil, nil, nil, nil)
 	page, err := uc.ListNotifications(t.Context(), dto.FeedRequest{RecipientID: uuid.New(), Status: "all"})
 	require.NoError(t, err)
 	require.NotNil(t, page.Items)

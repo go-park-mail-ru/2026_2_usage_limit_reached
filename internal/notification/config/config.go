@@ -7,6 +7,8 @@ import (
 
 	"github.com/spf13/viper"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/stream"
+
 	contentclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/content"
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
@@ -33,7 +35,8 @@ type Config struct {
 }
 
 type ServiceConfig struct {
-	HTTP httpserver.HTTPConfig `mapstructure:"http"`
+	HTTP   httpserver.HTTPConfig `mapstructure:"http"`
+	Stream stream.Config         `mapstructure:"stream"`
 }
 
 func DefaultConfig() Config {
@@ -42,7 +45,7 @@ func DefaultConfig() Config {
 	metricsCfg := metrics.DefaultConfig()
 	metricsCfg.Port = "9104"
 	return Config{
-		Notification: ServiceConfig{HTTP: httpCfg},
+		Notification: ServiceConfig{HTTP: httpCfg, Stream: stream.DefaultConfig()},
 		Identity:     identityclient.DefaultConfig(),
 		Content:      contentclient.DefaultConfig(),
 		Postgres:     postgres.DefaultConfig(),
@@ -56,6 +59,7 @@ func DefaultConfig() Config {
 
 func (c Config) Validate() error {
 	return errors.Join(
+		c.Notification.Stream.Validate(),
 		c.Notification.HTTP.Validate(),
 		c.Identity.Validate(),
 		c.Content.Validate(),

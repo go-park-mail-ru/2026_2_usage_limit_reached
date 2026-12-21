@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/usecase"
@@ -13,14 +14,17 @@ import (
 )
 
 type Repository struct {
-	pool postgres.DB
+	pool   postgres.DB
+	logger *slog.Logger
 }
 
-func NewRepository(db *postgres.DBClient) *Repository {
-	return &Repository{pool: db.Pool}
+func NewRepository(db *postgres.DBClient, logger *slog.Logger) *Repository {
+	return &Repository{pool: db.Pool, logger: logger}
 }
 
 func (r *Repository) WithinTx(ctx context.Context, fn func(usecase.EventTx) error) error {
+	r.logger.DebugContext(ctx, "executing transaction", slog.String("op", "process notification event"))
+
 	return pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		return fn(eventTx{tx: tx})
 	})

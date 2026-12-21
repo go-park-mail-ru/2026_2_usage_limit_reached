@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
@@ -52,6 +53,11 @@ const (
 )
 
 func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest, types []string, limit int) ([]*dto.FeedItem, int64, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "list notifications"),
+		slog.String("recipient_id", req.RecipientID.String()),
+	)
+
 	var (
 		items []*dto.FeedItem
 		count int64
@@ -135,6 +141,11 @@ func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest,
 }
 
 func (r *Repository) MarkRead(ctx context.Context, recipientID, notificationID uuid.UUID, types []string) (*models.MarkReadResult, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "mark notification read"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	result := &models.MarkReadResult{}
 	txOptions := pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
@@ -172,6 +183,8 @@ func (r *Repository) MarkRead(ctx context.Context, recipientID, notificationID u
 			result.ReadAt = *readAt
 		} else if err != nil {
 			return fmt.Errorf("mark notification read: %w", err)
+		} else {
+			result.Changed = true
 		}
 
 		result.UnreadCount, err = countUnread(ctx, tx, recipientID, types)
@@ -185,6 +198,11 @@ func (r *Repository) MarkRead(ctx context.Context, recipientID, notificationID u
 }
 
 func (r *Repository) MarkAllRead(ctx context.Context, recipientID uuid.UUID, types []string) (*models.MarkAllReadResult, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "mark all notifications read"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	result := &models.MarkAllReadResult{}
 	txOptions := pgx.TxOptions{IsoLevel: pgx.ReadCommitted}
 
@@ -220,5 +238,10 @@ func countUnread(ctx context.Context, db settingsQuerier, recipientID uuid.UUID,
 }
 
 func (r *Repository) CountUnread(ctx context.Context, recipientID uuid.UUID, types []string) (int64, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "count unread notifications"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	return countUnread(ctx, r.pool, recipientID, types)
 }

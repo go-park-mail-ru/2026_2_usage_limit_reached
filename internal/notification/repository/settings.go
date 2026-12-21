@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/google/uuid"
@@ -46,10 +47,20 @@ func getSettings(ctx context.Context, db settingsQuerier, recipientID uuid.UUID)
 }
 
 func (r *Repository) GetSettings(ctx context.Context, recipientID uuid.UUID) (*models.Settings, error) {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "get notification settings"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	return getSettings(ctx, r.pool, recipientID)
 }
 
 func (r *Repository) SaveSettings(ctx context.Context, recipientID uuid.UUID, settings *models.Settings) error {
+	r.logger.DebugContext(ctx, "executing query",
+		slog.String("op", "save notification settings"),
+		slog.String("recipient_id", recipientID.String()),
+	)
+
 	const query = `INSERT INTO notification_settings (
 		recipient_id, new_posts_enabled, new_posts_scope, comments_enabled,
 		comments_on_my_posts, comments_replies_to_me, likes_on_my_posts,

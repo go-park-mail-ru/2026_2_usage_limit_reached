@@ -56,6 +56,10 @@ func (u *Usecase) MarkRead(ctx context.Context, recipientID, notificationID uuid
 		return nil, fmt.Errorf("mark notification read: %w", err)
 	}
 
+	if result.Changed && u.notifier != nil {
+		u.notifier.Notify(recipientID)
+	}
+
 	return &dto.ReadNotificationResponse{
 		ReadAt:      result.ReadAt,
 		UnreadCount: result.UnreadCount,
@@ -71,6 +75,10 @@ func (u *Usecase) MarkAllRead(ctx context.Context, recipientID uuid.UUID, catego
 	result, err := u.feed.MarkAllRead(ctx, recipientID, types)
 	if err != nil {
 		return nil, fmt.Errorf("mark notifications read: %w", err)
+	}
+
+	if result.MarkedCount > 0 && u.notifier != nil {
+		u.notifier.Notify(recipientID)
 	}
 
 	return &dto.ReadAllNotificationsResponse{

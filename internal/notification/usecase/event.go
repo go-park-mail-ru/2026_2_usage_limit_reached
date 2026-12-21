@@ -14,10 +14,10 @@ import (
 )
 
 type EventTx interface {
-	InsertPublication(context.Context, models.NotificationEvent, []publication.AudienceRecipient) error
+	InsertPublication(context.Context, models.NotificationEvent, []publication.AudienceRecipient) ([]uuid.UUID, error)
 	LockFeed(context.Context, uuid.UUID) error
-	ApplyLike(context.Context, models.NotificationEvent, models.LikeContribution, bool) error
-	RemoveLike(context.Context, models.LikeContribution) error
+	ApplyLike(context.Context, models.NotificationEvent, models.LikeContribution, bool) (bool, error)
+	RemoveLike(context.Context, models.LikeContribution) (bool, error)
 	InsertEventIfNew(ctx context.Context, event models.NotificationEvent) (bool, error)
 	GetSettings(ctx context.Context, recipientID uuid.UUID) (*models.Settings, error)
 	InsertNotification(ctx context.Context, event models.NotificationEvent) error
@@ -27,7 +27,12 @@ type Transactor interface {
 	WithinTx(ctx context.Context, fn func(EventTx) error) error
 }
 
+type FeedNotifier interface {
+	Notify(uuid.UUID)
+}
+
 type Usecase struct {
+	notifier        FeedNotifier
 	tx              Transactor
 	settings        SettingsRepository
 	feed            FeedRepository
@@ -36,10 +41,10 @@ type Usecase struct {
 	publicationRepo PublicationRepository
 }
 
-func New(tx Transactor, settings SettingsRepository, feed FeedRepository, identity IdentityClient, content ContentClient, publicationRepo PublicationRepository) *Usecase {
+func New(tx Transactor, settings SettingsRepository, feed FeedRepository, identity IdentityClient, content ContentClient, publicationRepo PublicationRepository, notifier FeedNotifier) *Usecase {
 	return &Usecase{
 		tx: tx, settings: settings, feed: feed, identity: identity, content: content,
-		publicationRepo: publicationRepo,
+		publicationRepo: publicationRepo, notifier: notifier,
 	}
 }
 
@@ -154,7 +159,8 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 
 	event.Type = input.Payload.EventType()
 
-	return u.tx.WithinTx(ctx, func(tx EventTx) error {
+	var changed bool
+	err := u.tx.WithinTx(ctx, func(tx EventTx) error {
 		if err := tx.LockFeed(ctx, event.RecipientID); err != nil {
 			return err
 		}
@@ -174,15 +180,25 @@ func (u *Usecase) ProcessEvent(ctx context.Context, input *dto.EventInput) error
 		}
 
 		if like != nil {
-			return tx.ApplyLike(ctx, event, *like, isEnabled(settings))
+			var err error
+			changed, err = tx.ApplyLike(ctx, event, *like, isEnabled(settings))
+			return err
 		}
 
 		if !isEnabled(settings) {
 			return nil
 		}
 
-		return tx.InsertNotification(ctx, event)
+		if err := tx.InsertNotification(ctx, event); err != nil {
+			return err
+		}
+		changed = true
+		return nil
 	})
+	if err == nil && changed && u.notifier != nil {
+		u.notifier.Notify(event.RecipientID)
+	}
+	return err
 }
 
 func (u *Usecase) removeLike(ctx context.Context, source string, like models.LikeContribution) error {
@@ -191,12 +207,19 @@ func (u *Usecase) removeLike(ctx context.Context, source string, like models.Lik
 		return fmt.Errorf("%w: invalid unlike payload or source", models.ErrInvalidEvent)
 	}
 
-	return u.tx.WithinTx(ctx, func(tx EventTx) error {
+	var changed bool
+	err := u.tx.WithinTx(ctx, func(tx EventTx) error {
 		if err := tx.LockFeed(ctx, like.RecipientID); err != nil {
 			return err
 		}
-		return tx.RemoveLike(ctx, like)
+		var err error
+		changed, err = tx.RemoveLike(ctx, like)
+		return err
 	})
+	if err == nil && changed && u.notifier != nil {
+		u.notifier.Notify(like.RecipientID)
+	}
+	return err
 }
 
 func validCurrency(currency string) bool {

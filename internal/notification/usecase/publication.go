@@ -31,7 +31,16 @@ func (u *Usecase) processPublication(ctx context.Context, event models.Notificat
 		return err
 	}
 
-	return u.tx.WithinTx(ctx, func(tx EventTx) error {
-		return tx.InsertPublication(ctx, event, recipients)
+	var delivered []uuid.UUID
+	err = u.tx.WithinTx(ctx, func(tx EventTx) error {
+		var err error
+		delivered, err = tx.InsertPublication(ctx, event, recipients)
+		return err
 	})
+	if err == nil && u.notifier != nil {
+		for _, recipientID := range delivered {
+			u.notifier.Notify(recipientID)
+		}
+	}
+	return err
 }

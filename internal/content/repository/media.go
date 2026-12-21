@@ -242,7 +242,7 @@ func (r *Repository) GetMediaForAccess(ctx context.Context, userID *uuid.UUID, t
 					JOIN post p ON p.id = pb.post_id
 					LEFT JOIN post_access pa ON pa.post_id = p.id
 					LEFT JOIN LATERAL (
-						SELECT pas.subscription_type_id
+						SELECT pas.starts_at, pas.subscription_type_id
 						FROM post_access_stage pas
 						WHERE pas.post_id = p.id AND pas.starts_at <= now()
 						ORDER BY pas.starts_at DESC

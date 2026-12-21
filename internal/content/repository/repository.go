@@ -129,7 +129,7 @@ func (r *Repository) GetPost(ctx context.Context, userID *uuid.UUID, tiers []uui
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT pas.subscription_type_id
+			SELECT pas.starts_at, pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = p.id AND pas.starts_at <= now()
 			ORDER BY pas.starts_at DESC
@@ -381,7 +381,7 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT pas.subscription_type_id
+			SELECT pas.starts_at, pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = p.id AND pas.starts_at <= now()
 			ORDER BY pas.starts_at DESC
@@ -443,7 +443,7 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT pas.subscription_type_id
+			SELECT pas.starts_at, pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = p.id AND pas.starts_at <= now()
 			ORDER BY pas.starts_at DESC
@@ -505,7 +505,7 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT pas.subscription_type_id
+			SELECT pas.starts_at, pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = p.id AND pas.starts_at <= now()
 			ORDER BY pas.starts_at DESC
@@ -546,16 +546,15 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 
 const livePostExpr = `(p.publication_ends_at IS NULL OR p.publication_ends_at > statement_timestamp())`
 
-func activeTierExpr() string {
-	return `COALESCE(active_stage.subscription_type_id, pa.subscription_type_id)`
-}
+const activeTierExpr = `
+	CASE WHEN active_stage.starts_at IS NOT NULL
+			THEN active_stage.subscription_type_id
+		ELSE pa.subscription_type_id END`
 
 func visibleExpr(userArg, tiersArg int) string {
-	tier := activeTierExpr()
-
 	return fmt.Sprintf(
 		`(COALESCE(p.author_id = $%d, false) OR %s IS NULL OR COALESCE(%s = ANY($%d::uuid[]), false))`,
-		userArg, tier, tier, tiersArg,
+		userArg, activeTierExpr, activeTierExpr, tiersArg,
 	)
 }
 
@@ -684,7 +683,7 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 			FROM post p
 			LEFT JOIN post_access pa ON pa.post_id = p.id
 			LEFT JOIN LATERAL (
-				SELECT pas.subscription_type_id
+				SELECT pas.starts_at, pas.subscription_type_id
 				FROM post_access_stage pas
 				WHERE pas.post_id = p.id AND pas.starts_at <= now()
 				ORDER BY pas.starts_at DESC
@@ -1004,7 +1003,7 @@ func (r *Repository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uu
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT pas.subscription_type_id
+			SELECT pas.starts_at, pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = p.id AND pas.starts_at <= now()
 			ORDER BY pas.starts_at DESC
@@ -1156,19 +1155,18 @@ func (r *Repository) GetPostAccessRequirements(ctx context.Context, postIDs []uu
 	query := `
 		SELECT
 			p.id,
-			` + activeTierExpr() + ` AS required_tier_id
+			` + activeTierExpr + ` AS required_tier_id
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT pas.subscription_type_id
+			SELECT pas.starts_at, pas.subscription_type_id
 			FROM post_access_stage pas
-			WHERE pas.post_id = p.id
-				AND pas.starts_at <= now()
+			WHERE pas.post_id = p.id AND pas.starts_at <= now()
 			ORDER BY pas.starts_at DESC
 			LIMIT 1
 		) active_stage ON TRUE
 		WHERE p.id = ANY($1::uuid[])
-			AND (pa.post_id IS NOT NULL OR active_stage.subscription_type_id IS NOT NULL)
+			AND ` + activeTierExpr + ` IS NOT NULL
 	`
 
 	r.logger.DebugContext(ctx, "executing query",
@@ -1214,11 +1212,11 @@ func (r *Repository) GetNotificationPostCandidates(ctx context.Context, postIDs 
 			p.author_id,
 			p.status,
 			` + livePostExpr + ` AS live,
-			` + activeTierExpr() + ` AS required_tier_id
+			` + activeTierExpr + ` AS required_tier_id
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT pas.subscription_type_id
+			SELECT pas.starts_at, pas.subscription_type_id
 			FROM post_access_stage pas
 			WHERE pas.post_id = p.id
 				AND pas.starts_at <= now()

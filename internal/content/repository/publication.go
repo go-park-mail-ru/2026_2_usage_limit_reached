@@ -55,11 +55,11 @@ func (r postTx) LockFirstPublication(ctx context.Context, postID, authorID uuid.
 
 func (r postTx) StartPublication(ctx context.Context, postID, authorID uuid.UUID) (*models.Publication, error) {
 	query := `
-		SELECT p.published_at, ` + activeTierExpr() + `
+		SELECT p.published_at, ` + activeTierExpr + `
 		FROM post p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
-			SELECT subscription_type_id
+			SELECT starts_at, subscription_type_id
 			FROM post_access_stage
 			WHERE post_id = p.id AND starts_at <= p.published_at
 			ORDER BY starts_at DESC

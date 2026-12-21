@@ -17,7 +17,7 @@ monetization:
     active: "mock"
     yookassa:
       api_url: "https://api.yookassa.ru/v3"
-      return_url: "https://161.104.105.124//payment/return"
+      return_url: "https://161.104.105.124/payment/return"
       timeout: 30s
 
 metrics:

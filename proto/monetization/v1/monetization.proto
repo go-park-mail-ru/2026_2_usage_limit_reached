@@ -2,17 +2,26 @@ syntax = "proto3";
 
 package monetization.v1;
 
-
 import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+import "monetization/v1/statistics.proto";
 
 option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1;monetizationpb";
 
 service MonetizationService {
   rpc ResolvePublicationAudience(ResolvePublicationAudienceRequest) returns (ResolvePublicationAudienceResponse);
+  rpc UpdateSubscriberNickname(UpdateSubscriberNicknameRequest) returns (google.protobuf.Empty);
+  rpc RegisterAuthorPost(RegisterAuthorPostRequest) returns (google.protobuf.Empty);
+  rpc GetPostStatistics(GetPostStatisticsRequest) returns (GetPostStatisticsResponse);
   rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
   rpc ValidateTiers(ValidateTiersRequest) returns (ValidateTiersResponse);
 
   rpc ListAccessibleTiers(ListAccessibleTiersRequest) returns (ListAccessibleTiersResponse);
+}
+
+message RegisterAuthorPostRequest {
+  string author_id = 1;
+  string post_id = 2;
 }
 
 message ListAccessibleTiersRequest {
@@ -94,4 +103,9 @@ message PublicationRecipient {
 
 message ResolvePublicationAudienceResponse {
   repeated PublicationRecipient recipients = 1;
+}
+
+message UpdateSubscriberNicknameRequest {
+  string user_id = 1;
+  string nickname = 2;
 }

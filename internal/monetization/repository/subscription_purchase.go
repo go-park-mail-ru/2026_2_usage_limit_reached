@@ -112,6 +112,15 @@ func (r *MonetizationRepository) CreateSubscriptionWithPayment(ctx context.Conte
 				return err
 			}
 			if existingID == uuid.Nil {
+				const insertProfile = `
+					INSERT INTO subscriber_profile (user_id, username, nickname)
+					VALUES ($1, $2, $3)
+					ON CONFLICT (user_id) DO NOTHING
+				`
+				if _, err := tx.Exec(ctx, insertProfile, req.ReaderID, req.ReaderUsername, req.ReaderNickname); err != nil {
+					return fmt.Errorf("insert subscriber profile: %w", err)
+				}
+
 				const insertSubscription = `
 					INSERT INTO subscription (user_id, billing_plan_id, status)
 					VALUES ($1, $2, 'pending')

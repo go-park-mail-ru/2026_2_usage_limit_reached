@@ -484,7 +484,8 @@ func TestContentUsecase_CreatePost_Success(t *testing.T) {
 	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, postUserID, postPublication.PublishedAt, (*uuid.UUID)(nil)).
 		Return(recipients, nil)
 
-	uc := newTestContentUsecaseWithDeps(repo, nil, monetization)
+	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(nil).Once()
+	uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
 	got, err := uc.CreatePost(context.Background(), &postUserID, postRequest)
 
 	require.NoError(t, err)
@@ -779,7 +780,11 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 				Once()
 			repo.EXPECT().UpdatePost(mock.Anything, &postUserID, updated, postTime).Return(nil, tt.repoErr)
 
-			uc := newTestContentUsecase(t, repo)
+			monetization := newMonetizationMock(t)
+			if tt.repoErr == nil {
+				monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(nil).Once()
+			}
+			uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
 			err := uc.UpdatePost(context.Background(), &postUserID, postID, postRequest, postTime)
 
 			if tt.wantErr != nil {
@@ -965,4 +970,18 @@ func newTestContentUsecaseWithMedia(
 		media,
 		testutils.SetupLogger(),
 	)
+}
+
+func TestContentUsecase_CreatePost_RegistrationFailure(t *testing.T) {
+	repo := mock_content_usecase.NewMockRepository(t)
+	expectPostTx(repo, &testPostTx{MockRepository: repo, publication: models.Publication{EventID: uuid.New(), PublishedAt: time.Now()}})
+	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil).Once()
+	monetization := newMonetizationMock(t)
+	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, postUserID, mock.Anything, (*uuid.UUID)(nil)).Return(nil, nil).Once()
+	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(context.DeadlineExceeded).Once()
+	uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
+
+	got, err := uc.CreatePost(t.Context(), &postUserID, postRequest)
+	require.NoError(t, err)
+	require.Equal(t, postID, got)
 }

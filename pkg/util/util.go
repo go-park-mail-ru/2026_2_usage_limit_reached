@@ -1,9 +1,24 @@
 package util
 
 import (
+	"context"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 )
+
+func GetUserIDFromContext(ctx context.Context) *uuid.UUID {
+	user, ok := middleware.UserInfoFromContext(ctx)
+	if !ok || user == nil {
+		return nil
+	}
+
+	id := user.ID
+	return &id
+}
 
 func EqualPtr(a, b *string) bool {
 	if a == nil || b == nil {

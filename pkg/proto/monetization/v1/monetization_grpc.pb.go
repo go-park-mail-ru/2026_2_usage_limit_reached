@@ -11,6 +11,7 @@ import (
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
 // This is a compile-time assertion to ensure that this generated file
@@ -20,6 +21,9 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	MonetizationService_ResolvePublicationAudience_FullMethodName = "/monetization.v1.MonetizationService/ResolvePublicationAudience"
+	MonetizationService_UpdateSubscriberNickname_FullMethodName   = "/monetization.v1.MonetizationService/UpdateSubscriberNickname"
+	MonetizationService_RegisterAuthorPost_FullMethodName         = "/monetization.v1.MonetizationService/RegisterAuthorPost"
+	MonetizationService_GetPostStatistics_FullMethodName          = "/monetization.v1.MonetizationService/GetPostStatistics"
 	MonetizationService_CheckAccess_FullMethodName                = "/monetization.v1.MonetizationService/CheckAccess"
 	MonetizationService_ValidateTiers_FullMethodName              = "/monetization.v1.MonetizationService/ValidateTiers"
 	MonetizationService_ListAccessibleTiers_FullMethodName        = "/monetization.v1.MonetizationService/ListAccessibleTiers"
@@ -30,6 +34,9 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type MonetizationServiceClient interface {
 	ResolvePublicationAudience(ctx context.Context, in *ResolvePublicationAudienceRequest, opts ...grpc.CallOption) (*ResolvePublicationAudienceResponse, error)
+	UpdateSubscriberNickname(ctx context.Context, in *UpdateSubscriberNicknameRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	RegisterAuthorPost(ctx context.Context, in *RegisterAuthorPostRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	GetPostStatistics(ctx context.Context, in *GetPostStatisticsRequest, opts ...grpc.CallOption) (*GetPostStatisticsResponse, error)
 	CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
 	ValidateTiers(ctx context.Context, in *ValidateTiersRequest, opts ...grpc.CallOption) (*ValidateTiersResponse, error)
 	ListAccessibleTiers(ctx context.Context, in *ListAccessibleTiersRequest, opts ...grpc.CallOption) (*ListAccessibleTiersResponse, error)
@@ -47,6 +54,36 @@ func (c *monetizationServiceClient) ResolvePublicationAudience(ctx context.Conte
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ResolvePublicationAudienceResponse)
 	err := c.cc.Invoke(ctx, MonetizationService_ResolvePublicationAudience_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *monetizationServiceClient) UpdateSubscriberNickname(ctx context.Context, in *UpdateSubscriberNicknameRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, MonetizationService_UpdateSubscriberNickname_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *monetizationServiceClient) RegisterAuthorPost(ctx context.Context, in *RegisterAuthorPostRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, MonetizationService_RegisterAuthorPost_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *monetizationServiceClient) GetPostStatistics(ctx context.Context, in *GetPostStatisticsRequest, opts ...grpc.CallOption) (*GetPostStatisticsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPostStatisticsResponse)
+	err := c.cc.Invoke(ctx, MonetizationService_GetPostStatistics_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +125,9 @@ func (c *monetizationServiceClient) ListAccessibleTiers(ctx context.Context, in 
 // for forward compatibility.
 type MonetizationServiceServer interface {
 	ResolvePublicationAudience(context.Context, *ResolvePublicationAudienceRequest) (*ResolvePublicationAudienceResponse, error)
+	UpdateSubscriberNickname(context.Context, *UpdateSubscriberNicknameRequest) (*emptypb.Empty, error)
+	RegisterAuthorPost(context.Context, *RegisterAuthorPostRequest) (*emptypb.Empty, error)
+	GetPostStatistics(context.Context, *GetPostStatisticsRequest) (*GetPostStatisticsResponse, error)
 	CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error)
 	ValidateTiers(context.Context, *ValidateTiersRequest) (*ValidateTiersResponse, error)
 	ListAccessibleTiers(context.Context, *ListAccessibleTiersRequest) (*ListAccessibleTiersResponse, error)
@@ -103,6 +143,15 @@ type UnimplementedMonetizationServiceServer struct{}
 
 func (UnimplementedMonetizationServiceServer) ResolvePublicationAudience(context.Context, *ResolvePublicationAudienceRequest) (*ResolvePublicationAudienceResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResolvePublicationAudience not implemented")
+}
+func (UnimplementedMonetizationServiceServer) UpdateSubscriberNickname(context.Context, *UpdateSubscriberNicknameRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateSubscriberNickname not implemented")
+}
+func (UnimplementedMonetizationServiceServer) RegisterAuthorPost(context.Context, *RegisterAuthorPostRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method RegisterAuthorPost not implemented")
+}
+func (UnimplementedMonetizationServiceServer) GetPostStatistics(context.Context, *GetPostStatisticsRequest) (*GetPostStatisticsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPostStatistics not implemented")
 }
 func (UnimplementedMonetizationServiceServer) CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckAccess not implemented")
@@ -148,6 +197,60 @@ func _MonetizationService_ResolvePublicationAudience_Handler(srv interface{}, ct
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MonetizationServiceServer).ResolvePublicationAudience(ctx, req.(*ResolvePublicationAudienceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MonetizationService_UpdateSubscriberNickname_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSubscriberNicknameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MonetizationServiceServer).UpdateSubscriberNickname(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MonetizationService_UpdateSubscriberNickname_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MonetizationServiceServer).UpdateSubscriberNickname(ctx, req.(*UpdateSubscriberNicknameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MonetizationService_RegisterAuthorPost_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterAuthorPostRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MonetizationServiceServer).RegisterAuthorPost(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MonetizationService_RegisterAuthorPost_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MonetizationServiceServer).RegisterAuthorPost(ctx, req.(*RegisterAuthorPostRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MonetizationService_GetPostStatistics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPostStatisticsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MonetizationServiceServer).GetPostStatistics(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MonetizationService_GetPostStatistics_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MonetizationServiceServer).GetPostStatistics(ctx, req.(*GetPostStatisticsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -216,6 +319,18 @@ var MonetizationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResolvePublicationAudience",
 			Handler:    _MonetizationService_ResolvePublicationAudience_Handler,
+		},
+		{
+			MethodName: "UpdateSubscriberNickname",
+			Handler:    _MonetizationService_UpdateSubscriberNickname_Handler,
+		},
+		{
+			MethodName: "RegisterAuthorPost",
+			Handler:    _MonetizationService_RegisterAuthorPost_Handler,
+		},
+		{
+			MethodName: "GetPostStatistics",
+			Handler:    _MonetizationService_GetPostStatistics_Handler,
 		},
 		{
 			MethodName: "CheckAccess",

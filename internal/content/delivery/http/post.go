@@ -10,8 +10,8 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
@@ -79,7 +79,7 @@ func (h *PostHandler) Feed(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var resp *dto.PostsPageResponse
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	sort := r.URL.Query().Get(sortField)
 	switch sort {
 	case sortByNew:
@@ -132,7 +132,7 @@ func (h *PostHandler) UserPosts(w http.ResponseWriter, r *http.Request) {
 		resp *dto.PostsPageResponse
 		err  error
 	)
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	sort := r.URL.Query().Get(sortField)
 	switch sort {
 	case sortByNew:
@@ -230,7 +230,7 @@ func (h *PostHandler) MyPosts(w http.ResponseWriter, r *http.Request) {
 		resp *dto.PostsPageResponse
 		err  error
 	)
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	sort := r.URL.Query().Get(sortField)
 	switch sort {
 	case sortByNew:
@@ -272,7 +272,7 @@ func (h *PostHandler) MyDrafts(w http.ResponseWriter, r *http.Request) {
 		resp *dto.PostsPageResponse
 		err  error
 	)
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	switch r.URL.Query().Get(sortField) {
 	case sortByNew:
 		resp, err = h.feedTimed(ctx, userID, rawCursor, limit, h.uc.GetMyNewDrafts)
@@ -414,7 +414,7 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	post, err := h.uc.GetPost(ctx, userID, postID)
 	if err != nil {
 		handleError(ctx, h.logger, w, "get post", err)
@@ -453,7 +453,7 @@ func (h *PostHandler) NewPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	postID, err := h.uc.CreatePost(ctx, userID, postReq)
 	if err != nil {
 		handleError(ctx, h.logger, w, "create new post", err)
@@ -506,7 +506,7 @@ func (h *PostHandler) EditPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	if err := h.uc.UpdatePost(ctx, userID, postID, postReq, *postReq.LastUpdatedAt); err != nil {
 		handleError(ctx, h.logger, w, "edit post", err)
 		return
@@ -541,7 +541,7 @@ func (h *PostHandler) DeletePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	if err := h.uc.DeletePost(ctx, userID, postID); err != nil {
 		handleError(ctx, h.logger, w, "delete post", err)
 		return
@@ -576,7 +576,7 @@ func (h *PostHandler) LikePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	likesCount, err := h.uc.LikePost(ctx, userID, postID)
 	if err != nil {
 		handleError(ctx, h.logger, w, "like post", err)
@@ -608,25 +608,13 @@ func (h *PostHandler) UnlikePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := h.getUserIDFromContext(ctx)
+	userID := util.GetUserIDFromContext(ctx)
 	likesCount, err := h.uc.DeletePostLike(ctx, userID, postID)
 	if err != nil {
 		handleError(ctx, h.logger, w, "unlike post", err)
 		return
 	}
 	response.WriteJSON(w, http.StatusOK, dto.PostLikeResponse{LikesCount: likesCount, LikedByUser: false})
-}
-
-func (h *PostHandler) getUserIDFromContext(ctx context.Context) *uuid.UUID {
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
-		h.logger.WarnContext(ctx, "posts: invalid user id from context")
-	}
-	if user == nil {
-		return nil
-	}
-	id := user.ID
-	return &id
 }
 
 func getPostID(r *http.Request) (uuid.UUID, error) {

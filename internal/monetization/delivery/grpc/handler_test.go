@@ -2,6 +2,7 @@ package grpc_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"testing"
 
@@ -19,9 +20,14 @@ import (
 
 type stubMonetization struct {
 	monetizationgrpc.MonetizationUsecase
-	checkAccess         func(context.Context, *uuid.UUID, []dto.AccessQuery, bool) ([]dto.AccessDecision, error)
-	validateTiers       func(context.Context, uuid.UUID, []uuid.UUID) ([]dto.TierValidation, error)
-	listAccessibleTiers func(context.Context, *uuid.UUID) ([]uuid.UUID, error)
+	updateSubscriberNickname func(context.Context, uuid.UUID, string) error
+	registerAuthorPost       func(context.Context, uuid.UUID, uuid.UUID) error
+	byDonations              func(context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
+	bySubscribers            func(context.Context, dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
+	byIDs                    func(context.Context, dto.PostStatisticsRequest) ([]dto.PostStatistics, error)
+	checkAccess              func(context.Context, *uuid.UUID, []dto.AccessQuery, bool) ([]dto.AccessDecision, error)
+	validateTiers            func(context.Context, uuid.UUID, []uuid.UUID) ([]dto.TierValidation, error)
+	listAccessibleTiers      func(context.Context, *uuid.UUID) ([]uuid.UUID, error)
 }
 
 func (s stubMonetization) CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []dto.AccessQuery, includeRestriction bool) ([]dto.AccessDecision, error) {
@@ -206,7 +212,10 @@ func TestCheckAccessUsecaseErrors(t *testing.T) {
 		code codes.Code
 	}{
 		{name: "validation", err: monetizationuc.ErrValidation, code: codes.InvalidArgument},
-		{name: "internal", err: context.DeadlineExceeded, code: codes.Internal},
+		{name: "not found", err: monetizationuc.ErrNotFound, code: codes.NotFound},
+		{name: "canceled", err: context.Canceled, code: codes.Internal},
+		{name: "deadline", err: context.DeadlineExceeded, code: codes.Internal},
+		{name: "internal", err: errors.New("database failure"), code: codes.Internal},
 	}
 
 	for _, tt := range tests {

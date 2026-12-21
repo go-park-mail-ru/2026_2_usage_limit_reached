@@ -130,6 +130,74 @@ func (_c *MockMonetizationClient_CheckAccess_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// GetPostStatistics provides a mock function for the type MockMonetizationClient
+func (_mock *MockMonetizationClient) GetPostStatistics(ctx context.Context, params monetization.PostStatisticsRequest) (*monetization.PostStatisticsPage, error) {
+	ret := _mock.Called(ctx, params)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostStatistics")
+	}
+
+	var r0 *monetization.PostStatisticsPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, monetization.PostStatisticsRequest) (*monetization.PostStatisticsPage, error)); ok {
+		return returnFunc(ctx, params)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, monetization.PostStatisticsRequest) *monetization.PostStatisticsPage); ok {
+		r0 = returnFunc(ctx, params)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*monetization.PostStatisticsPage)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, monetization.PostStatisticsRequest) error); ok {
+		r1 = returnFunc(ctx, params)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationClient_GetPostStatistics_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostStatistics'
+type MockMonetizationClient_GetPostStatistics_Call struct {
+	*mock.Call
+}
+
+// GetPostStatistics is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params monetization.PostStatisticsRequest
+func (_e *MockMonetizationClient_Expecter) GetPostStatistics(ctx any, params any) *MockMonetizationClient_GetPostStatistics_Call {
+	return &MockMonetizationClient_GetPostStatistics_Call{Call: _e.mock.On("GetPostStatistics", ctx, params)}
+}
+
+func (_c *MockMonetizationClient_GetPostStatistics_Call) Run(run func(ctx context.Context, params monetization.PostStatisticsRequest)) *MockMonetizationClient_GetPostStatistics_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 monetization.PostStatisticsRequest
+		if args[1] != nil {
+			arg1 = args[1].(monetization.PostStatisticsRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationClient_GetPostStatistics_Call) Return(postStatisticsPage *monetization.PostStatisticsPage, err error) *MockMonetizationClient_GetPostStatistics_Call {
+	_c.Call.Return(postStatisticsPage, err)
+	return _c
+}
+
+func (_c *MockMonetizationClient_GetPostStatistics_Call) RunAndReturn(run func(ctx context.Context, params monetization.PostStatisticsRequest) (*monetization.PostStatisticsPage, error)) *MockMonetizationClient_GetPostStatistics_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListAccessibleTiers provides a mock function for the type MockMonetizationClient
 func (_mock *MockMonetizationClient) ListAccessibleTiers(ctx context.Context, viewerID *uuid.UUID) ([]uuid.UUID, error) {
 	ret := _mock.Called(ctx, viewerID)
@@ -194,6 +262,69 @@ func (_c *MockMonetizationClient_ListAccessibleTiers_Call) Return(uUIDs []uuid.U
 }
 
 func (_c *MockMonetizationClient_ListAccessibleTiers_Call) RunAndReturn(run func(ctx context.Context, viewerID *uuid.UUID) ([]uuid.UUID, error)) *MockMonetizationClient_ListAccessibleTiers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RegisterAuthorPost provides a mock function for the type MockMonetizationClient
+func (_mock *MockMonetizationClient) RegisterAuthorPost(ctx context.Context, authorID uuid.UUID, postID uuid.UUID) error {
+	ret := _mock.Called(ctx, authorID, postID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RegisterAuthorPost")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, authorID, postID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockMonetizationClient_RegisterAuthorPost_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RegisterAuthorPost'
+type MockMonetizationClient_RegisterAuthorPost_Call struct {
+	*mock.Call
+}
+
+// RegisterAuthorPost is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - postID uuid.UUID
+func (_e *MockMonetizationClient_Expecter) RegisterAuthorPost(ctx any, authorID any, postID any) *MockMonetizationClient_RegisterAuthorPost_Call {
+	return &MockMonetizationClient_RegisterAuthorPost_Call{Call: _e.mock.On("RegisterAuthorPost", ctx, authorID, postID)}
+}
+
+func (_c *MockMonetizationClient_RegisterAuthorPost_Call) Run(run func(ctx context.Context, authorID uuid.UUID, postID uuid.UUID)) *MockMonetizationClient_RegisterAuthorPost_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationClient_RegisterAuthorPost_Call) Return(err error) *MockMonetizationClient_RegisterAuthorPost_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockMonetizationClient_RegisterAuthorPost_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, postID uuid.UUID) error) *MockMonetizationClient_RegisterAuthorPost_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -268,8 +399,8 @@ func (_c *MockMonetizationClient_ResolvePublicationAudience_Call) Run(run func(c
 	return _c
 }
 
-func (_c *MockMonetizationClient_ResolvePublicationAudience_Call) Return(recipients []publication.AudienceRecipient, err error) *MockMonetizationClient_ResolvePublicationAudience_Call {
-	_c.Call.Return(recipients, err)
+func (_c *MockMonetizationClient_ResolvePublicationAudience_Call) Return(audienceRecipients []publication.AudienceRecipient, err error) *MockMonetizationClient_ResolvePublicationAudience_Call {
+	_c.Call.Return(audienceRecipients, err)
 	return _c
 }
 

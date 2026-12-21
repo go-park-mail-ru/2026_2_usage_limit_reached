@@ -39,7 +39,7 @@ var (
 	deletePostAccessQuery       = testutils.SQLInOrder("DELETE FROM post_access WHERE post_id = $1")
 	deletePostAccessStagesQuery = testutils.SQLInOrder("DELETE FROM post_access_stage WHERE post_id = $1")
 	postVersionQuery            = testutils.SQLInOrder("SELECT author_id, updated_at FROM post WHERE id = $1")
-	deletePostQuery             = testutils.SQLInOrder("DELETE FROM post WHERE id = $1 AND author_id = $2")
+	deletePostQuery             = testutils.SQLInOrder("UPDATE post SET status = 'archived' WHERE id = $1 AND author_id = $2")
 	availablePostQuery          = testutils.SQLInOrder("SELECT p.author_id", "LEFT JOIN post_access pa", "active_stage", "WHERE p.id = $2", "AND p.status = 'published'", "p.publication_ends_at IS NULL", "ANY($3::uuid[])", "FOR NO KEY UPDATE OF p")
 	insertLikeQuery             = testutils.SQLInOrder("INSERT INTO post_like (post_id, user_id, created_at)", "ON CONFLICT (post_id, user_id) DO NOTHING", "RETURNING id, created_at")
 	insertNotifyQuery           = testutils.SQLInOrder(`INSERT INTO "content_event_outbox"`)

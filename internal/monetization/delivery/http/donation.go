@@ -12,8 +12,8 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
@@ -65,13 +65,13 @@ func (h *DonationHandler) SendDonation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	donation, err := h.uc.Donate(ctx, user.ID, donationReq)
+	donation, err := h.uc.Donate(ctx, *userID, donationReq)
 	if err != nil {
 		handleError(ctx, h.logger, w, "send donation", err)
 		return
@@ -100,13 +100,13 @@ func (h *DonationHandler) SendDonation(w http.ResponseWriter, r *http.Request) {
 func (h *DonationHandler) GetMySentDonations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	query := r.URL.Query()
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	resp, err := h.getMyDonations(ctx, query, user.ID, h.uc.GetSentDonations)
+	resp, err := h.getMyDonations(ctx, query, *userID, h.uc.GetSentDonations)
 	if err != nil {
 		handleError(ctx, h.logger, w, "get my sent donations", err)
 		return
@@ -131,13 +131,13 @@ func (h *DonationHandler) GetMySentDonations(w http.ResponseWriter, r *http.Requ
 func (h *DonationHandler) GetMyReceivedDonations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	query := r.URL.Query()
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	resp, err := h.getMyDonations(ctx, query, user.ID, h.uc.GetReceivedDonations)
+	resp, err := h.getMyDonations(ctx, query, *userID, h.uc.GetReceivedDonations)
 	if err != nil {
 		handleError(ctx, h.logger, w, "get my received donations", err)
 		return

@@ -947,6 +947,7 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment(t *testing.T) {
 	periodEndsAt := startedAt.AddDate(0, 0, billingPlanIntervalCount30)
 	expiresAt := repoTestTime.AddDate(0, 0, 1)
 	req := dto.CreateSubscriptionWithPayment{
+		ReaderUsername: "reader", ReaderNickname: "Читатель",
 		ReaderID:           readerID,
 		AuthorID:           authorID,
 		Action:             "subscribe",
@@ -1011,6 +1012,8 @@ func TestMonetizationRepository_CreateSubscriptionWithPayment(t *testing.T) {
 	pool.ExpectQuery("FROM subscription s").
 		WithArgs(readerID, authorID).
 		WillReturnRows(pgxmock.NewRows([]string{"id", "status"}))
+	pool.ExpectExec("INSERT INTO subscriber_profile").WithArgs(readerID, "reader", "Читатель").
+		WillReturnResult(pgxmock.NewResult("INSERT", 1))
 	pool.ExpectQuery("INSERT INTO subscription").WithArgs(readerID, planID).
 		WillReturnRows(pgxmock.NewRows([]string{"id"}).AddRow(subscriptionID))
 	pool.ExpectQuery("SELECT EXISTS").WithArgs(subscriptionID).

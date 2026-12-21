@@ -18,6 +18,11 @@ import (
 
 type MonetizationUsecase interface {
 	ResolvePublicationAudience(context.Context, uuid.UUID, time.Time, *uuid.UUID) ([]publication.AudienceRecipient, error)
+	UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error
+	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
+	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
+	GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)
+	GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error)
 	CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []dto.AccessQuery, includeRestriction bool) ([]dto.AccessDecision, error)
 	ValidateTiers(ctx context.Context, authorID uuid.UUID, tierIDs []uuid.UUID) ([]dto.TierValidation, error)
 	ListAccessibleTiers(ctx context.Context, viewerID *uuid.UUID) ([]uuid.UUID, error)
@@ -136,8 +141,11 @@ func (h *Handler) ListAccessibleTiers(ctx context.Context, req *monetizationpb.L
 }
 
 func (h *Handler) toStatus(ctx context.Context, action string, err error) error {
-	if errors.Is(err, monetizationuc.ErrValidation) {
+	switch {
+	case errors.Is(err, monetizationuc.ErrValidation):
 		return status.Error(codes.InvalidArgument, "invalid argument")
+	case errors.Is(err, monetizationuc.ErrNotFound):
+		return status.Error(codes.NotFound, "not found")
 	}
 
 	h.logError(ctx, action, err)

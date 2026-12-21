@@ -533,6 +533,92 @@ func (_c *MockMonetizationRepository_FailSubscriptionPurchase_Call) RunAndReturn
 	return _c
 }
 
+// GetActiveSubscribers provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int) ([]dto.ActiveSubscriber, error) {
+	ret := _mock.Called(ctx, authorID, params, after, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetActiveSubscribers")
+	}
+
+	var r0 []dto.ActiveSubscriber
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams, *dto.ActiveSubscribersCursor, int) ([]dto.ActiveSubscriber, error)); ok {
+		return returnFunc(ctx, authorID, params, after, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams, *dto.ActiveSubscribersCursor, int) []dto.ActiveSubscriber); ok {
+		r0 = returnFunc(ctx, authorID, params, after, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.ActiveSubscriber)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams, *dto.ActiveSubscribersCursor, int) error); ok {
+		r1 = returnFunc(ctx, authorID, params, after, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetActiveSubscribers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetActiveSubscribers'
+type MockMonetizationRepository_GetActiveSubscribers_Call struct {
+	*mock.Call
+}
+
+// GetActiveSubscribers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - params dto.ActiveSubscribersParams
+//   - after *dto.ActiveSubscribersCursor
+//   - limit int
+func (_e *MockMonetizationRepository_Expecter) GetActiveSubscribers(ctx any, authorID any, params any, after any, limit any) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	return &MockMonetizationRepository_GetActiveSubscribers_Call{Call: _e.mock.On("GetActiveSubscribers", ctx, authorID, params, after, limit)}
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscribers_Call) Run(run func(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int)) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.ActiveSubscribersParams
+		if args[2] != nil {
+			arg2 = args[2].(dto.ActiveSubscribersParams)
+		}
+		var arg3 *dto.ActiveSubscribersCursor
+		if args[3] != nil {
+			arg3 = args[3].(*dto.ActiveSubscribersCursor)
+		}
+		var arg4 int
+		if args[4] != nil {
+			arg4 = args[4].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscribers_Call) Return(activeSubscribers []dto.ActiveSubscriber, err error) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	_c.Call.Return(activeSubscribers, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscribers_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int) ([]dto.ActiveSubscriber, error)) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetActiveSubscriptions provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error) {
 	ret := _mock.Called(ctx, readerID, authorIDs)
@@ -603,6 +689,168 @@ func (_c *MockMonetizationRepository_GetActiveSubscriptions_Call) Return(uUIDToC
 }
 
 func (_c *MockMonetizationRepository_GetActiveSubscriptions_Call) RunAndReturn(run func(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error)) *MockMonetizationRepository_GetActiveSubscriptions_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAuthorIncome provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetAuthorIncome(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) (*dto.AuthorIncomeData, error) {
+	ret := _mock.Called(ctx, req, groupBy)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAuthorIncome")
+	}
+
+	var r0 *dto.AuthorIncomeData
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) (*dto.AuthorIncomeData, error)); ok {
+		return returnFunc(ctx, req, groupBy)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) *dto.AuthorIncomeData); ok {
+		r0 = returnFunc(ctx, req, groupBy)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.AuthorIncomeData)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.AuthorStatisticsRequest, string) error); ok {
+		r1 = returnFunc(ctx, req, groupBy)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetAuthorIncome_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAuthorIncome'
+type MockMonetizationRepository_GetAuthorIncome_Call struct {
+	*mock.Call
+}
+
+// GetAuthorIncome is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req dto.AuthorStatisticsRequest
+//   - groupBy string
+func (_e *MockMonetizationRepository_Expecter) GetAuthorIncome(ctx any, req any, groupBy any) *MockMonetizationRepository_GetAuthorIncome_Call {
+	return &MockMonetizationRepository_GetAuthorIncome_Call{Call: _e.mock.On("GetAuthorIncome", ctx, req, groupBy)}
+}
+
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) Run(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string)) *MockMonetizationRepository_GetAuthorIncome_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.AuthorStatisticsRequest
+		if args[1] != nil {
+			arg1 = args[1].(dto.AuthorStatisticsRequest)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) Return(authorIncomeData *dto.AuthorIncomeData, err error) *MockMonetizationRepository_GetAuthorIncome_Call {
+	_c.Call.Return(authorIncomeData, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorIncome_Call) RunAndReturn(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) (*dto.AuthorIncomeData, error)) *MockMonetizationRepository_GetAuthorIncome_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetAuthorSubscribersStatistics provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetAuthorSubscribersStatistics(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error) {
+	ret := _mock.Called(ctx, req, groupBy)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAuthorSubscribersStatistics")
+	}
+
+	var r0 []dto.SubscriberChange
+	var r1 map[uuid.UUID]*models.SubscriptionTier
+	var r2 int64
+	var r3 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error)); ok {
+		return returnFunc(ctx, req, groupBy)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.AuthorStatisticsRequest, string) []dto.SubscriberChange); ok {
+		r0 = returnFunc(ctx, req, groupBy)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.SubscriberChange)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.AuthorStatisticsRequest, string) map[uuid.UUID]*models.SubscriptionTier); ok {
+		r1 = returnFunc(ctx, req, groupBy)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).(map[uuid.UUID]*models.SubscriptionTier)
+		}
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, dto.AuthorStatisticsRequest, string) int64); ok {
+		r2 = returnFunc(ctx, req, groupBy)
+	} else {
+		r2 = ret.Get(2).(int64)
+	}
+	if returnFunc, ok := ret.Get(3).(func(context.Context, dto.AuthorStatisticsRequest, string) error); ok {
+		r3 = returnFunc(ctx, req, groupBy)
+	} else {
+		r3 = ret.Error(3)
+	}
+	return r0, r1, r2, r3
+}
+
+// MockMonetizationRepository_GetAuthorSubscribersStatistics_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAuthorSubscribersStatistics'
+type MockMonetizationRepository_GetAuthorSubscribersStatistics_Call struct {
+	*mock.Call
+}
+
+// GetAuthorSubscribersStatistics is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req dto.AuthorStatisticsRequest
+//   - groupBy string
+func (_e *MockMonetizationRepository_Expecter) GetAuthorSubscribersStatistics(ctx any, req any, groupBy any) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
+	return &MockMonetizationRepository_GetAuthorSubscribersStatistics_Call{Call: _e.mock.On("GetAuthorSubscribersStatistics", ctx, req, groupBy)}
+}
+
+func (_c *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call) Run(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string)) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.AuthorStatisticsRequest
+		if args[1] != nil {
+			arg1 = args[1].(dto.AuthorStatisticsRequest)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call) Return(subscriberChanges []dto.SubscriberChange, uUIDToSubscriptionTier map[uuid.UUID]*models.SubscriptionTier, n int64, err error) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
+	_c.Call.Return(subscriberChanges, uUIDToSubscriptionTier, n, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call) RunAndReturn(run func(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error)) *MockMonetizationRepository_GetAuthorSubscribersStatistics_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -757,6 +1005,222 @@ func (_c *MockMonetizationRepository_GetPaymentMethodByIDForUser_Call) Return(pa
 }
 
 func (_c *MockMonetizationRepository_GetPaymentMethodByIDForUser_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, paymentMethodID uuid.UUID) (*models.PaymentMethod, error)) *MockMonetizationRepository_GetPaymentMethodByIDForUser_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPostStatisticsByDonations provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error) {
+	ret := _mock.Called(ctx, req, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostStatisticsByDonations")
+	}
+
+	var r0 []dto.PostStatistics
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsRequest, int) ([]dto.PostStatistics, error)); ok {
+		return returnFunc(ctx, req, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsRequest, int) []dto.PostStatistics); ok {
+		r0 = returnFunc(ctx, req, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.PostStatistics)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.PostStatisticsRequest, int) error); ok {
+		r1 = returnFunc(ctx, req, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetPostStatisticsByDonations_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostStatisticsByDonations'
+type MockMonetizationRepository_GetPostStatisticsByDonations_Call struct {
+	*mock.Call
+}
+
+// GetPostStatisticsByDonations is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req dto.PostStatisticsRequest
+//   - limit int
+func (_e *MockMonetizationRepository_Expecter) GetPostStatisticsByDonations(ctx any, req any, limit any) *MockMonetizationRepository_GetPostStatisticsByDonations_Call {
+	return &MockMonetizationRepository_GetPostStatisticsByDonations_Call{Call: _e.mock.On("GetPostStatisticsByDonations", ctx, req, limit)}
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsByDonations_Call) Run(run func(ctx context.Context, req dto.PostStatisticsRequest, limit int)) *MockMonetizationRepository_GetPostStatisticsByDonations_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.PostStatisticsRequest
+		if args[1] != nil {
+			arg1 = args[1].(dto.PostStatisticsRequest)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsByDonations_Call) Return(postStatisticss []dto.PostStatistics, err error) *MockMonetizationRepository_GetPostStatisticsByDonations_Call {
+	_c.Call.Return(postStatisticss, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsByDonations_Call) RunAndReturn(run func(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error)) *MockMonetizationRepository_GetPostStatisticsByDonations_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPostStatisticsByIDs provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error) {
+	ret := _mock.Called(ctx, req)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostStatisticsByIDs")
+	}
+
+	var r0 []dto.PostStatistics
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsRequest) ([]dto.PostStatistics, error)); ok {
+		return returnFunc(ctx, req)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsRequest) []dto.PostStatistics); ok {
+		r0 = returnFunc(ctx, req)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.PostStatistics)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.PostStatisticsRequest) error); ok {
+		r1 = returnFunc(ctx, req)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetPostStatisticsByIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostStatisticsByIDs'
+type MockMonetizationRepository_GetPostStatisticsByIDs_Call struct {
+	*mock.Call
+}
+
+// GetPostStatisticsByIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req dto.PostStatisticsRequest
+func (_e *MockMonetizationRepository_Expecter) GetPostStatisticsByIDs(ctx any, req any) *MockMonetizationRepository_GetPostStatisticsByIDs_Call {
+	return &MockMonetizationRepository_GetPostStatisticsByIDs_Call{Call: _e.mock.On("GetPostStatisticsByIDs", ctx, req)}
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsByIDs_Call) Run(run func(ctx context.Context, req dto.PostStatisticsRequest)) *MockMonetizationRepository_GetPostStatisticsByIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.PostStatisticsRequest
+		if args[1] != nil {
+			arg1 = args[1].(dto.PostStatisticsRequest)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsByIDs_Call) Return(postStatisticss []dto.PostStatistics, err error) *MockMonetizationRepository_GetPostStatisticsByIDs_Call {
+	_c.Call.Return(postStatisticss, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsByIDs_Call) RunAndReturn(run func(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error)) *MockMonetizationRepository_GetPostStatisticsByIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPostStatisticsBySubscribers provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error) {
+	ret := _mock.Called(ctx, req, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostStatisticsBySubscribers")
+	}
+
+	var r0 []dto.PostStatistics
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsRequest, int) ([]dto.PostStatistics, error)); ok {
+		return returnFunc(ctx, req, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsRequest, int) []dto.PostStatistics); ok {
+		r0 = returnFunc(ctx, req, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.PostStatistics)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.PostStatisticsRequest, int) error); ok {
+		r1 = returnFunc(ctx, req, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetPostStatisticsBySubscribers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostStatisticsBySubscribers'
+type MockMonetizationRepository_GetPostStatisticsBySubscribers_Call struct {
+	*mock.Call
+}
+
+// GetPostStatisticsBySubscribers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - req dto.PostStatisticsRequest
+//   - limit int
+func (_e *MockMonetizationRepository_Expecter) GetPostStatisticsBySubscribers(ctx any, req any, limit any) *MockMonetizationRepository_GetPostStatisticsBySubscribers_Call {
+	return &MockMonetizationRepository_GetPostStatisticsBySubscribers_Call{Call: _e.mock.On("GetPostStatisticsBySubscribers", ctx, req, limit)}
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsBySubscribers_Call) Run(run func(ctx context.Context, req dto.PostStatisticsRequest, limit int)) *MockMonetizationRepository_GetPostStatisticsBySubscribers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.PostStatisticsRequest
+		if args[1] != nil {
+			arg1 = args[1].(dto.PostStatisticsRequest)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsBySubscribers_Call) Return(postStatisticss []dto.PostStatistics, err error) *MockMonetizationRepository_GetPostStatisticsBySubscribers_Call {
+	_c.Call.Return(postStatisticss, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetPostStatisticsBySubscribers_Call) RunAndReturn(run func(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error)) *MockMonetizationRepository_GetPostStatisticsBySubscribers_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1305,6 +1769,69 @@ func (_c *MockMonetizationRepository_ListAccessibleTiers_Call) RunAndReturn(run 
 	return _c
 }
 
+// RegisterAuthorPost provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) RegisterAuthorPost(ctx context.Context, authorID uuid.UUID, postID uuid.UUID) error {
+	ret := _mock.Called(ctx, authorID, postID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RegisterAuthorPost")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, authorID, postID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockMonetizationRepository_RegisterAuthorPost_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RegisterAuthorPost'
+type MockMonetizationRepository_RegisterAuthorPost_Call struct {
+	*mock.Call
+}
+
+// RegisterAuthorPost is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - postID uuid.UUID
+func (_e *MockMonetizationRepository_Expecter) RegisterAuthorPost(ctx any, authorID any, postID any) *MockMonetizationRepository_RegisterAuthorPost_Call {
+	return &MockMonetizationRepository_RegisterAuthorPost_Call{Call: _e.mock.On("RegisterAuthorPost", ctx, authorID, postID)}
+}
+
+func (_c *MockMonetizationRepository_RegisterAuthorPost_Call) Run(run func(ctx context.Context, authorID uuid.UUID, postID uuid.UUID)) *MockMonetizationRepository_RegisterAuthorPost_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_RegisterAuthorPost_Call) Return(err error) *MockMonetizationRepository_RegisterAuthorPost_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_RegisterAuthorPost_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, postID uuid.UUID) error) *MockMonetizationRepository_RegisterAuthorPost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ResolvePublicationAudience provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) ResolvePublicationAudience(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID) ([]publication.AudienceRecipient, error) {
 	ret := _mock.Called(context1, uUID, time1, uUID1)
@@ -1375,12 +1902,75 @@ func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Run(run fu
 	return _c
 }
 
-func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Return(recipients []publication.AudienceRecipient, err error) *MockMonetizationRepository_ResolvePublicationAudience_Call {
-	_c.Call.Return(recipients, err)
+func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Return(audienceRecipients []publication.AudienceRecipient, err error) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+	_c.Call.Return(audienceRecipients, err)
 	return _c
 }
 
 func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID) ([]publication.AudienceRecipient, error)) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateSubscriberNickname provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error {
+	ret := _mock.Called(ctx, userID, nickname)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateSubscriberNickname")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string) error); ok {
+		r0 = returnFunc(ctx, userID, nickname)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockMonetizationRepository_UpdateSubscriberNickname_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateSubscriberNickname'
+type MockMonetizationRepository_UpdateSubscriberNickname_Call struct {
+	*mock.Call
+}
+
+// UpdateSubscriberNickname is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - nickname string
+func (_e *MockMonetizationRepository_Expecter) UpdateSubscriberNickname(ctx any, userID any, nickname any) *MockMonetizationRepository_UpdateSubscriberNickname_Call {
+	return &MockMonetizationRepository_UpdateSubscriberNickname_Call{Call: _e.mock.On("UpdateSubscriberNickname", ctx, userID, nickname)}
+}
+
+func (_c *MockMonetizationRepository_UpdateSubscriberNickname_Call) Run(run func(ctx context.Context, userID uuid.UUID, nickname string)) *MockMonetizationRepository_UpdateSubscriberNickname_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_UpdateSubscriberNickname_Call) Return(err error) *MockMonetizationRepository_UpdateSubscriberNickname_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_UpdateSubscriberNickname_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, nickname string) error) *MockMonetizationRepository_UpdateSubscriberNickname_Call {
 	_c.Call.Return(run)
 	return _c
 }

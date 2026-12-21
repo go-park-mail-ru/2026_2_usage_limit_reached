@@ -59,3 +59,19 @@ func newValidateTiersResponse(tiers []dto.TierValidation) *monetizationpb.Valida
 
 	return resp
 }
+
+func newPostStatisticsResponse(page *dto.PostStatisticsPage) *monetizationpb.GetPostStatisticsResponse {
+	response := &monetizationpb.GetPostStatisticsResponse{
+		Items:    make([]*monetizationpb.PostStatistics, 0, len(page.Items)),
+		HasMore:  page.HasMore,
+		Currency: "RUB",
+	}
+	for _, item := range page.Items {
+		response.Items = append(response.Items, &monetizationpb.PostStatistics{
+			PostId:              item.PostID.String(),
+			DonationsMinor:      item.DonationsMinor,
+			NewSubscribersCount: item.NewSubscribersCount,
+		})
+	}
+	return response
+}

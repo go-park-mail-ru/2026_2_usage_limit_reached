@@ -41,6 +41,7 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 	donation, order, err := uc.repo.CreateDonationWithPayment(ctx, dto.CreateDonationWithPayment{
 		DonorID:           donorID,
 		AuthorID:          donationReq.AuthorID,
+		PostID:            donationReq.PostID,
 		RequestKey:        donationReq.RequestKey,
 		Message:           donationReq.Message,
 		IsAnonymous:       donationReq.IsAnonymous,

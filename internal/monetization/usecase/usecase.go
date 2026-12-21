@@ -49,6 +49,7 @@ type MonetizationRepository interface {
 
 	GetAuthorIncome(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) (*dto.AuthorIncomeData, error)
 	GetAuthorSubscribersStatistics(ctx context.Context, req dto.AuthorStatisticsRequest, groupBy string) ([]dto.SubscriberChange, map[uuid.UUID]*models.SubscriptionTier, int64, error)
+	GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int) ([]dto.ActiveSubscriber, error)
 	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error)
 	GetPostStatisticsBySubscribers(ctx context.Context, req dto.PostStatisticsRequest, limit int) ([]dto.PostStatistics, error)
 	GetPostStatisticsByIDs(ctx context.Context, req dto.PostStatisticsRequest) ([]dto.PostStatistics, error)

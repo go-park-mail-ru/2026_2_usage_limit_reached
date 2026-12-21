@@ -13,6 +13,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase/mock_monetization_usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -386,4 +387,60 @@ func TestSubscriberTiersOrder(t *testing.T) {
 		a: {ID: a, PriceMinor: 200}, b: {ID: b, PriceMinor: 200}, c: {ID: c, PriceMinor: 100},
 	})
 	require.Equal(t, []uuid.UUID{c, a, b}, []uuid.UUID{tiers[0].ID, tiers[1].ID, tiers[2].ID})
+}
+
+func TestActiveSubscribersPagination(t *testing.T) {
+	ctx := t.Context()
+	repo := mock_monetization_usecase.NewMockMonetizationRepository(t)
+	users := mock_monetization_usecase.NewMockIdentityClient(t)
+	uc := &MonetizationUsecase{repo: repo, identity: users}
+	author := uuid.New()
+	created := incomeTime(t, "2025-01-01T10:00:00Z")
+	users.EXPECT().GetUsers(ctx, []uuid.UUID{author}).Return(map[uuid.UUID]*identity.UserInfo{author: {AuthorCreatedAt: &created}}, nil).Twice()
+	params := dto.ActiveSubscribersParams{Sort: "tier_asc", Query: "марта"}
+	items := make([]dto.ActiveSubscriber, 21)
+	for i := range items {
+		items[i] = dto.ActiveSubscriber{User: dto.SubscriberUser{ID: uuid.UUID{byte(i + 1)}}, SubscribedAt: created, PriceMinor: 15000}
+	}
+	repo.EXPECT().GetActiveSubscribers(ctx, author, params, (*dto.ActiveSubscribersCursor)(nil), 21).Return(items, nil).Once()
+	first, err := uc.GetActiveSubscribers(ctx, author, params)
+	require.NoError(t, err)
+	require.Equal(t, items[:20], first.Items)
+	require.NotNil(t, first.NextCursor)
+	params.Cursor = *first.NextCursor
+	for _, wrong := range []dto.ActiveSubscribersParams{
+		{Sort: "tier_desc", Query: params.Query, Cursor: params.Cursor},
+		{Sort: params.Sort, Query: "иван", Cursor: params.Cursor},
+		{Sort: params.Sort, Query: params.Query, Cursor: "broken"},
+	} {
+		_, err = uc.GetActiveSubscribers(ctx, author, wrong)
+		require.ErrorIs(t, err, cursor.ErrInvalidCursor)
+	}
+	_, err = uc.GetActiveSubscribers(ctx, uuid.New(), params)
+	require.ErrorIs(t, err, cursor.ErrInvalidCursor)
+	after := &dto.ActiveSubscribersCursor{
+		AuthorID: author, Sort: params.Sort, Query: params.Query, UserID: items[19].User.ID,
+		SubscribedAt: items[19].SubscribedAt, PriceMinor: items[19].PriceMinor,
+	}
+	repo.EXPECT().GetActiveSubscribers(ctx, author, params, after, 21).Return(items[20:], nil).Once()
+	last, err := uc.GetActiveSubscribers(ctx, author, params)
+	require.NoError(t, err)
+	require.Equal(t, items[20:], last.Items)
+	require.Nil(t, last.NextCursor)
+}
+
+func TestActiveSubscribersErrors(t *testing.T) {
+	ctx := t.Context()
+	repo := mock_monetization_usecase.NewMockMonetizationRepository(t)
+	users := mock_monetization_usecase.NewMockIdentityClient(t)
+	uc := &MonetizationUsecase{repo: repo, identity: users}
+	author := uuid.New()
+	params := dto.ActiveSubscribersParams{Sort: "new"}
+	users.EXPECT().GetUsers(ctx, []uuid.UUID{author}).Return(map[uuid.UUID]*identity.UserInfo{author: {}}, nil).Once()
+	_, err := uc.GetActiveSubscribers(ctx, author, params)
+	require.ErrorIs(t, err, ErrForbidden)
+	users.EXPECT().GetUsers(ctx, []uuid.UUID{author}).Return(map[uuid.UUID]*identity.UserInfo{author: {AuthorCreatedAt: new(time.Now())}}, nil).Once()
+	repo.EXPECT().GetActiveSubscribers(ctx, author, params, (*dto.ActiveSubscribersCursor)(nil), 21).Return(nil, context.DeadlineExceeded).Once()
+	_, err = uc.GetActiveSubscribers(ctx, author, params)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

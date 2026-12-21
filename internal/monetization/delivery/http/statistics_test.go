@@ -2,11 +2,14 @@ package handlers_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -75,4 +78,45 @@ func TestAuthorSubscribersStatisticsHTTP(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, serve(r, newRequest(http.MethodGet, path, "", &author)).Code)
 	require.Equal(t, http.StatusUnauthorized, serve(r, newRequest(http.MethodGet, path, "", nil)).Code)
 	require.Equal(t, http.StatusBadRequest, serve(r, newRequest(http.MethodGet, path+"?period=week", "", &author)).Code)
+}
+
+func TestActiveSubscribersHTTP(t *testing.T) {
+	const path = "/profile/me/statistics/subscribers/active"
+	r, uc := newRouter(t)
+	author := uuid.New()
+	reader, tier := uuid.New(), uuid.New()
+	params := dto.ActiveSubscribersParams{Sort: "tier_desc", Query: "Марта  Ким", Cursor: "next"}
+	uc.EXPECT().GetActiveSubscribers(mock.Anything, author, params).Return(&dto.ActiveSubscribersPage{
+		Items: []dto.ActiveSubscriber{{
+			User:         dto.SubscriberUser{ID: reader, Username: "martakim", Nickname: "Марта  Ким"},
+			Tier:         dto.SubscriptionTierReference{ID: tier, Name: "A", Status: "archived"},
+			SubscribedAt: time.Date(2025, 2, 1, 10, 0, 0, 0, time.UTC), PriceMinor: 15000,
+		}},
+	}, nil).Once()
+	rec := serve(r, newRequest(http.MethodGet, path+"?sort=tier_desc&q=%C2%85Марта++Ким%20&cursor=next", "", &author))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+	require.JSONEq(t, `{"items":[{
+		"user":{"id":"`+reader.String()+`","username":"martakim","nickname":"Марта  Ким"},
+		"tier":{"id":"`+tier.String()+`","name":"A","status":"archived"},
+		"subscribed_at":"2025-02-01T10:00:00Z"}],"next_cursor":null}`, rec.Body.String())
+
+	params = dto.ActiveSubscribersParams{Sort: "new"}
+	uc.EXPECT().GetActiveSubscribers(mock.Anything, author, params).Return(&dto.ActiveSubscribersPage{Items: []dto.ActiveSubscriber{}}, nil).Once()
+	rec = serve(r, newRequest(http.MethodGet, path+"?q=%20&period=year", "", &author))
+	require.JSONEq(t, `{"items":[],"next_cursor":null}`, rec.Body.String())
+	require.Equal(t, http.StatusUnauthorized, serve(r, newRequest(http.MethodGet, path, "", nil)).Code)
+	uc.EXPECT().GetActiveSubscribers(mock.Anything, author, params).Return(nil, usecase.ErrForbidden).Once()
+	rec = serve(r, newRequest(http.MethodGet, path, "", &author))
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	require.JSONEq(t, `{"error":"author_required"}`, rec.Body.String())
+	params.Cursor = "broken"
+	uc.EXPECT().GetActiveSubscribers(mock.Anything, author, params).Return(nil, cursor.ErrInvalidCursor).Once()
+	for query, code := range map[string]string{
+		"?sort=age": "invalid_sort", "?q=я": "invalid_query", "?q=" + strings.Repeat("я", 65): "invalid_query", "?cursor=broken": "invalid_cursor",
+	} {
+		rec = serve(r, newRequest(http.MethodGet, path+query, "", &author))
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		require.JSONEq(t, `{"error":"`+code+`"}`, rec.Body.String())
+	}
 }

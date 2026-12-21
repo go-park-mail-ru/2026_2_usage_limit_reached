@@ -12,6 +12,8 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/statistics"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/google/uuid"
 )
 
@@ -24,24 +26,19 @@ func (uc *MonetizationUsecase) GetAuthorIncome(ctx context.Context, authorID uui
 }
 
 func (uc *MonetizationUsecase) authorStatisticsRequest(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (dto.AuthorStatisticsRequest, error) {
-	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{authorID})
+	createdAt, err := uc.statisticsAuthorCreatedAt(ctx, authorID)
 	if err != nil {
-		return dto.AuthorStatisticsRequest{}, fmt.Errorf("get statistics author: %w", err)
+		return dto.AuthorStatisticsRequest{}, err
 	}
 
-	author := users[authorID]
-	if author == nil || author.AuthorCreatedAt == nil {
-		return dto.AuthorStatisticsRequest{}, ErrForbidden
-	}
-
-	from, to, err := params.Resolve(*author.AuthorCreatedAt, time.Now())
+	from, to, err := params.Resolve(createdAt, time.Now())
 	if err != nil {
 		return dto.AuthorStatisticsRequest{}, fmt.Errorf("resolve statistics period: %w: %w", ErrValidation, err)
 	}
 
 	return dto.AuthorStatisticsRequest{
 		AuthorID:        authorID,
-		AuthorCreatedAt: *author.AuthorCreatedAt,
+		AuthorCreatedAt: createdAt,
 		From:            from,
 		To:              to,
 		Timezone:        params.Timezone,
@@ -266,4 +263,58 @@ func (uc *MonetizationUsecase) UpdateSubscriberNickname(ctx context.Context, use
 		return mapRepoError("update subscriber nickname", err)
 	}
 	return nil
+}
+
+func (uc *MonetizationUsecase) statisticsAuthorCreatedAt(ctx context.Context, authorID uuid.UUID) (time.Time, error) {
+	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{authorID})
+	if err != nil {
+		return time.Time{}, fmt.Errorf("get statistics author: %w", err)
+	}
+
+	author := users[authorID]
+	if author == nil || author.AuthorCreatedAt == nil {
+		return time.Time{}, ErrForbidden
+	}
+	return *author.AuthorCreatedAt, nil
+}
+
+func (uc *MonetizationUsecase) GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams) (*dto.ActiveSubscribersPage, error) {
+	codec := cursor.Codec[dto.ActiveSubscribersCursor]{
+		Kind: "author_active_subscribers",
+		Valid: func(c *dto.ActiveSubscribersCursor) bool {
+			return c.AuthorID == authorID && c.Sort == params.Sort && c.Query == params.Query &&
+				c.UserID != uuid.Nil && !c.SubscribedAt.IsZero() && c.PriceMinor > 0
+		},
+	}
+
+	after, err := codec.Decode(params.Cursor)
+	if err != nil {
+		return nil, cursor.ErrInvalidCursor
+	}
+
+	if _, err := uc.statisticsAuthorCreatedAt(ctx, authorID); err != nil {
+		return nil, err
+	}
+
+	items, err := uc.repo.GetActiveSubscribers(ctx, authorID, params, after, limit+1)
+	if err != nil {
+		return nil, mapRepoError("get active subscribers", err)
+	}
+
+	page := feed.Paginate(items, limit, func(item dto.ActiveSubscriber) dto.ActiveSubscribersCursor {
+		return dto.ActiveSubscribersCursor{
+			AuthorID:     authorID,
+			Sort:         params.Sort,
+			Query:        params.Query,
+			UserID:       item.User.ID,
+			SubscribedAt: item.SubscribedAt,
+			PriceMinor:   item.PriceMinor,
+		}
+	})
+
+	next, err := codec.Encode(page.Next)
+	if err != nil {
+		return nil, fmt.Errorf("encode active subscribers cursor: %w", err)
+	}
+	return &dto.ActiveSubscribersPage{Items: page.Items, NextCursor: next}, nil
 }

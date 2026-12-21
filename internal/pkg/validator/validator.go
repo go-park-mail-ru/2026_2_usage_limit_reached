@@ -24,6 +24,11 @@ const (
 	postDraftStatus             = "draft"
 	postArchivedStatus          = "archived"
 
+	subscriberSortNew      = "new"
+	subscriberSortOld      = "old"
+	subscriberSortTierAsc  = "tier_asc"
+	subscriberSortTierDesc = "tier_desc"
+
 	postStatisticsSortNew             = "new"
 	postStatisticsSortOld             = "old"
 	postStatisticsSortDonationsDesc   = "donations_desc"
@@ -67,8 +72,9 @@ type SearchRules struct {
 }
 
 type StatisticsRules struct {
-	AllowedPeriods   map[string]bool `mapstructure:"allowed_periods"`
-	AllowedPostSorts map[string]bool `mapstructure:"allowed_post_sorts"`
+	AllowedSubscriberSorts map[string]bool `mapstructure:"allowed_subscriber_sorts"`
+	AllowedPeriods         map[string]bool `mapstructure:"allowed_periods"`
+	AllowedPostSorts       map[string]bool `mapstructure:"allowed_post_sorts"`
 }
 
 type FeedRules struct {
@@ -222,6 +228,10 @@ func DefaultConfig() ValidationConfig {
 			MaxCategories: 5,
 		},
 		Statistics: StatisticsRules{
+			AllowedSubscriberSorts: map[string]bool{
+				subscriberSortNew: true, subscriberSortOld: true,
+				subscriberSortTierAsc: true, subscriberSortTierDesc: true,
+			},
 			AllowedPeriods: map[string]bool{"7d": true, "30d": true, "year": true, "all": true},
 			AllowedPostSorts: map[string]bool{
 				postStatisticsSortNew:             true,
@@ -350,6 +360,9 @@ func (c ValidationConfig) Validate() error {
 	}
 	if len(c.Statistics.AllowedPeriods) == 0 {
 		errs = append(errs, errors.New("validator: statistics.allowed_periods must not be empty"))
+	}
+	if len(c.Statistics.AllowedSubscriberSorts) == 0 {
+		errs = append(errs, errors.New("validator: statistics.allowed_subscriber_sorts must not be empty"))
 	}
 	if len(c.Statistics.AllowedPostSorts) == 0 {
 		errs = append(errs, errors.New("validator: statistics.allowed_post_sorts must not be empty"))
@@ -497,6 +510,10 @@ func (v Validator) IsValidStatisticsPeriod(period, from, to, timezone string, no
 	start, fromErr := time.ParseInLocation(time.DateOnly, from, loc)
 	end, toErr := time.ParseInLocation(time.DateOnly, to, loc)
 	return fromErr == nil && toErr == nil && !start.After(end) && end.Format(time.DateOnly) <= now.In(loc).Format(time.DateOnly)
+}
+
+func (v Validator) IsValidSubscriberSort(sort string) bool {
+	return v.cfg.Statistics.AllowedSubscriberSorts[sort]
 }
 
 func (v Validator) IsValidPostStatisticsSort(sort string) bool {

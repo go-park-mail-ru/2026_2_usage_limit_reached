@@ -1,8 +1,10 @@
 package dto
 
 import (
+	"errors"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/google/uuid"
 )
 
@@ -123,4 +125,59 @@ type SubscriberChange struct {
 	TierID uuid.UUID
 	Date   *time.Time
 	Change int64
+}
+
+const (
+	SubscriberSortNew      = "new"
+	SubscriberSortOld      = "old"
+	SubscriberSortTierAsc  = "tier_asc"
+	SubscriberSortTierDesc = "tier_desc"
+)
+
+var (
+	ErrInvalidSubscriberQuery = errors.New("invalid_query")
+	ErrInvalidSubscriberSort  = errors.New("invalid_sort")
+)
+
+type ActiveSubscribersParams struct {
+	Sort   string
+	Query  string
+	Cursor string
+}
+
+func (p ActiveSubscribersParams) Validate(v *validator.Validator) error {
+	if !v.IsValidSearchQuery(p.Query) {
+		return ErrInvalidSubscriberQuery
+	}
+	if !v.IsValidSubscriberSort(p.Sort) {
+		return ErrInvalidSubscriberSort
+	}
+	return nil
+}
+
+type SubscriberUser struct {
+	ID       uuid.UUID `json:"id"`
+	Username string    `json:"username"`
+	Nickname string    `json:"nickname"`
+}
+
+type ActiveSubscriber struct {
+	User         SubscriberUser            `json:"user"`
+	Tier         SubscriptionTierReference `json:"tier"`
+	SubscribedAt time.Time                 `json:"subscribed_at"`
+	PriceMinor   int64                     `json:"-"`
+}
+
+type ActiveSubscribersPage struct {
+	Items      []ActiveSubscriber `json:"items"`
+	NextCursor *string            `json:"next_cursor"`
+}
+
+type ActiveSubscribersCursor struct {
+	AuthorID     uuid.UUID `json:"author_id"`
+	Sort         string    `json:"sort"`
+	Query        string    `json:"q"`
+	UserID       uuid.UUID `json:"user_id"`
+	SubscribedAt time.Time `json:"subscribed_at"`
+	PriceMinor   int64     `json:"price_minor"`
 }

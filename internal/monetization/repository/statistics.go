@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -417,4 +418,94 @@ func (r *MonetizationRepository) UpdateSubscriberNickname(ctx context.Context, u
 		return fmt.Errorf("update subscriber nickname: %w", err)
 	}
 	return nil
+}
+
+func (r *MonetizationRepository) GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int) ([]dto.ActiveSubscriber, error) {
+	const base = `
+		SELECT p.user_id, p.username, p.nickname, st.id, st.name,
+			CASE WHEN st.retired_at IS NULL THEN 'open' ELSE 'archived' END,
+			started.subscribed_at, bp.amount_minor
+		FROM subscription s
+		JOIN subscriber_profile p ON p.user_id = s.user_id
+		JOIN subscription_period sp ON sp.subscription_id = s.id
+		JOIN payment_order po ON po.id = sp.payment_order_id
+		JOIN billing_plan bp ON bp.id = sp.billing_plan_id
+		JOIN subscription_type st ON st.id = bp.subscription_type_id
+		JOIN LATERAL (
+			SELECT GREATEST(purchase.period_start, purchase.activation_processed_at) AS subscribed_at
+			FROM subscription_period purchase
+			JOIN payment_order payment ON payment.id = purchase.payment_order_id
+			WHERE purchase.subscription_id = s.id AND purchase.request_action = 'subscribe'
+				AND payment.status = 'paid' AND purchase.activation_processed_at IS NOT NULL
+				AND (purchase.revoked_at IS NULL OR purchase.revoked_at > GREATEST(purchase.period_start, purchase.activation_processed_at))
+			ORDER BY subscribed_at DESC
+			LIMIT 1
+		) started ON TRUE
+		WHERE st.author_id = $1 AND s.status = 'active' AND po.status = 'paid'
+			AND sp.revoked_at IS NULL AND sp.activation_processed_at <= now() AND sp.period_start <= now()
+			AND compute_subscription_period_end(sp.period_start, bp.interval_unit, bp.interval_count) > now()
+			AND ($2::text IS NULL OR p.username ILIKE $2 OR p.nickname ILIKE $2)
+	`
+	var search *string
+	if params.Query != "" {
+		pattern := "%" + util.EscapeLike(params.Query) + "%"
+		search = &pattern
+	}
+	query := base
+	args := []any{authorID, search, limit}
+	condition, order := activeSubscribersOrder(params.Sort)
+
+	if after != nil {
+		query += " AND (" + condition + ")"
+		args = append(args, after.SubscribedAt, after.UserID)
+		if params.Sort == dto.SubscriberSortTierAsc || params.Sort == dto.SubscriberSortTierDesc {
+			args = append(args, after.PriceMinor)
+		}
+	}
+	query += " ORDER BY " + order + " LIMIT $3"
+
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get active subscribers: query: %w", err)
+	}
+	defer rows.Close()
+
+	items := make([]dto.ActiveSubscriber, 0, limit)
+	for rows.Next() {
+		var item dto.ActiveSubscriber
+		if err := rows.Scan(
+			&item.User.ID,
+			&item.User.Username,
+			&item.User.Nickname,
+			&item.Tier.ID,
+			&item.Tier.Name,
+			&item.Tier.Status,
+			&item.SubscribedAt,
+			&item.PriceMinor,
+		); err != nil {
+			return nil, fmt.Errorf("get active subscribers: scan: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get active subscribers: rows: %w", err)
+	}
+	return items, nil
+}
+
+func activeSubscribersOrder(sort string) (condition, order string) {
+	const (
+		newerFirst = "subscribed_at DESC, p.user_id ASC"
+		afterNew   = "subscribed_at < $4 OR (subscribed_at = $4 AND p.user_id > $5)"
+	)
+	switch sort {
+	case dto.SubscriberSortOld:
+		return "(subscribed_at, p.user_id) > ($4, $5)", "subscribed_at ASC, p.user_id ASC"
+	case dto.SubscriberSortTierAsc:
+		return "bp.amount_minor > $6 OR (bp.amount_minor = $6 AND (" + afterNew + "))", "bp.amount_minor ASC, " + newerFirst
+	case dto.SubscriberSortTierDesc:
+		return "bp.amount_minor < $6 OR (bp.amount_minor = $6 AND (" + afterNew + "))", "bp.amount_minor DESC, " + newerFirst
+	default:
+		return afterNew, newerFirst
+	}
 }

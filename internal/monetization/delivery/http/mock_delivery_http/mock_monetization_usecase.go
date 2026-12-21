@@ -408,6 +408,80 @@ func (_c *MockMonetizationUsecase_Donate_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// GetActiveSubscribers provides a mock function for the type MockMonetizationUsecase
+func (_mock *MockMonetizationUsecase) GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams) (*dto.ActiveSubscribersPage, error) {
+	ret := _mock.Called(ctx, authorID, params)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetActiveSubscribers")
+	}
+
+	var r0 *dto.ActiveSubscribersPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams) (*dto.ActiveSubscribersPage, error)); ok {
+		return returnFunc(ctx, authorID, params)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams) *dto.ActiveSubscribersPage); ok {
+		r0 = returnFunc(ctx, authorID, params)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.ActiveSubscribersPage)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams) error); ok {
+		r1 = returnFunc(ctx, authorID, params)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationUsecase_GetActiveSubscribers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetActiveSubscribers'
+type MockMonetizationUsecase_GetActiveSubscribers_Call struct {
+	*mock.Call
+}
+
+// GetActiveSubscribers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - params dto.ActiveSubscribersParams
+func (_e *MockMonetizationUsecase_Expecter) GetActiveSubscribers(ctx any, authorID any, params any) *MockMonetizationUsecase_GetActiveSubscribers_Call {
+	return &MockMonetizationUsecase_GetActiveSubscribers_Call{Call: _e.mock.On("GetActiveSubscribers", ctx, authorID, params)}
+}
+
+func (_c *MockMonetizationUsecase_GetActiveSubscribers_Call) Run(run func(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams)) *MockMonetizationUsecase_GetActiveSubscribers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.ActiveSubscribersParams
+		if args[2] != nil {
+			arg2 = args[2].(dto.ActiveSubscribersParams)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetActiveSubscribers_Call) Return(activeSubscribersPage *dto.ActiveSubscribersPage, err error) *MockMonetizationUsecase_GetActiveSubscribers_Call {
+	_c.Call.Return(activeSubscribersPage, err)
+	return _c
+}
+
+func (_c *MockMonetizationUsecase_GetActiveSubscribers_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams) (*dto.ActiveSubscribersPage, error)) *MockMonetizationUsecase_GetActiveSubscribers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetAuthorBalance provides a mock function for the type MockMonetizationUsecase
 func (_mock *MockMonetizationUsecase) GetAuthorBalance(ctx context.Context, authorID uuid.UUID) (*dto.AuthorBalance, error) {
 	ret := _mock.Called(ctx, authorID)

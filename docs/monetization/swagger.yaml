@@ -1,5 +1,24 @@
 components:
   schemas:
+    dto.ActiveSubscriber:
+      properties:
+        subscribed_at:
+          type: string
+        tier:
+          $ref: '#/components/schemas/dto.SubscriptionTierReference'
+        user:
+          $ref: '#/components/schemas/dto.SubscriberUser'
+      type: object
+    dto.ActiveSubscribersPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/dto.ActiveSubscriber'
+          type: array
+          uniqueItems: false
+        next_cursor:
+          type: string
+      type: object
     dto.AuthorBalance:
       properties:
         available_minor:
@@ -286,6 +305,15 @@ components:
         name:
           type: string
         status:
+          type: string
+      type: object
+    dto.SubscriberUser:
+      properties:
+        id:
+          type: string
+        nickname:
+          type: string
+        username:
           type: string
       type: object
     dto.SubscriptionOptionsResponse:
@@ -1084,6 +1112,66 @@ paths:
       security:
       - CookieAuth: []
       summary: Динамика подписчиков автора
+      tags:
+      - statistics
+  /profile/me/statistics/subscribers/active:
+    get:
+      parameters:
+      - description: Сортировка
+        in: query
+        name: sort
+        schema:
+          default: new
+          enum:
+          - new
+          - old
+          - tier_asc
+          - tier_desc
+          type: string
+      - description: Поиск по имени и нику
+        in: query
+        name: q
+        schema:
+          type: string
+      - description: Курсор следующей страницы
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.ActiveSubscribersPage'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Internal Server Error
+      security:
+      - CookieAuth: []
+      summary: Активные подписчики автора
       tags:
       - statistics
   /profile/me/tiers:

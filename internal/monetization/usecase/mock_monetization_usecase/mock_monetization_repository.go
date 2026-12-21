@@ -531,6 +531,92 @@ func (_c *MockMonetizationRepository_FailSubscriptionPurchase_Call) RunAndReturn
 	return _c
 }
 
+// GetActiveSubscribers provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int) ([]dto.ActiveSubscriber, error) {
+	ret := _mock.Called(ctx, authorID, params, after, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetActiveSubscribers")
+	}
+
+	var r0 []dto.ActiveSubscriber
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams, *dto.ActiveSubscribersCursor, int) ([]dto.ActiveSubscriber, error)); ok {
+		return returnFunc(ctx, authorID, params, after, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams, *dto.ActiveSubscribersCursor, int) []dto.ActiveSubscriber); ok {
+		r0 = returnFunc(ctx, authorID, params, after, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.ActiveSubscriber)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, dto.ActiveSubscribersParams, *dto.ActiveSubscribersCursor, int) error); ok {
+		r1 = returnFunc(ctx, authorID, params, after, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockMonetizationRepository_GetActiveSubscribers_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetActiveSubscribers'
+type MockMonetizationRepository_GetActiveSubscribers_Call struct {
+	*mock.Call
+}
+
+// GetActiveSubscribers is a helper method to define mock.On call
+//   - ctx context.Context
+//   - authorID uuid.UUID
+//   - params dto.ActiveSubscribersParams
+//   - after *dto.ActiveSubscribersCursor
+//   - limit int
+func (_e *MockMonetizationRepository_Expecter) GetActiveSubscribers(ctx any, authorID any, params any, after any, limit any) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	return &MockMonetizationRepository_GetActiveSubscribers_Call{Call: _e.mock.On("GetActiveSubscribers", ctx, authorID, params, after, limit)}
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscribers_Call) Run(run func(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int)) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 dto.ActiveSubscribersParams
+		if args[2] != nil {
+			arg2 = args[2].(dto.ActiveSubscribersParams)
+		}
+		var arg3 *dto.ActiveSubscribersCursor
+		if args[3] != nil {
+			arg3 = args[3].(*dto.ActiveSubscribersCursor)
+		}
+		var arg4 int
+		if args[4] != nil {
+			arg4 = args[4].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscribers_Call) Return(activeSubscribers []dto.ActiveSubscriber, err error) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	_c.Call.Return(activeSubscribers, err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_GetActiveSubscribers_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams, after *dto.ActiveSubscribersCursor, limit int) ([]dto.ActiveSubscriber, error)) *MockMonetizationRepository_GetActiveSubscribers_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetActiveSubscriptions provides a mock function for the type MockMonetizationRepository
 func (_mock *MockMonetizationRepository) GetActiveSubscriptions(ctx context.Context, readerID uuid.UUID, authorIDs []uuid.UUID) (map[uuid.UUID]*models.CurrentSubscription, error) {
 	ret := _mock.Called(ctx, readerID, authorIDs)

@@ -26,6 +26,7 @@ const (
 type MonetizationUsecase interface {
 	GetAuthorIncome(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (*dto.AuthorIncome, error)
 	GetAuthorSubscribersStatistics(ctx context.Context, authorID uuid.UUID, params statistics.PeriodParams) (*dto.AuthorSubscribersStatistics, error)
+	GetActiveSubscribers(ctx context.Context, authorID uuid.UUID, params dto.ActiveSubscribersParams) (*dto.ActiveSubscribersPage, error)
 	GetAuthorBalance(ctx context.Context, authorID uuid.UUID) (*dto.AuthorBalance, error)
 	CreateAuthorPayout(ctx context.Context, authorID uuid.UUID, req dto.CreatePayoutRequest) (*dto.PayoutResponse, error)
 	GetPayoutSettings(ctx context.Context, authorID uuid.UUID) (*dto.PayoutSettings, error)

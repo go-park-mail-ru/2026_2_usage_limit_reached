@@ -329,7 +329,8 @@ func TestSubscriberStatisticsRepository(t *testing.T) {
 	require.NoError(t, pool.ExpectationsWereMet())
 }
 
-func TestSubscriberStatisticsPostgres(t *testing.T) {
+func statisticsPostgres(t *testing.T) (*MonetizationRepository, func(string, ...any), pgx.Tx) {
+	t.Helper()
 	dsn := os.Getenv("POSTY_STATISTICS_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("POSTY_STATISTICS_TEST_DATABASE_URL is not set")
@@ -337,10 +338,10 @@ func TestSubscriberStatisticsPostgres(t *testing.T) {
 	ctx := t.Context()
 	conn, err := pgx.Connect(ctx, dsn)
 	require.NoError(t, err)
-	defer func() { require.NoError(t, conn.Close(ctx)) }()
+	t.Cleanup(func() { require.NoError(t, conn.Close(context.Background())) })
 	tx, err := conn.Begin(ctx)
 	require.NoError(t, err)
-	defer func() { require.NoError(t, tx.Rollback(ctx)) }()
+	t.Cleanup(func() { require.NoError(t, tx.Rollback(context.Background())) })
 
 	exec := func(query string, args ...any) {
 		t.Helper()
@@ -357,6 +358,12 @@ func TestSubscriberStatisticsPostgres(t *testing.T) {
 		require.NoError(t, err)
 		exec(string(sql))
 	}
+	return &MonetizationRepository{pool: conn}, exec, tx
+}
+
+func TestSubscriberStatisticsPostgres(t *testing.T) {
+	ctx := t.Context()
+	_, exec, tx := statisticsPostgres(t)
 	author, reader, sub := uuid.New(), uuid.New(), uuid.New()
 	a, b := uuid.New(), uuid.New()
 	exec(`INSERT INTO "user"(id,username,nickname,email,password_hash) VALUES
@@ -442,5 +449,126 @@ func TestUpdateSubscriberNickname(t *testing.T) {
 	}
 	pool.ExpectExec(query).WithArgs(repoTestPayerID, "Марта").WillReturnError(errRepoTestDB)
 	require.ErrorIs(t, repo.UpdateSubscriberNickname(t.Context(), repoTestPayerID, "Марта"), errRepoTestDB)
+	require.NoError(t, pool.ExpectationsWereMet())
+}
+
+func TestActiveSubscribersPostgres(t *testing.T) {
+	repo, exec, tx := statisticsPostgres(t)
+	ctx := t.Context()
+	var now time.Time
+	require.NoError(t, tx.QueryRow(ctx, "SELECT now()").Scan(&now))
+	day := func(days int) time.Time { return now.Add(-time.Duration(days) * 24 * time.Hour) }
+	author, low, high := uuid.New(), uuid.New(), uuid.New()
+	exec(`INSERT INTO "user"(id,username,nickname,email,password_hash) VALUES ($1,'author','author','author@example.test','test')`, author)
+	exec(`INSERT INTO author(id,bio,category) VALUES ($1,'test','Другое')`, author)
+	exec(`INSERT INTO subscription_type(id,author_id,name,description) VALUES ($1,$3,'A','tier'), ($2,$3,'B','tier')`, low, high, author)
+	exec(`INSERT INTO billing_plan(id,subscription_type_id,interval_unit,interval_count,amount_minor,currency)
+		VALUES ($1,$1,'day',30,10000,'RUB'), ($2,$2,'day',30,20000,'RUB')`, low, high)
+	reader := func(n byte, name string, tier uuid.UUID) uuid.UUID {
+		t.Helper()
+		id := uuid.UUID{n}
+		username := fmt.Sprintf("reader%d", n)
+		exec(`INSERT INTO "user"(id,username,nickname,email,password_hash) VALUES ($1,$2,$3,$4,'test')`, id, username, name, username+"@example.test")
+		exec(`INSERT INTO subscriber_profile(user_id, username, nickname) VALUES ($1,$2,$3)`, id, username, name)
+		exec(`INSERT INTO subscription(id,user_id,billing_plan_id,status,started_at) VALUES ($1,$1,$2,'active',$3)`, id, tier, day(100))
+		return id
+	}
+	period := func(user, tier uuid.UUID, action string, start, activated time.Time, revoked *time.Time) {
+		t.Helper()
+		order := uuid.New()
+		origin := "manual"
+		var previousTier *uuid.UUID
+		switch action {
+		case "upgrade":
+			previousTier = &low
+		case "":
+			origin = "auto_renewal"
+		}
+		exec(`INSERT INTO payment_order(id,payer_id,request_key,purpose,origin,expected_amount_minor,currency,provider,
+			provider_payment_id,status,provider_status,charged_amount_minor,charged_currency,completed_at,paid_at)
+			VALUES ($1,$2,$3,'subscription_period',$5,10000,'RUB','yookassa',$3,'paid','succeeded',10000,'RUB',$4,$4)`,
+			order, user, order.String(), activated, origin)
+		exec(`INSERT INTO subscription_period(payment_order_id,subscription_id,billing_plan_id,period_start,
+			activation_processed_at,revoked_at,request_action,expected_current_tier_id)
+			VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,''),$8)`, order, user, tier, start, activated, revoked, action, previousTier)
+	}
+	a := reader(1, "Marta_%", high)
+	b := reader(2, "Marta AB", low)
+	c := reader(3, "Lena", low)
+	d := reader(4, "Anna", high)
+	// Задержка автопродления и последующий апгрейд сохраняют дату первой активации.
+	renewed := day(10).Add(17 * time.Second)
+	period(a, low, "subscribe", day(40), day(40), &renewed)
+	period(a, low, "", day(10).Add(15*time.Second), renewed, new(day(5)))
+	period(a, high, "upgrade", day(5), day(5), nil)
+	// Повторное оформление начинает новый срок с момента активации.
+	period(b, low, "subscribe", day(60), day(60), new(day(3)))
+	period(b, low, "subscribe", day(4), day(3), nil)
+	period(c, low, "subscribe", day(3), day(3), nil)
+	period(d, high, "subscribe", day(1), day(1), nil)
+	period(reader(5, "Expired", low), low, "subscribe", day(30), day(30), nil)
+	period(reader(6, "Revoked", low), low, "subscribe", day(2), day(2), &now)
+	period(reader(7, "Future", low), low, "subscribe", day(-1), now, nil)
+	exec("UPDATE subscription_type SET retired_at = now() WHERE id = $1", low)
+	for sort, want := range map[string][]uuid.UUID{
+		"new": {d, b, c, a}, "old": {a, b, c, d}, "tier_asc": {b, c, d, a}, "tier_desc": {d, a, b, c},
+	} {
+		t.Run(sort, func(t *testing.T) {
+			var after *dto.ActiveSubscribersCursor
+			params := dto.ActiveSubscribersParams{Sort: sort}
+			for _, id := range want {
+				items, err := repo.GetActiveSubscribers(ctx, author, params, after, 1)
+				require.NoError(t, err)
+				require.Len(t, items, 1)
+				item := items[0]
+				require.Equal(t, id, item.User.ID)
+				after = &dto.ActiveSubscribersCursor{UserID: id, SubscribedAt: item.SubscribedAt, PriceMinor: item.PriceMinor}
+			}
+			items, err := repo.GetActiveSubscribers(ctx, author, params, after, 1)
+			require.NoError(t, err)
+			require.Empty(t, items)
+		})
+	}
+	search := func(query string) dto.ActiveSubscriber {
+		t.Helper()
+		items, err := repo.GetActiveSubscribers(ctx, author, dto.ActiveSubscribersParams{Query: query, Sort: "new"}, nil, 21)
+		require.NoError(t, err)
+		require.Len(t, items, 1)
+		return items[0]
+	}
+	first := search("Ta_%")
+	require.Equal(t, a, first.User.ID)
+	require.Equal(t, high, first.Tier.ID)
+	require.True(t, first.SubscribedAt.Equal(day(40)))
+	second := search("ADER2")
+	require.Equal(t, b, second.User.ID)
+	require.Equal(t, "archived", second.Tier.Status)
+	require.True(t, second.SubscribedAt.Equal(day(3)))
+	items, err := repo.GetActiveSubscribers(ctx, uuid.New(), dto.ActiveSubscribersParams{Sort: "new"}, nil, 21)
+	require.NoError(t, err)
+	require.Empty(t, items)
+}
+
+func TestGetActiveSubscribers(t *testing.T) {
+	repo, pool := newRepository(t)
+	ctx := t.Context()
+	params := dto.ActiveSubscribersParams{Sort: "new", Query: "a_%"}
+	pattern := `%a\_\%%`
+	args := []any{repoTestAuthorID, &pattern, 21}
+	cols := []string{"user_id", "username", "nickname", "id", "name", "status", "subscribed_at", "amount_minor"}
+	id, tier := uuid.New(), uuid.New()
+	rows := pgxmock.NewRows(cols).AddRow(id, "reader", "Reader", tier, "Tier", "open", repoTestTime, int64(500))
+	pool.ExpectQuery("ORDER BY subscribed_at DESC, p.user_id ASC LIMIT").WithArgs(args...).WillReturnRows(rows).RowsWillBeClosed()
+	items, err := repo.GetActiveSubscribers(ctx, repoTestAuthorID, params, nil, 21)
+	require.NoError(t, err)
+	require.Equal(t, []dto.ActiveSubscriber{{
+		User:         dto.SubscriberUser{ID: id, Username: "reader", Nickname: "Reader"},
+		Tier:         dto.SubscriptionTierReference{ID: tier, Name: "Tier", Status: "open"},
+		SubscribedAt: repoTestTime, PriceMinor: 500,
+	}}, items)
+
+	pool.ExpectQuery("FROM subscription s").WithArgs(args...).WillReturnError(errRepoTestDB)
+	_, err = repo.GetActiveSubscribers(ctx, repoTestAuthorID, params, nil, 21)
+	require.ErrorIs(t, err, errRepoTestDB)
 	require.NoError(t, pool.ExpectationsWereMet())
 }

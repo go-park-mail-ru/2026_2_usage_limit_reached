@@ -32,10 +32,12 @@ type Comment struct {
 
 type CommentListItem struct {
 	Comment
-	LikesCount   int64
-	LikedByMe    bool
-	RepliesCount int64
-	Deleted      bool
+	LikesCount         int64
+	LikedByMe          bool
+	RepliesCount       int64
+	ThreadRepliesCount *int64
+	BranchPath         string
+	Deleted            bool
 }
 
 type CommentContext struct {

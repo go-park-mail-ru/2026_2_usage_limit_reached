@@ -11,24 +11,27 @@ import (
 	"github.com/google/uuid"
 )
 
+type commentCursorScope struct {
+	PostID   uuid.UUID
+	ParentID *uuid.UUID
+	Sort     string
+}
+
 func loadCommentPage[C any](
 	ctx context.Context,
 	params dto.CommentListParams,
 	rawCursor string,
 	codec cursor.Codec[C],
 	fetch func(context.Context, dto.CommentListParams, *C) (*dto.CommentPage[C], error),
-	scope func(*C) (uuid.UUID, *uuid.UUID),
+	scope func(*C) commentCursorScope,
 ) (*dto.CommentPage[string], error) {
 	cur, err := codec.Decode(rawCursor)
 	if err != nil {
 		return nil, fmt.Errorf("decode comment cursor: %w: %w", validator.ErrValidation, err)
 	}
 
-	if cur != nil {
-		postID, parentID := scope(cur)
-		if !matchesCommentCursor(postID, parentID, params.PostID, params.ParentID) {
-			return nil, fmt.Errorf("cursor does not match comment list: %w", validator.ErrValidation)
-		}
+	if cur != nil && !matchesCommentCursor(scope(cur), params) {
+		return nil, fmt.Errorf("cursor does not match comment list: %w", validator.ErrValidation)
 	}
 
 	page, err := fetch(ctx, params, cur)
@@ -47,22 +50,27 @@ func loadCommentPage[C any](
 	}, nil
 }
 
-func timedCursorScope(c *dto.TimedCommentsCursor) (uuid.UUID, *uuid.UUID) {
-	return c.PostID, c.ParentID
+func timedCursorScope(c *dto.TimedCommentsCursor) commentCursorScope {
+	return commentCursorScope{PostID: c.PostID, ParentID: c.ParentID, Sort: c.Sort}
 }
 
-func popularCursorScope(c *dto.PopularCommentsCursor) (uuid.UUID, *uuid.UUID) {
-	return c.PostID, c.ParentID
+func popularCursorScope(c *dto.PopularCommentsCursor) commentCursorScope {
+	return commentCursorScope{PostID: c.PostID, ParentID: c.ParentID, Sort: c.Sort}
 }
 
-func matchesCommentCursor(cursorPostID uuid.UUID, cursorParentID *uuid.UUID, postID uuid.UUID, parentID *uuid.UUID) bool {
-	if cursorPostID != postID {
+func branchCursorScope(c *dto.CommentBranchCursor) commentCursorScope {
+	rootID := c.RootID
+	return commentCursorScope{PostID: c.PostID, ParentID: &rootID, Sort: c.Sort}
+}
+
+func matchesCommentCursor(cursor commentCursorScope, params dto.CommentListParams) bool {
+	if cursor.PostID != params.PostID || cursor.Sort != params.Sort {
 		return false
 	}
 
-	if parentID == nil {
-		return cursorParentID == nil
+	if params.ParentID == nil {
+		return cursor.ParentID == nil
 	}
 
-	return cursorParentID != nil && *cursorParentID == *parentID
+	return cursor.ParentID != nil && *cursor.ParentID == *params.ParentID
 }

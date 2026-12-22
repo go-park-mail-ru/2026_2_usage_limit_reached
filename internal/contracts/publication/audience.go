@@ -1,6 +1,16 @@
 package publication
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type ResolvePublicationAudienceRequest struct {
+	AuthorID       uuid.UUID
+	PublishedAt    time.Time
+	RequiredTierID *uuid.UUID
+}
 
 type AudienceRecipient struct {
 	RecipientID             uuid.UUID

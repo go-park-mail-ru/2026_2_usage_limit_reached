@@ -10,7 +10,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"

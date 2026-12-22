@@ -9,17 +9,37 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/messaging"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 const (
-	eventsQueue     = "notification.events"
-	retryExchange   = "notification.retry"
-	retryRoutingKey = "notification.retry"
-	reconnectDelay  = 3 * time.Second
-	handleTimeout   = 5 * time.Second
+	eventsQueue      = "notification.events"
+	retryExchange    = "notification.retry"
+	retryRoutingKey  = "notification.retry"
+	reconnectDelay   = 3 * time.Second
+	handleTimeout    = 5 * time.Second
+	retryCountHeader = "notification-retry-count"
 )
+
+type Config struct {
+	MaxRetries int `mapstructure:"max_retries"`
+}
+
+func DefaultConfig() Config { return Config{MaxRetries: 100} }
+
+func (c Config) Validate() error {
+	if c.MaxRetries < 0 || int64(c.MaxRetries) > 2147483647 {
+		return fmt.Errorf("notification consumer: max_retries must be between 0 and 2147483647, got %d", c.MaxRetries)
+	}
+	return nil
+}
+
+type retryPublisher interface {
+	Publish(context.Context, messaging.PublishRequest) error
+	Close()
+}
 
 type NotificationUsecase interface {
 	ProcessEvent(ctx context.Context, event *dto.EventInput) error
@@ -28,15 +48,17 @@ type NotificationUsecase interface {
 type Consumer struct {
 	cfg            rabbitmq.RabbitMQConfig
 	usecase        NotificationUsecase
-	retryPublisher *rabbitmq.Publisher
+	retryPublisher retryPublisher
+	maxRetries     int
 	logger         *slog.Logger
 }
 
-func NewConsumer(cfg rabbitmq.RabbitMQConfig, uc NotificationUsecase, logger *slog.Logger) *Consumer {
+func NewConsumer(cfg rabbitmq.RabbitMQConfig, consumerCfg Config, uc NotificationUsecase, logger *slog.Logger) *Consumer {
 	return &Consumer{
 		cfg:            cfg,
 		usecase:        uc,
 		retryPublisher: rabbitmq.NewPublisher(cfg, retryExchange),
+		maxRetries:     consumerCfg.MaxRetries,
 		logger:         logger,
 	}
 }
@@ -116,9 +138,36 @@ func (c *Consumer) processDelivery(ctx context.Context, delivery amqp.Delivery) 
 
 	c.logger.ErrorContext(ctx, "notification event processing failed", "event_id", event.ID, "error", err)
 
-	if err := c.retryPublisher.Publish(ctx, retryRoutingKey, event.ID.String(), delivery.Body); err != nil {
+	count, countErr := retryCount(delivery.Headers)
+	if countErr != nil {
+		c.logger.WarnContext(ctx, "invalid notification retry count", "event_id", event.ID, "error", countErr)
+		return delivery.Nack(false, false)
+	}
+	if count >= c.maxRetries {
+		c.logger.ErrorContext(ctx, "notification retries exhausted", "event_id", event.ID, "retries", count)
+		return delivery.Nack(false, false)
+	}
+	headers := make(amqp.Table, len(delivery.Headers)+1)
+	for key, value := range delivery.Headers {
+		headers[key] = value
+	}
+	headers[retryCountHeader] = int32(count + 1)
+
+	if err := c.retryPublisher.Publish(ctx, messaging.PublishRequest{Key: retryRoutingKey, ID: event.ID.String(), Body: delivery.Body, Headers: headers}); err != nil {
 		return fmt.Errorf("publish retry for %s: %w", event.ID, err)
 	}
 
 	return delivery.Ack(false)
+}
+
+func retryCount(headers amqp.Table) (int, error) {
+	value, ok := headers[retryCountHeader]
+	if !ok {
+		return 0, nil
+	}
+	count, ok := value.(int32)
+	if !ok || count < 0 {
+		return 0, fmt.Errorf("invalid %s header", retryCountHeader)
+	}
+	return int(count), nil
 }

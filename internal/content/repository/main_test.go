@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox/postgres"
 	"github.com/google/uuid"
 	"github.com/pashagolub/pgxmock/v5"
 )

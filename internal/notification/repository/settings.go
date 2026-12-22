@@ -65,7 +65,9 @@ func (r *Repository) SaveSettings(ctx context.Context, recipientID uuid.UUID, se
 		recipient_id, new_posts_enabled, new_posts_scope, comments_enabled,
 		comments_on_my_posts, comments_replies_to_me, likes_on_my_posts,
 		likes_on_my_comments, new_subscribers_enabled, donations_enabled
-	) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+	) VALUES (@recipient_id, @new_posts_enabled, @new_posts_scope, @comments_enabled,
+		@comments_on_my_posts, @comments_replies_to_me, @likes_on_my_posts,
+		@likes_on_my_comments, @new_subscribers_enabled, @donations_enabled)
 	ON CONFLICT (recipient_id) DO UPDATE SET
 		new_posts_enabled = EXCLUDED.new_posts_enabled,
 		new_posts_scope = EXCLUDED.new_posts_scope,
@@ -76,18 +78,19 @@ func (r *Repository) SaveSettings(ctx context.Context, recipientID uuid.UUID, se
 		likes_on_my_comments = EXCLUDED.likes_on_my_comments,
 		new_subscribers_enabled = EXCLUDED.new_subscribers_enabled,
 		donations_enabled = EXCLUDED.donations_enabled`
-	_, err := r.pool.Exec(ctx, query,
-		recipientID,
-		settings.NewPostsEnabled,
-		string(settings.NewPostsScope),
-		settings.CommentsEnabled,
-		settings.CommentsOnMyPosts,
-		settings.CommentsRepliesToMe,
-		settings.LikesOnMyPosts,
-		settings.LikesOnMyComments,
-		settings.NewSubscribersEnabled,
-		settings.DonationsEnabled,
-	)
+		
+	_, err := r.pool.Exec(ctx, query, pgx.NamedArgs{
+		"recipient_id":            recipientID,
+		"new_posts_enabled":       settings.NewPostsEnabled,
+		"new_posts_scope":         string(settings.NewPostsScope),
+		"comments_enabled":        settings.CommentsEnabled,
+		"comments_on_my_posts":    settings.CommentsOnMyPosts,
+		"comments_replies_to_me":  settings.CommentsRepliesToMe,
+		"likes_on_my_posts":       settings.LikesOnMyPosts,
+		"likes_on_my_comments":    settings.LikesOnMyComments,
+		"new_subscribers_enabled": settings.NewSubscribersEnabled,
+		"donations_enabled":       settings.DonationsEnabled,
+	})
 	if err != nil {
 		return fmt.Errorf("save notification settings for %s: %w", recipientID, err)
 	}

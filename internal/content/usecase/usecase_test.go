@@ -481,7 +481,7 @@ func TestContentUsecase_CreatePost_Success(t *testing.T) {
 
 	recipients := []publication.AudienceRecipient{{RecipientID: uuid.New(), AccessibleAtPublication: true}}
 	monetization := newMonetizationMock(t)
-	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, postUserID, postPublication.PublishedAt, (*uuid.UUID)(nil)).
+	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, publication.ResolvePublicationAudienceRequest{AuthorID: postUserID, PublishedAt: postPublication.PublishedAt}).
 		Return(recipients, nil)
 
 	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(nil).Once()
@@ -977,7 +977,9 @@ func TestContentUsecase_CreatePost_RegistrationFailure(t *testing.T) {
 	expectPostTx(repo, &testPostTx{MockRepository: repo, publication: models.Publication{EventID: uuid.New(), PublishedAt: time.Now()}})
 	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil).Once()
 	monetization := newMonetizationMock(t)
-	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, postUserID, mock.Anything, (*uuid.UUID)(nil)).Return(nil, nil).Once()
+	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, mock.MatchedBy(func(request publication.ResolvePublicationAudienceRequest) bool {
+		return request.AuthorID == postUserID && request.RequiredTierID == nil
+	})).Return(nil, nil).Once()
 	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(context.DeadlineExceeded).Once()
 	uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
 

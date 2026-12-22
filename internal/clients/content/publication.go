@@ -37,6 +37,7 @@ func (c *Client) GetPublicationAudience(ctx context.Context, eventID uuid.UUID) 
 			if err != nil || id == uuid.Nil {
 				return nil, fmt.Errorf("invalid publication recipient %q", row.GetRecipientId())
 			}
+
 			recipients = append(recipients, publication.AudienceRecipient{RecipientID: id, AccessibleAtPublication: row.GetAccessible()})
 		}
 
@@ -47,6 +48,7 @@ func (c *Client) GetPublicationAudience(ctx context.Context, eventID uuid.UUID) 
 		if next <= cursor {
 			return nil, fmt.Errorf("publication audience cursor did not advance")
 		}
+		
 		cursor = next
 	}
 }

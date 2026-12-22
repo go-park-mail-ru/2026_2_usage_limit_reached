@@ -55,3 +55,8 @@ func DefaultSettings() *Settings {
 		DonationsEnabled:      true,
 	}
 }
+
+type PublicationCleanup struct {
+	EventID      uuid.UUID
+	FailureCount int
+}

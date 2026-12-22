@@ -25,12 +25,19 @@ const insertLikeContribution = `
 	INSERT INTO notification_like_contribution (
 		target_type, like_id, recipient_id, actor_id, post_id, comment_id, liked_at, state
 	)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	VALUES (@target_type, @like_id, @recipient_id, @actor_id, @post_id, @comment_id, @liked_at, @state)
 	ON CONFLICT (target_type, like_id) DO NOTHING`
 
+func likeContributionArgs(like models.LikeContribution, likedAt any, state string) pgx.NamedArgs {
+	return pgx.NamedArgs{
+		"target_type": like.TargetType(), "like_id": like.LikeID, "recipient_id": like.RecipientID,
+		"actor_id": like.ActorID, "post_id": like.PostID, "comment_id": like.CommentID,
+		"liked_at": likedAt, "state": state,
+	}
+}
+
 func (r eventTx) ApplyLike(ctx context.Context, event models.NotificationEvent, like models.LikeContribution, enabled bool) (bool, error) {
-	tag, err := r.tx.Exec(ctx, insertLikeContribution, like.TargetType(), like.LikeID, like.RecipientID,
-		like.ActorID, like.PostID, like.CommentID, event.OccurredAt, "ignored")
+	tag, err := r.tx.Exec(ctx, insertLikeContribution, likeContributionArgs(like, event.OccurredAt, "ignored"))
 	if err != nil {
 		return false, fmt.Errorf("register like contribution: %w", err)
 	}
@@ -73,7 +80,7 @@ func (r eventTx) openLikeGroup(ctx context.Context, event models.NotificationEve
 		insertGroup = `
 		INSERT INTO notification
 		 (event_id, recipient_id, type, created_at, like_post_id, like_comment_id, like_actor_id, likes_count)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 1)
+		VALUES (@event_id, @recipient_id, @type, @created_at, @post_id, @comment_id, @actor_id, 1)
 		RETURNING id`
 	)
 
@@ -91,8 +98,11 @@ func (r eventTx) openLikeGroup(ctx context.Context, event models.NotificationEve
 		return uuid.Nil, false, fmt.Errorf("get open like group: %w", err)
 	}
 
-	if err := r.tx.QueryRow(ctx, insertGroup, event.ID, like.RecipientID, event.Type, event.OccurredAt,
-		like.PostID, like.CommentID, like.ActorID).Scan(&groupID); err != nil {
+	if err := r.tx.QueryRow(ctx, insertGroup, pgx.NamedArgs{
+		"event_id": event.ID, "recipient_id": like.RecipientID, "type": event.Type,
+		"created_at": event.OccurredAt, "post_id": like.PostID,
+		"comment_id": like.CommentID, "actor_id": like.ActorID,
+	}).Scan(&groupID); err != nil {
 		return uuid.Nil, false, fmt.Errorf("create like group: %w", err)
 	}
 	return groupID, true, nil
@@ -102,12 +112,14 @@ func (r eventTx) likeGroup(ctx context.Context, like models.LikeContribution) (*
 	const query = `
 		SELECT notification_id
 		FROM notification_like_contribution
-		WHERE target_type = $1 AND like_id = $2 AND recipient_id = $3
-		  AND actor_id = $4 AND post_id = $5 AND comment_id IS NOT DISTINCT FROM $6::uuid`
+		WHERE target_type = @target_type AND like_id = @like_id AND recipient_id = @recipient_id
+		  AND actor_id = @actor_id AND post_id = @post_id AND comment_id IS NOT DISTINCT FROM @comment_id::uuid`
 
 	var groupID *uuid.UUID
-	err := r.tx.QueryRow(ctx, query, like.TargetType(), like.LikeID, like.RecipientID,
-		like.ActorID, like.PostID, like.CommentID).Scan(&groupID)
+	err := r.tx.QueryRow(ctx, query, pgx.NamedArgs{
+		"target_type": like.TargetType(), "like_id": like.LikeID, "recipient_id": like.RecipientID,
+		"actor_id": like.ActorID, "post_id": like.PostID, "comment_id": like.CommentID,
+	}).Scan(&groupID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("%w: inconsistent like contribution", models.ErrInvalidEvent)
 	}
@@ -118,8 +130,7 @@ func (r eventTx) likeGroup(ctx context.Context, like models.LikeContribution) (*
 }
 
 func (r eventTx) RemoveLike(ctx context.Context, like models.LikeContribution) (bool, error) {
-	tag, err := r.tx.Exec(ctx, insertLikeContribution, like.TargetType(), like.LikeID, like.RecipientID,
-		like.ActorID, like.PostID, like.CommentID, nil, "removed")
+	tag, err := r.tx.Exec(ctx, insertLikeContribution, likeContributionArgs(like, nil, "removed"))
 	if err != nil {
 		return false, fmt.Errorf("register like removal: %w", err)
 	}

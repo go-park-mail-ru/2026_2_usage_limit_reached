@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/viper"
 
+	amqpdelivery "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/delivery/amqp"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/stream"
 
 	contentclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/content"
@@ -35,8 +36,9 @@ type Config struct {
 }
 
 type ServiceConfig struct {
-	HTTP   httpserver.HTTPConfig `mapstructure:"http"`
-	Stream stream.Config         `mapstructure:"stream"`
+	HTTP     httpserver.HTTPConfig `mapstructure:"http"`
+	Stream   stream.Config         `mapstructure:"stream"`
+	Consumer amqpdelivery.Config   `mapstructure:"consumer"`
 }
 
 func DefaultConfig() Config {
@@ -45,7 +47,7 @@ func DefaultConfig() Config {
 	metricsCfg := metrics.DefaultConfig()
 	metricsCfg.Port = "9104"
 	return Config{
-		Notification: ServiceConfig{HTTP: httpCfg, Stream: stream.DefaultConfig()},
+		Notification: ServiceConfig{HTTP: httpCfg, Stream: stream.DefaultConfig(), Consumer: amqpdelivery.DefaultConfig()},
 		Identity:     identityclient.DefaultConfig(),
 		Content:      contentclient.DefaultConfig(),
 		Postgres:     postgres.DefaultConfig(),
@@ -60,6 +62,7 @@ func DefaultConfig() Config {
 func (c Config) Validate() error {
 	return errors.Join(
 		c.Notification.Stream.Validate(),
+		c.Notification.Consumer.Validate(),
 		c.Notification.HTTP.Validate(),
 		c.Identity.Validate(),
 		c.Content.Validate(),

@@ -75,7 +75,7 @@ func Run(configPath string) error {
 	hub := stream.New(cfg.Notification.Stream)
 	notificationUC := usecase.New(notificationRepo, notificationRepo, notificationRepo, identityClient, contentClient, notificationRepo, hub)
 	publicationCleanup := worker.NewPublicationCleanup(notificationRepo, contentClient, appLogger)
-	notificationConsumer := amqpdelivery.NewConsumer(cfg.RabbitMQ, notificationUC, appLogger)
+	notificationConsumer := amqpdelivery.NewConsumer(cfg.RabbitMQ, cfg.Notification.Consumer, notificationUC, appLogger)
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
 	router := mux.NewRouter()

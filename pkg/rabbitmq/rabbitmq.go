@@ -18,6 +18,7 @@ type RabbitMQConfig struct {
 	User     string `mapstructure:"user"`
 	Password string `mapstructure:"password"`
 	TLS      bool   `mapstructure:"tls"`
+	NotifyBufferSize int `mapstructure:"notify_buffer_size"`
 }
 
 func DefaultConfig() RabbitMQConfig {
@@ -25,6 +26,7 @@ func DefaultConfig() RabbitMQConfig {
 		Host:  "rabbitmq",
 		Port:  5672,
 		VHost: "/",
+		NotifyBufferSize: 1,
 	}
 }
 
@@ -38,6 +40,9 @@ func (c RabbitMQConfig) Validate() error {
 	}
 	if c.VHost == "" {
 		errs = append(errs, errors.New("rabbitmq: vhost must not be empty"))
+	}
+	if c.NotifyBufferSize < 1 {
+		errs = append(errs, fmt.Errorf("rabbitmq: notify_buffer_size must be positive, got %d", c.NotifyBufferSize))
 	}
 	if c.User == "" {
 		errs = append(errs, errors.New("rabbitmq: user must not be empty"))

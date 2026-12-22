@@ -9,20 +9,19 @@ import (
 	"time"
 
 	eventcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/events"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/backoff"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/messaging"
 	"github.com/google/uuid"
 )
 
-const (
-	retryDelay = 10 * time.Second
-)
-
 type Config struct {
-	Interval  time.Duration `mapstructure:"interval"`
-	BatchSize int           `mapstructure:"batch_size"`
+	Interval    time.Duration `mapstructure:"interval"`
+	BatchSize   int           `mapstructure:"batch_size"`
+	MaxAttempts int           `mapstructure:"max_attempts"`
 }
 
 func DefaultConfig() Config {
-	return Config{Interval: time.Second, BatchSize: 100}
+	return Config{Interval: time.Second, BatchSize: 100, MaxAttempts: 360}
 }
 
 func (c Config) Validate() error {
@@ -33,24 +32,29 @@ func (c Config) Validate() error {
 	if c.BatchSize <= 0 {
 		errs = append(errs, fmt.Errorf("outbox worker: batch_size must be positive, got %d", c.BatchSize))
 	}
+	if c.MaxAttempts <= 0 {
+		errs = append(errs, fmt.Errorf("outbox worker: max_attempts must be positive, got %d", c.MaxAttempts))
+	}
 	return errors.Join(errs...)
 }
 
 type EventRepository interface {
 	ListPending(ctx context.Context, limit int) ([]PendingEvent, error)
 	MarkPublished(ctx context.Context, eventID uuid.UUID) error
-	ScheduleRetry(ctx context.Context, eventID uuid.UUID, delay time.Duration) error
+	ScheduleRetry(ctx context.Context, eventID uuid.UUID, delay time.Duration, cause error) error
+	MarkFailed(ctx context.Context, eventID uuid.UUID, cause error) error
 }
 
 type PendingEvent struct {
-	EventID    uuid.UUID
-	Type       string
-	OccurredAt time.Time
-	Payload    json.RawMessage
+	EventID      uuid.UUID
+	Type         string
+	OccurredAt   time.Time
+	Payload      json.RawMessage
+	AttemptCount int
 }
 
 type Publisher interface {
-	Publish(ctx context.Context, key, id string, body []byte) error
+	Publish(ctx context.Context, req messaging.PublishRequest) error
 }
 
 type PublishWorker struct {
@@ -111,8 +115,11 @@ func (w *PublishWorker) publishBatch(ctx context.Context) (int, error) {
 			OccurredAt: event.OccurredAt.UTC(),
 			Payload:    event.Payload,
 		})
-		if err == nil {
-			err = w.publisher.Publish(ctx, w.source+"."+event.Type, event.EventID.String(), body)
+		permanent := false
+		if err != nil {
+			permanent = true
+		} else {
+			err = w.publisher.Publish(ctx, messaging.PublishRequest{Key: w.source + "." + event.Type, ID: event.EventID.String(), Body: body})
 		}
 
 		if err != nil {
@@ -120,8 +127,16 @@ func (w *PublishWorker) publishBatch(ctx context.Context) (int, error) {
 				return 0, ctx.Err()
 			}
 
-			if retryErr := w.repo.ScheduleRetry(ctx, event.EventID, retryDelay); retryErr != nil {
-				return 0, retryErr
+			if permanent || event.AttemptCount+1 >= w.config.MaxAttempts {
+				if failErr := w.repo.MarkFailed(ctx, event.EventID, err); failErr != nil {
+					return 0, failErr
+				}
+				w.logger.ErrorContext(ctx, "outbox event marked failed", "eventID", event.EventID, "error", err)
+			} else {
+				delay := backoff.Exponential(event.AttemptCount, time.Second, time.Minute)
+				if retryErr := w.repo.ScheduleRetry(ctx, event.EventID, delay, err); retryErr != nil {
+					return 0, retryErr
+				}
 			}
 
 			return 0, fmt.Errorf("publish %s: %w", event.EventID, err)

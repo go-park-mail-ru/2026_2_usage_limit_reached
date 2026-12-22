@@ -10,7 +10,7 @@ import (
 	monetizationcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"

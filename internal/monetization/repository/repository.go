@@ -3,7 +3,7 @@ package repository
 import (
 	"log/slog"
 
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 )
 

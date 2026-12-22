@@ -39,6 +39,10 @@ type Client struct {
 }
 
 func New(conn grpc.ClientConnInterface, timeout time.Duration, logger *slog.Logger) *Client {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	return &Client{
 		client:  contentpb.NewContentServiceClient(conn),
 		timeout: timeout,
@@ -51,7 +55,7 @@ func (c *Client) GetNotificationPosts(ctx context.Context, viewer uuid.UUID, ids
 	if len(ids) == 0 {
 		return result, nil
 	}
-	
+
 	raw := make([]string, 0, len(ids))
 	for _, id := range ids {
 		raw = append(raw, id.String())
@@ -70,18 +74,16 @@ func (c *Client) GetNotificationPosts(ctx context.Context, viewer uuid.UUID, ids
 
 	for _, post := range resp.GetPosts() {
 		if post == nil {
-			if c.logger != nil {
-				c.logger.WarnContext(ctx, "content client: nil post in get notification posts response")
-			}
+			c.logger.WarnContext(ctx, "content client: nil post in get notification posts response")
 			continue
 		}
+
 		id, err := uuid.Parse(post.GetId())
 		if err != nil || id == uuid.Nil {
-			if c.logger != nil {
-				c.logger.WarnContext(ctx, "content client: invalid post id", "post_id", post.GetId())
-			}
+			c.logger.WarnContext(ctx, "content client: invalid post id", "post_id", post.GetId())
 			return nil, fmt.Errorf("%w: invalid post id %q", contentcontract.ErrInvalidResponse, post.GetId())
 		}
+
 		result[id] = &contentcontract.NotificationPost{
 			ID:               id,
 			Title:            post.GetTitle(),

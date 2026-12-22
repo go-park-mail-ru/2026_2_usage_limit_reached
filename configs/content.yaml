@@ -8,6 +8,7 @@ content:
   outbox_worker:
     interval: 1s
     batch_size: 100
+    max_attempts: 360
 
 metrics:
   port: "9102"
@@ -38,6 +39,7 @@ rabbitmq:
   port: 5672
   vhost: "/"
   user: notification
+  notify_buffer_size: 1
 
 s3:
   endpoint: http://seaweedfs:8333

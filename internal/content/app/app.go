@@ -14,7 +14,7 @@ import (
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
 	contentrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/repository"
 	contentuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
-	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker"
+	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker/postgres"
 	postexpirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
@@ -30,6 +30,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/s3"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/gorilla/mux"
+	"github.com/prometheus/client_golang/prometheus"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -88,7 +89,14 @@ func Run(configPath string) error {
 	}
 	defer func() { _ = monetizationConn.Close() }()
 
-	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
+	invalidRecipientsMetric := prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "monetization_audience_invalid_recipients_total",
+		Help: "Total invalid publication audience recipients skipped by the monetization client.",
+	})
+	if err := metricsCollector.RegisterCollector(invalidRecipientsMetric); err != nil {
+		return fmt.Errorf("register invalid audience recipients metric: %w", err)
+	}
+	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger, monetizationclient.WithInvalidRecipientsMetric(invalidRecipientsMetric))
 
 	mediaLimits := valid.MediaLimits()
 	contentUc := contentuc.New(postRepo, identityClient, monetizationClient, postSanitizer, valid, mediaLimits, s3Client, appLogger)
@@ -162,7 +170,7 @@ func Run(configPath string) error {
 		publisher := rabbitmq.NewPublisher(cfg.RabbitMQ, "domain.events")
 		defer publisher.Close()
 
-		repo := outboxworker.NewOutboxRepository(postgresClient.Pool, "content_event_outbox")
+		repo := outboxworker.NewOutboxStore(postgresClient.Pool, "content_event_outbox")
 		worker := outboxworker.NewPublishWorker(repo, "content", publisher, cfg.Content.OutboxWorker, appLogger)
 		worker.Run(gctx)
 

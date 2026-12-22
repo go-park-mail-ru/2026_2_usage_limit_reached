@@ -6,13 +6,17 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/backoff"
 	"github.com/google/uuid"
 )
 
+const publicationCleanupBatchSize = 32
+
 type PublicationCleanupRepository interface {
-	PendingPublicationCleanup(context.Context, int) ([]uuid.UUID, error)
+	PendingPublicationCleanup(context.Context, int) ([]models.PublicationCleanup, error)
 	CompletePublicationCleanup(context.Context, uuid.UUID) error
-	RetryPublicationCleanup(context.Context, uuid.UUID) error
+	RetryPublicationCleanup(context.Context, uuid.UUID, time.Duration) error
 }
 
 type PublicationCleanupClient interface {
@@ -44,7 +48,7 @@ func (w *PublicationCleanup) Run(ctx context.Context) {
 }
 
 func (w *PublicationCleanup) process(ctx context.Context) {
-	ids, err := w.repo.PendingPublicationCleanup(ctx, 32)
+	ids, err := w.repo.PendingPublicationCleanup(ctx, publicationCleanupBatchSize)
 	if err != nil {
 		if ctx.Err() == nil {
 			w.logger.ErrorContext(ctx, "list publication cleanups", "error", err)
@@ -52,7 +56,8 @@ func (w *PublicationCleanup) process(ctx context.Context) {
 		return
 	}
 
-	for _, id := range ids {
+	for _, cleanup := range ids {
+		id := cleanup.EventID
 		if ctx.Err() != nil {
 			return
 		}
@@ -63,7 +68,7 @@ func (w *PublicationCleanup) process(ctx context.Context) {
 		}
 
 		if err != nil && ctx.Err() == nil {
-			err = errors.Join(err, w.repo.RetryPublicationCleanup(ctx, id))
+			err = errors.Join(err, w.repo.RetryPublicationCleanup(ctx, id, backoff.Exponential(cleanup.FailureCount, 10*time.Second, 10*time.Minute)))
 			w.logger.ErrorContext(ctx, "complete publication cleanup", "eventID", id, "error", err)
 		}
 	}

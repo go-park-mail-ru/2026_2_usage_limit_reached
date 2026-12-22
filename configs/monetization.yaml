@@ -2,6 +2,7 @@ monetization:
   outbox_worker:
     interval: 1s
     batch_size: 100
+    max_attempts: 360
   http:
     port: "8083"
     read_header_timeout: 5s
@@ -48,6 +49,7 @@ rabbitmq:
   port: 5672
   vhost: "/"
   user: notification
+  notify_buffer_size: 1
 
 log:
   level: debug

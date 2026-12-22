@@ -26,6 +26,10 @@ type Handler struct {
 }
 
 func NewHandler(content ContentUsecase, logger *slog.Logger) *Handler {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	return &Handler{content: content, logger: logger}
 }
 
@@ -34,6 +38,7 @@ func (h *Handler) GetNotificationPosts(ctx context.Context, req *contentpb.GetNo
 	if err != nil || viewer == uuid.Nil || len(req.GetPostIds()) > 20 {
 		return nil, status.Error(codes.InvalidArgument, "invalid viewer or post ids")
 	}
+
 	ids := make([]uuid.UUID, 0, len(req.GetPostIds()))
 	for _, raw := range req.GetPostIds() {
 		id, err := uuid.Parse(raw)
@@ -42,19 +47,17 @@ func (h *Handler) GetNotificationPosts(ctx context.Context, req *contentpb.GetNo
 		}
 		ids = append(ids, id)
 	}
+
 	posts, err := h.content.GetNotificationPosts(ctx, viewer, ids)
 	if err != nil {
 		h.logError(ctx, "get notification posts", err)
 		return nil, status.Error(codes.Internal, "get notification posts failed")
 	}
+
 	return newGetNotificationPostsResponse(posts), nil
 }
 
 func (h *Handler) logError(ctx context.Context, action string, err error) {
-	if h.logger == nil {
-		return
-	}
-
 	h.logger.ErrorContext(ctx, "content grpc error",
 		slog.String("handler", action),
 		slog.String("error", err.Error()),

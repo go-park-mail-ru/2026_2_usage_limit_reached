@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker"
+	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 	"log/slog"
 	"os/signal"
@@ -179,7 +179,7 @@ func Run(configPath string) error {
 		publisher := rabbitmq.NewPublisher(cfg.RabbitMQ, "domain.events")
 		defer publisher.Close()
 
-		repo := outboxworker.NewOutboxRepository(postgresClient.Pool, monetizationrepo.OutboxTable)
+		repo := outboxworker.NewOutboxStore(postgresClient.Pool, monetizationrepo.OutboxTable)
 		worker := outboxworker.NewPublishWorker(repo, "monetization", publisher, cfg.Monetization.OutboxWorker, appLogger)
 		worker.Run(gctx)
 

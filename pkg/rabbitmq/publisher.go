@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/messaging"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
@@ -41,8 +42,8 @@ func (p *Publisher) connect() error {
 
 	p.client = client
 	p.channel = ch
-	p.confirms = ch.NotifyPublish(make(chan amqp.Confirmation, 1))
-	p.returns = ch.NotifyReturn(make(chan amqp.Return, 1))
+	p.confirms = ch.NotifyPublish(make(chan amqp.Confirmation, p.cfg.NotifyBufferSize))
+	p.returns = ch.NotifyReturn(make(chan amqp.Return, p.cfg.NotifyBufferSize))
 
 	return nil
 }
@@ -54,7 +55,7 @@ func (p *Publisher) Close() {
 	}
 }
 
-func (p *Publisher) Publish(ctx context.Context, key, id string, body []byte) error {
+func (p *Publisher) Publish(ctx context.Context, req messaging.PublishRequest) error {
 	if p.client == nil || p.channel.IsClosed() {
 		p.Close()
 
@@ -66,11 +67,12 @@ func (p *Publisher) Publish(ctx context.Context, key, id string, body []byte) er
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	err := p.channel.PublishWithContext(ctx, p.exchange, key, true, false, amqp.Publishing{
+	err := p.channel.PublishWithContext(ctx, p.exchange, req.Key, true, false, amqp.Publishing{
+		Headers:      amqp.Table(req.Headers),
 		ContentType:  "application/json",
 		DeliveryMode: amqp.Persistent,
-		MessageId:    id,
-		Body:         body,
+		MessageId:    req.ID,
+		Body:         req.Body,
 	})
 	if err == nil {
 		err = p.waitConfirm(ctx)

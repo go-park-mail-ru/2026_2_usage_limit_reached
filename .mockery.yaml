@@ -39,3 +39,35 @@ packages:
   github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider:
     interfaces:
       Provider:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/worker:
+    interfaces:
+      PublicationCleanupRepository:
+      PublicationCleanupClient:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/delivery/amqp:
+    interfaces:
+      NotificationUsecase:
+      retryPublisher:
+        config:
+          structname: MockRetryPublisher
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker/postgres:
+    interfaces:
+      EventRepository:
+        config:
+          dir: '{{ .InterfaceDir }}'
+          pkgname: '{{ .SrcPackageName }}'
+          filename: 'mock_{{ .InterfaceName | snakecase }}_test.go'
+      Publisher:
+  google.golang.org/grpc:
+    config:
+      dir: 'internal/clients/monetization'
+      pkgname: monetizationclient
+      filename: mock_grpc_client_conn_test.go
+    interfaces:
+      ClientConnInterface:
+  github.com/rabbitmq/amqp091-go:
+    config:
+      dir: 'internal/notification/delivery/amqp'
+      pkgname: amqp
+      filename: mock_acknowledger_test.go
+    interfaces:
+      Acknowledger:

@@ -19,12 +19,12 @@ const (
 		       e.comment_id, e.tier_name, e.amount_minor, e.currency, e.is_anonymous, COALESCE(n.likes_count, 1)
 		FROM notification n
 		JOIN notification_event e ON e.event_id = n.event_id
-		WHERE n.recipient_id = $1
-		  AND ($2::text[] IS NULL OR n.type = ANY($2))
-		  AND ($3::boolean = false OR n.read_at IS NULL)
-		  AND ($4::timestamptz IS NULL OR (n.created_at, n.id) < ($4, $5::uuid))
+		WHERE n.recipient_id = @recipient_id
+		  AND (@types::text[] IS NULL OR n.type = ANY(@types))
+		  AND (@unread_only::boolean = false OR n.read_at IS NULL)
+		  AND (@cursor_time::timestamptz IS NULL OR (n.created_at, n.id) < (@cursor_time, @cursor_id::uuid))
 		ORDER BY n.created_at DESC, n.id DESC
-		LIMIT $6`
+		LIMIT @limit`
 
 	markNotificationReadQuery = `
 		UPDATE notification
@@ -89,12 +89,14 @@ func (r *Repository) ListNotifications(ctx context.Context, req dto.FeedRequest,
 		rows, queryErr := tx.Query(
 			ctx,
 			listNotificationsQuery,
-			req.RecipientID,
-			types,
-			isUnreadOnly,
-			cursorTime,
-			cursorID,
-			limit,
+			pgx.NamedArgs{
+				"recipient_id": req.RecipientID,
+				"types":        types,
+				"unread_only":  isUnreadOnly,
+				"cursor_time":  cursorTime,
+				"cursor_id":    cursorID,
+				"limit":        limit,
+			},
 		)
 		if queryErr != nil {
 			return fmt.Errorf("query notifications: %w", queryErr)

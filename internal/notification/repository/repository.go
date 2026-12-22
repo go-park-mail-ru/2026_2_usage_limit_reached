@@ -37,14 +37,17 @@ type eventTx struct {
 func (r eventTx) InsertEventIfNew(ctx context.Context, event models.NotificationEvent) (bool, error) {
 	const query = `
 		INSERT INTO notification_event (event_id, type, occurred_at, actor_id, post_id, comment_id, tier_name, is_anonymous, amount_minor, currency)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		VALUES (@event_id, @type, @occurred_at, @actor_id, @post_id, @comment_id, @tier_name, @is_anonymous, @amount_minor, @currency)
 		ON CONFLICT (event_id) DO NOTHING
 		RETURNING event_id`
 
 	var id uuid.UUID
-	err := r.tx.QueryRow(ctx, query, event.ID, event.Type, event.OccurredAt,
-		event.ActorID, event.PostID, event.CommentID, event.TierName,
-		event.IsAnonymous, event.AmountMinor, event.Currency).Scan(&id)
+	err := r.tx.QueryRow(ctx, query, pgx.NamedArgs{
+		"event_id": event.ID, "type": event.Type, "occurred_at": event.OccurredAt,
+		"actor_id": event.ActorID, "post_id": event.PostID, "comment_id": event.CommentID,
+		"tier_name": event.TierName, "is_anonymous": event.IsAnonymous,
+		"amount_minor": event.AmountMinor, "currency": event.Currency,
+	}).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

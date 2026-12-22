@@ -91,7 +91,11 @@ func (uc *ContentUsecase) publishPost(ctx context.Context, tx PostTx, postID, au
 		return err
 	}
 
-	recipients, err := uc.monetization.ResolvePublicationAudience(ctx, authorID, post.PublishedAt, post.RequiredTierID)
+	recipients, err := uc.monetization.ResolvePublicationAudience(ctx, publication.ResolvePublicationAudienceRequest{
+		AuthorID:       authorID,
+		PublishedAt:    post.PublishedAt,
+		RequiredTierID: post.RequiredTierID,
+	})
 	if errors.Is(err, monetizationcontracts.ErrUnavailable) {
 		return fmt.Errorf("%w: %w", ErrPublicationAudienceUnavailable, err)
 	}

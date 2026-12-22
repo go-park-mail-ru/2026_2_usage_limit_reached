@@ -77,3 +77,41 @@ func TestPublishBatchInvalidPayloadFailsImmediately(t *testing.T) {
 	publisher.AssertNotCalled(t, "Publish", mock.Anything, mock.Anything)
 	repo.AssertNotCalled(t, "ScheduleRetry", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
+
+func TestPublishBatchDrainsCurrentEventOnShutdown(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	id := uuid.New()
+	next := uuid.New()
+	cfg := DefaultConfig()
+	repo := NewMockEventRepository(t)
+	publisher := mock_outbox_worker_postgres.NewMockPublisher(t)
+
+	repo.EXPECT().ListPending(mock.Anything, cfg.BatchSize).
+		Return([]PendingEvent{
+			{EventID: id, Payload: json.RawMessage("{}")},
+			{EventID: next, Payload: json.RawMessage("{}")},
+		}, nil).Once()
+
+	publisher.EXPECT().Publish(mock.Anything, mock.MatchedBy(func(req messaging.PublishRequest) bool {
+		return req.ID == id.String()
+	})).RunAndReturn(func(workCtx context.Context, _ messaging.PublishRequest) error {
+		stop() // SIGTERM received while the current Publish is in progress
+		require.NoError(t, workCtx.Err())
+		_, bounded := workCtx.Deadline()
+		require.True(t, bounded)
+		return nil // broker confirmed
+	}).Once()
+
+	repo.EXPECT().MarkPublished(mock.Anything, id).
+		RunAndReturn(func(workCtx context.Context, _ uuid.UUID) error {
+			require.NoError(t, workCtx.Err())
+			return nil
+		}).Once()
+
+	w := NewPublishWorker(repo, "content", publisher, cfg, slog.Default())
+	_, err := w.publishBatch(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+	repo.AssertNotCalled(t, "MarkPublished", mock.Anything, next)
+	repo.AssertNotCalled(t, "ScheduleRetry", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}

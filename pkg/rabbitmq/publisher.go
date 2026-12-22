@@ -23,20 +23,22 @@ func NewPublisher(cfg RabbitMQConfig, exchange string) *Publisher {
 	return &Publisher{cfg: cfg, exchange: exchange}
 }
 
-func (p *Publisher) connect() error {
-	client, err := NewClient(p.cfg)
+func (p *Publisher) connect(ctx context.Context) error {
+	client, err := newClient(ctx, p.cfg)
 	if err != nil {
 		return err
 	}
 
+	stop := client.interruptOnCancel(ctx)
+	defer stop()
+
 	ch, err := client.conn.Channel()
 	if err != nil {
-		client.Close()
+		client.abort()
 		return fmt.Errorf("open channel: %w", err)
 	}
-
 	if err := ch.Confirm(false); err != nil {
-		client.Close()
+		client.abort()
 		return fmt.Errorf("enable publisher confirms: %w", err)
 	}
 
@@ -44,7 +46,6 @@ func (p *Publisher) connect() error {
 	p.channel = ch
 	p.confirms = ch.NotifyPublish(make(chan amqp.Confirmation, p.cfg.NotifyBufferSize))
 	p.returns = ch.NotifyReturn(make(chan amqp.Return, p.cfg.NotifyBufferSize))
-
 	return nil
 }
 
@@ -55,17 +56,32 @@ func (p *Publisher) Close() {
 	}
 }
 
-func (p *Publisher) Publish(ctx context.Context, req messaging.PublishRequest) error {
-	if p.client == nil || p.channel.IsClosed() {
-		p.Close()
+func (p *Publisher) discard() {
+	if p.client != nil {
+		p.client.abort()
+		p.client = nil
+	}
+}
 
-		if err := p.connect(); err != nil {
+func (p *Publisher) Publish(ctx context.Context, req messaging.PublishRequest) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if p.client == nil || p.channel.IsClosed() {
+		p.discard()
+		if err := p.connect(ctx); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			return err
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
+	stop := p.client.interruptOnCancel(ctx)
+	defer stop()
 
 	err := p.channel.PublishWithContext(ctx, p.exchange, req.Key, true, false, amqp.Publishing{
 		Headers:      amqp.Table(req.Headers),
@@ -79,7 +95,10 @@ func (p *Publisher) Publish(ctx context.Context, req messaging.PublishRequest) e
 	}
 
 	if err != nil {
-		p.Close()
+		p.discard()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 	}
 
 	return err

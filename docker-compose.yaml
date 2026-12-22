@@ -49,6 +49,7 @@ services:
     restart: unless-stopped
 
   notification:
+    stop_grace_period: 45s
     build:
       context: .
       dockerfile: deployments/notification/Dockerfile

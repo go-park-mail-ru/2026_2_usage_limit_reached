@@ -17,7 +17,7 @@ import (
 )
 
 type MonetizationUsecase interface {
-	ResolvePublicationAudience(context.Context, uuid.UUID, time.Time, *uuid.UUID) ([]publication.AudienceRecipient, error)
+	ResolvePublicationAudience(context.Context, uuid.UUID, time.Time, *uuid.UUID, func([]publication.AudienceRecipient) error) error
 	UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error
 	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
 	GetPostStatisticsByDonations(ctx context.Context, req dto.PostStatisticsRequest) (*dto.PostStatisticsPage, error)

@@ -16,3 +16,5 @@ type AudienceRecipient struct {
 	RecipientID             uuid.UUID
 	AccessibleAtPublication bool
 }
+
+const AudienceBatchSize = 1000

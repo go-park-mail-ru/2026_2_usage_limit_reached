@@ -2,7 +2,7 @@
 // github.com/vektra/mockery
 // template: testify
 
-package monetizationclient
+package mock_clients_monetization
 
 import (
 	"context"

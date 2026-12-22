@@ -59,15 +59,16 @@ packages:
       Publisher:
   google.golang.org/grpc:
     config:
-      dir: 'internal/clients/monetization'
-      pkgname: monetizationclient
-      filename: mock_grpc_client_conn_test.go
+      dir: 'internal/clients/monetization/mock_clients_monetization'
+      pkgname: mock_clients_monetization
+      filename: 'mock_{{ .InterfaceName | snakecase }}.go'
     interfaces:
+      ClientStream:
       ClientConnInterface:
   github.com/rabbitmq/amqp091-go:
     config:
-      dir: 'internal/notification/delivery/amqp'
-      pkgname: amqp
-      filename: mock_acknowledger_test.go
+      dir: 'internal/notification/delivery/amqp/mock_delivery_amqp'
+      pkgname: mock_delivery_amqp
+      filename: mock_acknowledger.go
     interfaces:
       Acknowledger:

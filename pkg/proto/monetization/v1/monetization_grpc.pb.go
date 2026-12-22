@@ -33,7 +33,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type MonetizationServiceClient interface {
-	ResolvePublicationAudience(ctx context.Context, in *ResolvePublicationAudienceRequest, opts ...grpc.CallOption) (*ResolvePublicationAudienceResponse, error)
+	ResolvePublicationAudience(ctx context.Context, in *ResolvePublicationAudienceRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ResolvePublicationAudienceResponse], error)
 	UpdateSubscriberNickname(ctx context.Context, in *UpdateSubscriberNicknameRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	RegisterAuthorPost(ctx context.Context, in *RegisterAuthorPostRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	GetPostStatistics(ctx context.Context, in *GetPostStatisticsRequest, opts ...grpc.CallOption) (*GetPostStatisticsResponse, error)
@@ -50,15 +50,24 @@ func NewMonetizationServiceClient(cc grpc.ClientConnInterface) MonetizationServi
 	return &monetizationServiceClient{cc}
 }
 
-func (c *monetizationServiceClient) ResolvePublicationAudience(ctx context.Context, in *ResolvePublicationAudienceRequest, opts ...grpc.CallOption) (*ResolvePublicationAudienceResponse, error) {
+func (c *monetizationServiceClient) ResolvePublicationAudience(ctx context.Context, in *ResolvePublicationAudienceRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ResolvePublicationAudienceResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ResolvePublicationAudienceResponse)
-	err := c.cc.Invoke(ctx, MonetizationService_ResolvePublicationAudience_FullMethodName, in, out, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &MonetizationService_ServiceDesc.Streams[0], MonetizationService_ResolvePublicationAudience_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	x := &grpc.GenericClientStream[ResolvePublicationAudienceRequest, ResolvePublicationAudienceResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
 }
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type MonetizationService_ResolvePublicationAudienceClient = grpc.ServerStreamingClient[ResolvePublicationAudienceResponse]
 
 func (c *monetizationServiceClient) UpdateSubscriberNickname(ctx context.Context, in *UpdateSubscriberNicknameRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
@@ -124,7 +133,7 @@ func (c *monetizationServiceClient) ListAccessibleTiers(ctx context.Context, in 
 // All implementations must embed UnimplementedMonetizationServiceServer
 // for forward compatibility.
 type MonetizationServiceServer interface {
-	ResolvePublicationAudience(context.Context, *ResolvePublicationAudienceRequest) (*ResolvePublicationAudienceResponse, error)
+	ResolvePublicationAudience(*ResolvePublicationAudienceRequest, grpc.ServerStreamingServer[ResolvePublicationAudienceResponse]) error
 	UpdateSubscriberNickname(context.Context, *UpdateSubscriberNicknameRequest) (*emptypb.Empty, error)
 	RegisterAuthorPost(context.Context, *RegisterAuthorPostRequest) (*emptypb.Empty, error)
 	GetPostStatistics(context.Context, *GetPostStatisticsRequest) (*GetPostStatisticsResponse, error)
@@ -141,8 +150,8 @@ type MonetizationServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedMonetizationServiceServer struct{}
 
-func (UnimplementedMonetizationServiceServer) ResolvePublicationAudience(context.Context, *ResolvePublicationAudienceRequest) (*ResolvePublicationAudienceResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ResolvePublicationAudience not implemented")
+func (UnimplementedMonetizationServiceServer) ResolvePublicationAudience(*ResolvePublicationAudienceRequest, grpc.ServerStreamingServer[ResolvePublicationAudienceResponse]) error {
+	return status.Error(codes.Unimplemented, "method ResolvePublicationAudience not implemented")
 }
 func (UnimplementedMonetizationServiceServer) UpdateSubscriberNickname(context.Context, *UpdateSubscriberNicknameRequest) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateSubscriberNickname not implemented")
@@ -183,23 +192,16 @@ func RegisterMonetizationServiceServer(s grpc.ServiceRegistrar, srv Monetization
 	s.RegisterService(&MonetizationService_ServiceDesc, srv)
 }
 
-func _MonetizationService_ResolvePublicationAudience_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ResolvePublicationAudienceRequest)
-	if err := dec(in); err != nil {
-		return nil, err
+func _MonetizationService_ResolvePublicationAudience_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ResolvePublicationAudienceRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
 	}
-	if interceptor == nil {
-		return srv.(MonetizationServiceServer).ResolvePublicationAudience(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: MonetizationService_ResolvePublicationAudience_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MonetizationServiceServer).ResolvePublicationAudience(ctx, req.(*ResolvePublicationAudienceRequest))
-	}
-	return interceptor(ctx, in, info, handler)
+	return srv.(MonetizationServiceServer).ResolvePublicationAudience(m, &grpc.GenericServerStream[ResolvePublicationAudienceRequest, ResolvePublicationAudienceResponse]{ServerStream: stream})
 }
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type MonetizationService_ResolvePublicationAudienceServer = grpc.ServerStreamingServer[ResolvePublicationAudienceResponse]
 
 func _MonetizationService_UpdateSubscriberNickname_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpdateSubscriberNicknameRequest)
@@ -317,10 +319,6 @@ var MonetizationService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*MonetizationServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "ResolvePublicationAudience",
-			Handler:    _MonetizationService_ResolvePublicationAudience_Handler,
-		},
-		{
 			MethodName: "UpdateSubscriberNickname",
 			Handler:    _MonetizationService_UpdateSubscriberNickname_Handler,
 		},
@@ -345,6 +343,12 @@ var MonetizationService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _MonetizationService_ListAccessibleTiers_Handler,
 		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "ResolvePublicationAudience",
+			Handler:       _MonetizationService_ResolvePublicationAudience_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "monetization/v1/monetization.proto",
 }

@@ -108,7 +108,7 @@ type IdentityClient interface {
 }
 
 type MonetizationClient interface {
-	ResolvePublicationAudience(context.Context, publication.ResolvePublicationAudienceRequest) ([]publication.AudienceRecipient, error)
+	ResolvePublicationAudience(context.Context, publication.ResolvePublicationAudienceRequest, func([]publication.AudienceRecipient) error) error
 
 	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
 	GetPostStatistics(ctx context.Context, params monetizationcontracts.PostStatisticsRequest) (*monetizationcontracts.PostStatisticsPage, error)

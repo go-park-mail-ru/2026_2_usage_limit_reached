@@ -2,7 +2,7 @@
 // github.com/vektra/mockery
 // template: testify
 
-package amqp
+package mock_delivery_amqp
 
 import (
 	mock "github.com/stretchr/testify/mock"

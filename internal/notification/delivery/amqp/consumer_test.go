@@ -40,7 +40,7 @@ func TestProcessDeliveryRetries(t *testing.T) {
 		{name: "ack lost after successful retry publish", usecaseErr: errors.New("database"), wantCalls: 1, wantAck: true, wantErr: true, ackErr: amqp.ErrClosed, next: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ack := NewMockAcknowledger(t)
+			ack := mock_delivery_amqp.NewMockAcknowledger(t)
 			pub := mock_delivery_amqp.NewMockRetryPublisher(t)
 			uc := mock_delivery_amqp.NewMockNotificationUsecase(t)
 			uc.EXPECT().ProcessEvent(mock.Anything, mock.Anything).Return(tc.usecaseErr).Once()
@@ -75,7 +75,7 @@ func TestWorkersDrainActiveDeliveries(t *testing.T) {
 	intake, stop := context.WithCancel(t.Context())
 	defer stop()
 
-	ack := NewMockAcknowledger(t)
+	ack := mock_delivery_amqp.NewMockAcknowledger(t)
 	uc := mock_delivery_amqp.NewMockNotificationUsecase(t)
 	started := make(chan context.Context, 4)
 	release := make(chan struct{})
@@ -130,7 +130,7 @@ func TestWorkersLeaveRetryUnackedOnShutdownOrDisconnect(t *testing.T) {
 			intake, stop := context.WithCancel(t.Context())
 			defer stop()
 
-			ack := NewMockAcknowledger(t)
+			ack := mock_delivery_amqp.NewMockAcknowledger(t)
 			uc := mock_delivery_amqp.NewMockNotificationUsecase(t)
 			pub := mock_delivery_amqp.NewMockRetryPublisher(t)
 			uc.EXPECT().ProcessEvent(mock.Anything, mock.Anything).Return(errors.New("database")).Once()
@@ -188,7 +188,7 @@ func TestWorkersDrainAfterRetryPublishFails(t *testing.T) {
 	intake, stop := context.WithCancel(t.Context())
 	defer stop()
 
-	ack := NewMockAcknowledger(t)
+	ack := mock_delivery_amqp.NewMockAcknowledger(t)
 	uc := mock_delivery_amqp.NewMockNotificationUsecase(t)
 	pub := mock_delivery_amqp.NewMockRetryPublisher(t)
 	active := make(chan struct{})
@@ -222,7 +222,7 @@ func TestWorkersCloseBrokerBeforeWaitingForCancelledHandler(t *testing.T) {
 	intake, stop := context.WithCancel(t.Context())
 	defer stop()
 
-	ack := NewMockAcknowledger(t)
+	ack := mock_delivery_amqp.NewMockAcknowledger(t)
 	uc := mock_delivery_amqp.NewMockNotificationUsecase(t)
 	started := make(chan struct{})
 	cancelled := make(chan struct{})

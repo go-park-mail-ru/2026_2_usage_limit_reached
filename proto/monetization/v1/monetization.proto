@@ -9,7 +9,7 @@ import "monetization/v1/statistics.proto";
 option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1;monetizationpb";
 
 service MonetizationService {
-  rpc ResolvePublicationAudience(ResolvePublicationAudienceRequest) returns (ResolvePublicationAudienceResponse);
+  rpc ResolvePublicationAudience(ResolvePublicationAudienceRequest) returns (stream ResolvePublicationAudienceResponse);
   rpc UpdateSubscriberNickname(UpdateSubscriberNicknameRequest) returns (google.protobuf.Empty);
   rpc RegisterAuthorPost(RegisterAuthorPostRequest) returns (google.protobuf.Empty);
   rpc GetPostStatistics(GetPostStatisticsRequest) returns (GetPostStatisticsResponse);

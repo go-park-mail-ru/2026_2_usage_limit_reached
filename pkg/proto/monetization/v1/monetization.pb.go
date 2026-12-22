@@ -955,9 +955,9 @@ const file_monetization_v1_monetization_proto_rawDesc = "" +
 	"recipients\"V\n" +
 	"\x1fUpdateSubscriberNicknameRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1a\n" +
-	"\bnickname\x18\x02 \x01(\tR\bnickname2\xf5\x05\n" +
-	"\x13MonetizationService\x12\x85\x01\n" +
-	"\x1aResolvePublicationAudience\x122.monetization.v1.ResolvePublicationAudienceRequest\x1a3.monetization.v1.ResolvePublicationAudienceResponse\x12d\n" +
+	"\bnickname\x18\x02 \x01(\tR\bnickname2\xf7\x05\n" +
+	"\x13MonetizationService\x12\x87\x01\n" +
+	"\x1aResolvePublicationAudience\x122.monetization.v1.ResolvePublicationAudienceRequest\x1a3.monetization.v1.ResolvePublicationAudienceResponse0\x01\x12d\n" +
 	"\x18UpdateSubscriberNickname\x120.monetization.v1.UpdateSubscriberNicknameRequest\x1a\x16.google.protobuf.Empty\x12X\n" +
 	"\x12RegisterAuthorPost\x12*.monetization.v1.RegisterAuthorPostRequest\x1a\x16.google.protobuf.Empty\x12j\n" +
 	"\x11GetPostStatistics\x12).monetization.v1.GetPostStatisticsRequest\x1a*.monetization.v1.GetPostStatisticsResponse\x12X\n" +

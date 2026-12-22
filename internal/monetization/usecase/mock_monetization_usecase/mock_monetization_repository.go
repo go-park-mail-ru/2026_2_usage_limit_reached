@@ -1833,31 +1833,20 @@ func (_c *MockMonetizationRepository_RegisterAuthorPost_Call) RunAndReturn(run f
 }
 
 // ResolvePublicationAudience provides a mock function for the type MockMonetizationRepository
-func (_mock *MockMonetizationRepository) ResolvePublicationAudience(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID) ([]publication.AudienceRecipient, error) {
-	ret := _mock.Called(context1, uUID, time1, uUID1)
+func (_mock *MockMonetizationRepository) ResolvePublicationAudience(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID, fn func([]publication.AudienceRecipient) error) error {
+	ret := _mock.Called(context1, uUID, time1, uUID1, fn)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ResolvePublicationAudience")
 	}
 
-	var r0 []publication.AudienceRecipient
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID) ([]publication.AudienceRecipient, error)); ok {
-		return returnFunc(context1, uUID, time1, uUID1)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID) []publication.AudienceRecipient); ok {
-		r0 = returnFunc(context1, uUID, time1, uUID1)
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID, func([]publication.AudienceRecipient) error) error); ok {
+		r0 = returnFunc(context1, uUID, time1, uUID1, fn)
 	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]publication.AudienceRecipient)
-		}
+		r0 = ret.Error(0)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID) error); ok {
-		r1 = returnFunc(context1, uUID, time1, uUID1)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
+	return r0
 }
 
 // MockMonetizationRepository_ResolvePublicationAudience_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolvePublicationAudience'
@@ -1870,11 +1859,12 @@ type MockMonetizationRepository_ResolvePublicationAudience_Call struct {
 //   - uUID uuid.UUID
 //   - time1 time.Time
 //   - uUID1 *uuid.UUID
-func (_e *MockMonetizationRepository_Expecter) ResolvePublicationAudience(context1 any, uUID any, time1 any, uUID1 any) *MockMonetizationRepository_ResolvePublicationAudience_Call {
-	return &MockMonetizationRepository_ResolvePublicationAudience_Call{Call: _e.mock.On("ResolvePublicationAudience", context1, uUID, time1, uUID1)}
+//   - fn func([]publication.AudienceRecipient) error
+func (_e *MockMonetizationRepository_Expecter) ResolvePublicationAudience(context1 any, uUID any, time1 any, uUID1 any, fn any) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+	return &MockMonetizationRepository_ResolvePublicationAudience_Call{Call: _e.mock.On("ResolvePublicationAudience", context1, uUID, time1, uUID1, fn)}
 }
 
-func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID)) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID, fn func([]publication.AudienceRecipient) error)) *MockMonetizationRepository_ResolvePublicationAudience_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1892,22 +1882,27 @@ func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Run(run fu
 		if args[3] != nil {
 			arg3 = args[3].(*uuid.UUID)
 		}
+		var arg4 func([]publication.AudienceRecipient) error
+		if args[4] != nil {
+			arg4 = args[4].(func([]publication.AudienceRecipient) error)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
 }
 
-func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Return(audienceRecipients []publication.AudienceRecipient, err error) *MockMonetizationRepository_ResolvePublicationAudience_Call {
-	_c.Call.Return(audienceRecipients, err)
+func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Return(err error) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID) ([]publication.AudienceRecipient, error)) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID, fn func([]publication.AudienceRecipient) error) error) *MockMonetizationRepository_ResolvePublicationAudience_Call {
 	_c.Call.Return(run)
 	return _c
 }

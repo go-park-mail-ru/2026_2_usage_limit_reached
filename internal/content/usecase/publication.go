@@ -91,10 +91,12 @@ func (uc *ContentUsecase) publishPost(ctx context.Context, tx PostTx, postID, au
 		return err
 	}
 
-	recipients, err := uc.monetization.ResolvePublicationAudience(ctx, publication.ResolvePublicationAudienceRequest{
+	err = uc.monetization.ResolvePublicationAudience(ctx, publication.ResolvePublicationAudienceRequest{
 		AuthorID:       authorID,
 		PublishedAt:    post.PublishedAt,
 		RequiredTierID: post.RequiredTierID,
+	}, func(recipients []publication.AudienceRecipient) error {
+		return tx.SavePublicationRecipients(ctx, post.EventID, recipients)
 	})
 	if errors.Is(err, monetizationcontracts.ErrUnavailable) {
 		return fmt.Errorf("%w: %w", ErrPublicationAudienceUnavailable, err)
@@ -103,9 +105,5 @@ func (uc *ContentUsecase) publishPost(ctx context.Context, tx PostTx, postID, au
 		return fmt.Errorf("resolve publication audience: %w", err)
 	}
 
-	if len(recipients) == 0 {
-		return nil
-	}
-
-	return tx.SavePublicationRecipients(ctx, post.EventID, recipients)
+	return nil
 }

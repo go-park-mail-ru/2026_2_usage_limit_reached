@@ -7,10 +7,9 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
-func (r *MonetizationRepository) ResolvePublicationAudience(ctx context.Context, authorID uuid.UUID, publishedAt time.Time, requiredTierID *uuid.UUID) ([]publication.AudienceRecipient, error) {
+func (r *MonetizationRepository) ResolvePublicationAudience(ctx context.Context, authorID uuid.UUID, publishedAt time.Time, requiredTierID *uuid.UUID, handleBatch func([]publication.AudienceRecipient) error) error {
 	const query = `
 		WITH tier_prices AS (
 			SELECT DISTINCT ON (st.id) st.id, bp.amount_minor
@@ -37,13 +36,32 @@ func (r *MonetizationRepository) ResolvePublicationAudience(ctx context.Context,
 
 	rows, err := r.pool.Query(ctx, query, authorID, publishedAt, requiredTierID)
 	if err != nil {
-		return nil, fmt.Errorf("resolve publication audience: %w", err)
+		return fmt.Errorf("resolve publication audience: %w", err)
+	}
+	defer rows.Close()
+
+	recipients := make([]publication.AudienceRecipient, 0, publication.AudienceBatchSize)
+	for rows.Next() {
+		var recipient publication.AudienceRecipient
+		if err := rows.Scan(&recipient.RecipientID, &recipient.AccessibleAtPublication); err != nil {
+			return fmt.Errorf("read publication audience: %w", err)
+		}
+
+		recipients = append(recipients, recipient)
+		if len(recipients) == publication.AudienceBatchSize {
+			if err := handleBatch(recipients); err != nil {
+				return err
+			}
+			recipients = recipients[:0]
+		}
 	}
 
-	recipients, err := pgx.CollectRows(rows, pgx.RowToStructByPos[publication.AudienceRecipient])
-	if err != nil {
-		return nil, fmt.Errorf("read publication audience: %w", err)
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read publication audience: %w", err)
+	}
+	if len(recipients) > 0 {
+		return handleBatch(recipients)
 	}
 
-	return recipients, nil
+	return nil
 }

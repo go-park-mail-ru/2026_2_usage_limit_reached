@@ -9,15 +9,15 @@ import (
 	"github.com/google/uuid"
 )
 
-func (u *MonetizationUsecase) ResolvePublicationAudience(ctx context.Context, authorID uuid.UUID, publishedAt time.Time, requiredTierID *uuid.UUID) ([]publication.AudienceRecipient, error) {
+func (u *MonetizationUsecase) ResolvePublicationAudience(ctx context.Context, authorID uuid.UUID, publishedAt time.Time, requiredTierID *uuid.UUID, handleBatch func([]publication.AudienceRecipient) error) error {
 	if authorID == uuid.Nil || publishedAt.IsZero() || (requiredTierID != nil && *requiredTierID == uuid.Nil) {
-		return nil, fmt.Errorf("resolve publication audience: %w", ErrValidation)
+		return fmt.Errorf("resolve publication audience: %w", ErrValidation)
 	}
 
-	recipients, err := u.repo.ResolvePublicationAudience(ctx, authorID, publishedAt, requiredTierID)
+	err := u.repo.ResolvePublicationAudience(ctx, authorID, publishedAt, requiredTierID, handleBatch)
 	if err != nil {
-		return nil, mapRepoError("resolve publication audience", err)
+		return mapRepoError("resolve publication audience", err)
 	}
 
-	return recipients, nil
+	return nil
 }

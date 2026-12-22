@@ -1,6 +1,7 @@
 package rabbitmq
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -12,20 +13,20 @@ import (
 )
 
 type RabbitMQConfig struct {
-	Host     string `mapstructure:"host"`
-	Port     int    `mapstructure:"port"`
-	VHost    string `mapstructure:"vhost"`
-	User     string `mapstructure:"user"`
-	Password string `mapstructure:"password"`
-	TLS      bool   `mapstructure:"tls"`
-	NotifyBufferSize int `mapstructure:"notify_buffer_size"`
+	Host             string `mapstructure:"host"`
+	Port             int    `mapstructure:"port"`
+	VHost            string `mapstructure:"vhost"`
+	User             string `mapstructure:"user"`
+	Password         string `mapstructure:"password"`
+	TLS              bool   `mapstructure:"tls"`
+	NotifyBufferSize int    `mapstructure:"notify_buffer_size"`
 }
 
 func DefaultConfig() RabbitMQConfig {
 	return RabbitMQConfig{
-		Host:  "rabbitmq",
-		Port:  5672,
-		VHost: "/",
+		Host:             "rabbitmq",
+		Port:             5672,
+		VHost:            "/",
 		NotifyBufferSize: 1,
 	}
 }
@@ -69,22 +70,59 @@ func (c RabbitMQConfig) DSN() string {
 }
 
 type Client struct {
-	conn *amqp.Connection
+	conn   *amqp.Connection
+	socket net.Conn
 }
 
 func NewClient(cfg RabbitMQConfig) (*Client, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return newClient(ctx, cfg)
+}
+
+func newClient(ctx context.Context, cfg RabbitMQConfig) (*Client, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 
+	var socket net.Conn
+	var stop func() bool
+	dialer := net.Dialer{Timeout: 3 * time.Second}
 	conn, err := amqp.DialConfig(cfg.DSN(), amqp.Config{
-		Dial: amqp.DefaultDial(3 * time.Second),
+		Dial: func(network, address string) (net.Conn, error) {
+			var err error
+			socket, err = dialer.DialContext(ctx, network, address)
+			if err == nil {
+				stop = context.AfterFunc(ctx, func() { _ = socket.Close() })
+			}
+			return socket, err
+		},
 	})
-
+	if stop != nil {
+		stop()
+	}
 	if err != nil {
+		if socket != nil {
+			_ = socket.Close()
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, fmt.Errorf("rabbitmq connection: %w", err)
 	}
-	return &Client{conn: conn}, nil
+	if err := ctx.Err(); err != nil {
+		_ = socket.Close()
+		return nil, err
+	}
+	return &Client{conn: conn, socket: socket}, nil
+}
+
+func (c *Client) interruptOnCancel(ctx context.Context) func() bool {
+	return context.AfterFunc(ctx, func() { _ = c.socket.Close() })
+}
+
+func (c *Client) abort() {
+	_ = c.socket.Close()
 }
 
 func (c *Client) Close() error {

@@ -34,7 +34,7 @@ type IdentityClient interface {
 }
 
 type ContentClient interface {
-	GetPublicationAudience(context.Context, uuid.UUID) ([]publication.AudienceRecipient, error)
+	GetPublicationAudience(context.Context, uuid.UUID, string) ([]publication.AudienceRecipient, string, error)
 	GetNotificationPosts(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]*contentcontract.NotificationPost, error)
 }
 

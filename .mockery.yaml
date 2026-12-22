@@ -39,6 +39,12 @@ packages:
   github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider:
     interfaces:
       Provider:
+  github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/usecase:
+    interfaces:
+      ContentClient:
+      EventTx:
+      PublicationRepository:
+      FeedNotifier:
   github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/worker:
     interfaces:
       PublicationCleanupRepository:

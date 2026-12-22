@@ -14,7 +14,7 @@ import (
 )
 
 type EventTx interface {
-	InsertPublication(context.Context, models.NotificationEvent, []publication.AudienceRecipient) ([]uuid.UUID, error)
+	SavePublicationPage(context.Context, models.NotificationEvent, string, string, []publication.AudienceRecipient) ([]uuid.UUID, bool, error)
 	LockFeed(context.Context, uuid.UUID) error
 	ApplyLike(context.Context, models.NotificationEvent, models.LikeContribution, bool) (bool, error)
 	RemoveLike(context.Context, models.LikeContribution) (bool, error)

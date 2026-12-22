@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -12,33 +13,86 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (r *Repository) PublicationProcessed(ctx context.Context, eventID uuid.UUID) (bool, error) {
+const publicationOperationTimeout = 5 * time.Second
+
+func (r *Repository) PublicationProgress(ctx context.Context, eventID uuid.UUID) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, publicationOperationTimeout)
+	defer cancel()
+
 	r.logger.DebugContext(ctx, "executing query",
-		slog.String("op", "check processed publication"),
+		slog.String("op", "read publication progress"),
 		slog.String("event_id", eventID.String()),
 	)
-
 	const query = `
-		SELECT EXISTS (
-			SELECT 1 FROM notification_event WHERE event_id = $1 AND type = 'post_published'
-		)`
+		SELECT COALESCE(publication_cursor::text, ''), publication_completed
+		FROM notification_event
+		WHERE event_id = $1 AND type = 'post_published'`
 
-	var processed bool
-	err := r.pool.QueryRow(ctx, query, eventID).Scan(&processed)
-	if err != nil {
-		return false, fmt.Errorf("check processed publication: %w", err)
+	var cursor string
+	var completed bool
+	err := r.pool.QueryRow(ctx, query, eventID).Scan(&cursor, &completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
 	}
-
-	return processed, nil
+	if err != nil {
+		return "", false, fmt.Errorf("read publication progress: %w", err)
+	}
+	return cursor, completed, nil
 }
 
-func (r eventTx) InsertPublication(ctx context.Context, event models.NotificationEvent, recipients []publication.AudienceRecipient) ([]uuid.UUID, error) {
-	const (
-		register = `
-			INSERT INTO notification_event (event_id, type, occurred_at, actor_id, post_id, audience_cleanup_pending)
-			VALUES (@event_id, @type, @occurred_at, @actor_id, @post_id, true)
-			ON CONFLICT (event_id) DO NOTHING`
-		deliver = `
+func (r eventTx) SavePublicationPage(ctx context.Context, event models.NotificationEvent, cursor, next string, recipients []publication.AudienceRecipient) ([]uuid.UUID, bool, error) {
+	const register = `
+		INSERT INTO notification_event (event_id, type, occurred_at, actor_id, post_id)
+		VALUES (@event_id, @type, @occurred_at, @actor_id, @post_id)
+		ON CONFLICT (event_id) DO NOTHING`
+	_, err := r.tx.Exec(ctx, register, pgx.NamedArgs{
+		"event_id": event.ID, "type": event.Type, "occurred_at": event.OccurredAt,
+		"actor_id": event.ActorID, "post_id": event.PostID,
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("register publication event: %w", err)
+	}
+
+	const lockProgress = `
+		SELECT COALESCE(publication_cursor::text, ''), publication_completed
+		FROM notification_event
+		WHERE event_id = $1 AND type = 'post_published'
+		FOR UPDATE`
+
+	var (
+		current string
+		completed bool
+	)
+	err = r.tx.QueryRow(ctx, lockProgress, event.ID).Scan(&current, &completed)
+	if err != nil {
+		return nil, false, fmt.Errorf("lock publication progress: %w", err)
+	}
+	if completed || current != cursor {
+		return nil, false, nil
+	}
+
+	delivered, err := insertPublicationPage(ctx, r.tx, event, recipients)
+	if err != nil {
+		return nil, false, err
+	}
+
+	const updateProgress = `
+		UPDATE notification_event
+		SET publication_cursor = NULLIF(@next_cursor, '')::uuid,
+		    publication_completed = @completed,
+		    audience_cleanup_pending = @completed
+		WHERE event_id = @event_id`
+	_, err = r.tx.Exec(ctx, updateProgress, pgx.NamedArgs{
+		"event_id": event.ID, "next_cursor": next, "completed": next == "",
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("save publication progress: %w", err)
+	}
+	return delivered, true, nil
+}
+
+func insertPublicationPage(ctx context.Context, tx pgx.Tx, event models.NotificationEvent, recipients []publication.AudienceRecipient) ([]uuid.UUID, error) {
+	const deliver = `
 			INSERT INTO notification (event_id, recipient_id, type, created_at)
 			SELECT @event_id, audience.recipient_id, @type, @occurred_at
 			FROM unnest(@recipient_ids::uuid[], @accessible::boolean[]) AS audience(recipient_id, accessible)
@@ -47,28 +101,18 @@ func (r eventTx) InsertPublication(ctx context.Context, event models.Notificatio
 			  AND COALESCE(settings.new_posts_enabled, @default_enabled)
 			  AND (audience.accessible OR COALESCE(settings.new_posts_scope, @default_scope) = 'all')
 			RETURNING recipient_id`
-	)
 
+	if len(recipients) == 0 {
+		return nil, nil
+	}
 	ids := make([]uuid.UUID, 0, len(recipients))
 	accessible := make([]bool, 0, len(recipients))
 	for _, recipient := range recipients {
 		ids = append(ids, recipient.RecipientID)
 		accessible = append(accessible, recipient.AccessibleAtPublication)
 	}
-
-	tag, err := r.tx.Exec(ctx, register, pgx.NamedArgs{
-		"event_id": event.ID, "type": event.Type, "occurred_at": event.OccurredAt,
-		"actor_id": event.ActorID, "post_id": event.PostID,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("register publication event: %w", err)
-	}
-	if tag.RowsAffected() == 0 || len(ids) == 0 {
-		return nil, nil
-	}
-
 	defaults := models.DefaultSettings()
-	rows, err := r.tx.Query(ctx, deliver, pgx.NamedArgs{
+	rows, err := tx.Query(ctx, deliver, pgx.NamedArgs{
 		"event_id": event.ID, "type": event.Type, "occurred_at": event.OccurredAt,
 		"recipient_ids": ids, "accessible": accessible, "actor_id": event.ActorID,
 		"default_enabled": defaults.NewPostsEnabled, "default_scope": string(defaults.NewPostsScope),
@@ -76,7 +120,6 @@ func (r eventTx) InsertPublication(ctx context.Context, event models.Notificatio
 	if err != nil {
 		return nil, fmt.Errorf("save publication notifications: %w", err)
 	}
-
 	delivered, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 	if err != nil {
 		return nil, fmt.Errorf("read publication recipients: %w", err)

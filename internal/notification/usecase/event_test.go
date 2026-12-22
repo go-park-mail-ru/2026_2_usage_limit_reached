@@ -21,7 +21,7 @@ type testTx struct {
 	notificationWrites int
 }
 
-func (tx *testTx) InsertPublication(context.Context, models.NotificationEvent, []publication.AudienceRecipient) ([]uuid.UUID, error) {
+func (tx *testTx) SavePublicationPage(context.Context, models.NotificationEvent, string, string, []publication.AudienceRecipient) ([]uuid.UUID, bool, error) {
 	panic("unexpected publication")
 }
 

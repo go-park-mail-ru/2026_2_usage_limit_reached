@@ -40,11 +40,11 @@ func (c contextClients) GetNotificationPosts(context.Context, uuid.UUID, []uuid.
 	return c.posts, nil
 }
 
-func (testFeedClients) GetPublicationAudience(context.Context, uuid.UUID) ([]publication.AudienceRecipient, error) {
+func (testFeedClients) GetPublicationAudience(context.Context, uuid.UUID, string) ([]publication.AudienceRecipient, string, error) {
 	panic("unexpected publication audience request")
 }
 
-func (contextClients) GetPublicationAudience(context.Context, uuid.UUID) ([]publication.AudienceRecipient, error) {
+func (contextClients) GetPublicationAudience(context.Context, uuid.UUID, string) ([]publication.AudienceRecipient, string, error) {
 	panic("unexpected publication audience request")
 }
 

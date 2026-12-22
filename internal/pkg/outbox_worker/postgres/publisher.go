@@ -108,44 +108,59 @@ func (w *PublishWorker) publishBatch(ctx context.Context) (int, error) {
 			return 0, err
 		}
 
-		body, err := json.Marshal(eventcontract.Message{
-			EventID:    event.EventID,
-			Source:     w.source,
-			Type:       event.Type,
-			OccurredAt: event.OccurredAt.UTC(),
-			Payload:    event.Payload,
-		})
-		permanent := false
-		if err != nil {
-			permanent = true
-		} else {
-			err = w.publisher.Publish(ctx, messaging.PublishRequest{Key: w.source + "." + event.Type, ID: event.EventID.String(), Body: body})
-		}
-
-		if err != nil {
-			if ctx.Err() != nil {
-				return 0, ctx.Err()
-			}
-
-			if permanent || event.AttemptCount+1 >= w.config.MaxAttempts {
-				if failErr := w.repo.MarkFailed(ctx, event.EventID, err); failErr != nil {
-					return 0, failErr
-				}
-				w.logger.ErrorContext(ctx, "outbox event marked failed", "eventID", event.EventID, "error", err)
-			} else {
-				delay := backoff.Exponential(event.AttemptCount, time.Second, time.Minute)
-				if retryErr := w.repo.ScheduleRetry(ctx, event.EventID, delay, err); retryErr != nil {
-					return 0, retryErr
-				}
-			}
-
-			return 0, fmt.Errorf("publish %s: %w", event.EventID, err)
-		}
-
-		if err := w.repo.MarkPublished(ctx, event.EventID); err != nil {
+		if err := w.publishEvent(ctx, event); err != nil {
 			return 0, err
 		}
 	}
 
 	return len(events), nil
+}
+
+const eventTimeout = 10 * time.Second
+
+func (w *PublishWorker) publishEvent(intakeCtx context.Context, event PendingEvent) error {
+	if err := intakeCtx.Err(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(intakeCtx), eventTimeout)
+	defer cancel()
+
+	body, err := json.Marshal(eventcontract.Message{
+		EventID:    event.EventID,
+		Source:     w.source,
+		Type:       event.Type,
+		OccurredAt: event.OccurredAt.UTC(),
+		Payload:    event.Payload,
+	})
+	permanent := false
+	if err != nil {
+		permanent = true
+	} else {
+		err = w.publisher.Publish(ctx, messaging.PublishRequest{Key: w.source + "." + event.Type, ID: event.EventID.String(), Body: body})
+	}
+
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+
+		if permanent || event.AttemptCount+1 >= w.config.MaxAttempts {
+			if failErr := w.repo.MarkFailed(ctx, event.EventID, err); failErr != nil {
+				return failErr
+			}
+			w.logger.ErrorContext(ctx, "outbox event marked failed", "eventID", event.EventID, "error", err)
+		} else {
+			delay := backoff.Exponential(event.AttemptCount, time.Second, time.Minute)
+			if retryErr := w.repo.ScheduleRetry(ctx, event.EventID, delay, err); retryErr != nil {
+				return retryErr
+			}
+		}
+
+		return fmt.Errorf("publish %s: %w", event.EventID, err)
+	}
+
+	if err := w.repo.MarkPublished(ctx, event.EventID); err != nil {
+		return err
+	}
+	return nil
 }

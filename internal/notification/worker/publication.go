@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
@@ -11,7 +12,11 @@ import (
 	"github.com/google/uuid"
 )
 
-const publicationCleanupBatchSize = 32
+const (
+	publicationCleanupBatchSize       = 32
+	publicationCleanupWorkers         = 4
+	publicationCleanupShutdownTimeout = 30 * time.Second
+)
 
 type PublicationCleanupRepository interface {
 	PendingPublicationCleanup(context.Context, int) ([]models.PublicationCleanup, error)
@@ -56,20 +61,65 @@ func (w *PublicationCleanup) process(ctx context.Context) {
 		return
 	}
 
+	workCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+
+	jobs := make(chan models.PublicationCleanup, len(ids))
 	for _, cleanup := range ids {
-		id := cleanup.EventID
-		if ctx.Err() != nil {
+		jobs <- cleanup
+	}
+	close(jobs)
+
+	var workers sync.WaitGroup
+	for range publicationCleanupWorkers {
+		workers.Go(func() {
+			w.runWorker(ctx, workCtx, jobs)
+		})
+	}
+
+	done := make(chan struct{})
+	go func() {
+		workers.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-ctx.Done():
+		timer := time.NewTimer(publicationCleanupShutdownTimeout)
+		defer timer.Stop()
+		select {
+		case <-done:
+		case <-timer.C:
+			cancel()
+			<-done
+		}
+	}
+}
+
+func (w *PublicationCleanup) runWorker(ctx, workCtx context.Context, jobs <-chan models.PublicationCleanup) {
+	for {
+		select {
+		case <-ctx.Done():
 			return
+		case cleanup, ok := <-jobs:
+			if !ok || ctx.Err() != nil {
+				return
+			}
+			w.cleanup(workCtx, cleanup)
 		}
+	}
+}
 
-		err := w.client.CompletePublicationAudience(ctx, id)
-		if err == nil {
-			err = w.repo.CompletePublicationCleanup(ctx, id)
-		}
+func (w *PublicationCleanup) cleanup(ctx context.Context, cleanup models.PublicationCleanup) {
+	id := cleanup.EventID
+	err := w.client.CompletePublicationAudience(ctx, id)
+	if err == nil {
+		err = w.repo.CompletePublicationCleanup(ctx, id)
+	}
 
-		if err != nil && ctx.Err() == nil {
-			err = errors.Join(err, w.repo.RetryPublicationCleanup(ctx, id, backoff.Exponential(cleanup.FailureCount, 10*time.Second, 10*time.Minute)))
-			w.logger.ErrorContext(ctx, "complete publication cleanup", "eventID", id, "error", err)
-		}
+	if err != nil && ctx.Err() == nil {
+		err = errors.Join(err, w.repo.RetryPublicationCleanup(ctx, id, backoff.Exponential(cleanup.FailureCount, 10*time.Second, 10*time.Minute)))
+		w.logger.ErrorContext(ctx, "complete publication cleanup", "eventID", id, "error", err)
 	}
 }

@@ -39,7 +39,7 @@ var (
 	deletePostAccessQuery       = testutils.SQLInOrder("DELETE FROM post_access WHERE post_id = $1")
 	deletePostAccessStagesQuery = testutils.SQLInOrder("DELETE FROM post_access_stage WHERE post_id = $1")
 	postVersionQuery            = testutils.SQLInOrder("SELECT author_id, updated_at FROM post WHERE id = $1")
-	deletePostQuery             = testutils.SQLInOrder("DELETE FROM post WHERE id = $1 AND author_id = $2")
+	deletePostQuery             = testutils.SQLInOrder("UPDATE post SET status = 'archived' WHERE id = $1 AND author_id = $2")
 	availablePostQuery          = testutils.SQLInOrder("SELECT p.author_id", "LEFT JOIN post_access pa", "active_stage", "WHERE p.id = $2", "AND p.status = 'published'", "p.publication_ends_at IS NULL", "ANY($3::uuid[])", "FOR KEY SHARE OF p")
 	insertLikeQuery             = testutils.SQLInOrder("INSERT INTO post_like (post_id, user_id)", "ON CONFLICT (post_id, user_id) DO NOTHING", "RETURNING id")
 	insertNotifyQuery           = testutils.SQLInOrder("INSERT INTO notification (user_id, event_kind, post_like_id)", "'post_liked'")
@@ -818,7 +818,7 @@ func TestRepository_DeletePost(t *testing.T) {
 			if tt.dbErr != nil {
 				exec.WillReturnError(tt.dbErr)
 			} else {
-				exec.WillReturnResult(pgxmock.NewResult("DELETE", tt.deleted))
+				exec.WillReturnResult(pgxmock.NewResult("UPDATE", tt.deleted))
 			}
 
 			if tt.wantErr != nil {
@@ -854,7 +854,7 @@ func TestRepository_DeletePost_DetachedMedia(t *testing.T) {
 	pool.ExpectQuery(selectPostMediaQuery).WithArgs(postID).
 		WillReturnRows(pgxmock.NewRows(mediaIDColumn).AddRow(mediaID))
 	pool.ExpectExec(deletePostQuery).WithArgs(postID, &postUserID).
-		WillReturnResult(pgxmock.NewResult("DELETE", 1))
+		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	pool.ExpectQuery(deleteDetachedQuery).WithArgs([]uuid.UUID{mediaID}, postUserID).
 		WillReturnRows(pgxmock.NewRows(mediaKeyColumn).AddRow(key))
 	testutils.ExpectTxCommitted(pool)

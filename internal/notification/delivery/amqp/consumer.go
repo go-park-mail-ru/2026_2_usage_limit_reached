@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/messaging"
@@ -237,9 +238,12 @@ func (c *Consumer) processDelivery(ctx context.Context, delivery amqp.Delivery) 
 		return delivery.Nack(false, false)
 	}
 
-	handleCtx, cancel := context.WithTimeout(ctx, handleTimeout)
+	handleCtx := ctx
+	cancel := func() {}
+	if _, isPublication := event.Payload.(*contentcontract.PostPublished); !isPublication {
+		handleCtx, cancel = context.WithTimeout(ctx, handleTimeout)
+	}
 	err = c.usecase.ProcessEvent(handleCtx, event)
-
 	cancel()
 
 	switch {

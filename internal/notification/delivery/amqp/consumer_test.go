@@ -1,6 +1,7 @@
 package amqp
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -100,7 +101,8 @@ func TestWorkersDrainActiveDeliveries(t *testing.T) {
 	c := Consumer{workers: 4, usecase: uc}
 	done := make(chan error, 1)
 	go func() {
-		done <- c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
+		err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
+		done <- err
 	}()
 	active := make([]context.Context, 0, 4)
 	for range 4 {
@@ -149,10 +151,11 @@ func TestWorkersLeaveRetryUnackedOnShutdownOrDisconnect(t *testing.T) {
 			done := make(chan error, 1)
 			brokerClosed := make(chan struct{})
 			go func() {
-				done <- c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, disconnected: disconnected, close: func() error {
+				err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, disconnected: disconnected, close: func() error {
 					close(brokerClosed)
 					return nil
 				}}, 0)
+				done <- err
 			}()
 			select {
 			case <-publishing:
@@ -206,7 +209,8 @@ func TestWorkersDrainAfterRetryPublishFails(t *testing.T) {
 	c := Consumer{workers: 2, usecase: uc, retryPublisher: pub, maxRetries: 100, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	done := make(chan error, 1)
 	go func() {
-		done <- c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
+		err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
+		done <- err
 	}()
 	deliveries <- amqp.Delivery{Acknowledger: ack, DeliveryTag: 1, Body: []byte(testMessage)}
 	select {
@@ -243,10 +247,11 @@ func TestWorkersCloseBrokerBeforeWaitingForCancelledHandler(t *testing.T) {
 	done := make(chan error, 1)
 	c := Consumer{workers: 1, usecase: uc}
 	go func() {
-		done <- c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error {
+		err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error {
 			close(brokerClosed)
 			return nil
 		}}, 0)
+		done <- err
 	}()
 
 	for _, step := range []<-chan struct{}{started, cancelled, brokerClosed} {
@@ -266,4 +271,54 @@ func TestWorkersCloseBrokerBeforeWaitingForCancelledHandler(t *testing.T) {
 	}
 	release <- struct{}{}
 	require.ErrorContains(t, <-done, "shutdown deadline exceeded")
+}
+
+func TestReconnectBackoff(t *testing.T) {
+	failures := 0
+	for _, want := range []time.Duration{
+		time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second,
+		16 * time.Second, 32 * time.Second, time.Minute, time.Minute,
+	} {
+		delay, next := reconnectBackoff(failures, 0)
+		require.Equal(t, want, delay)
+		failures = next
+	}
+	delay, next := reconnectBackoff(failures, time.Minute-time.Nanosecond)
+	require.Equal(t, time.Minute, delay)
+	require.Equal(t, failures, next)
+
+	delay, next = reconnectBackoff(failures, time.Minute)
+	require.Equal(t, time.Second, delay)
+	require.Equal(t, 1, next)
+}
+
+func TestConsumerStopsDuringReconnectWait(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	pub := mock_delivery_amqp.NewMockRetryPublisher(t)
+	pub.EXPECT().Close().Once()
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	defer writer.Close()
+	c := Consumer{retryPublisher: pub, logger: slog.New(slog.NewTextHandler(writer, nil))}
+	done := make(chan struct{})
+	go func() {
+		c.Run(ctx)
+		close(done)
+	}()
+	logged := make(chan struct{})
+	go func() {
+		_, _ = bufio.NewReader(reader).ReadString('\n')
+		close(logged)
+	}()
+	select {
+	case <-logged:
+	case <-time.After(time.Second):
+		t.Fatal("consumer did not attempt to connect")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("consumer did not stop after cancellation")
+	}
 }

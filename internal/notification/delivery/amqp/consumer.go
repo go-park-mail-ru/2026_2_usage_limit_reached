@@ -11,6 +11,7 @@ import (
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/notification/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/backoff"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/messaging"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -20,7 +21,9 @@ const (
 	eventsQueue      = "notification.events"
 	retryExchange    = "notification.retry"
 	retryRoutingKey  = "notification.retry"
-	reconnectDelay   = 3 * time.Second
+	reconnectInitial = time.Second
+	reconnectMax     = time.Minute
+	reconnectStable  = time.Minute
 	handleTimeout    = 5 * time.Second
 	shutdownTimeout  = 30 * time.Second
 	retryCountHeader = "notification-retry-count"
@@ -80,8 +83,9 @@ func NewConsumer(cfg rabbitmq.RabbitMQConfig, consumerCfg Config, uc Notificatio
 func (c *Consumer) Run(ctx context.Context) {
 	defer c.retryPublisher.Close()
 
+	failures := 0
 	for ctx.Err() == nil {
-		err := c.consume(ctx)
+		err, connectedFor := c.consume(ctx)
 		if ctx.Err() != nil {
 			if err != nil {
 				c.logger.WarnContext(ctx, "notification consumer stopped with unfinished work", "error", err)
@@ -89,20 +93,37 @@ func (c *Consumer) Run(ctx context.Context) {
 			return
 		}
 
-		c.logger.ErrorContext(ctx, "notification consumer disconnected", "error", err)
+		delay, nextFailures := reconnectBackoff(failures, connectedFor)
+		failures = nextFailures
+		c.logger.ErrorContext(ctx, "notification consumer disconnected", "error", err, "retry_in", delay)
 
+		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-time.After(reconnectDelay):
+		case <-timer.C:
 		}
 	}
 }
 
-func (c *Consumer) consume(ctx context.Context) error {
+func reconnectBackoff(failures int, connectedFor time.Duration) (time.Duration, int) {
+	if connectedFor >= reconnectStable {
+		failures = 0
+	}
+	
+	delay := backoff.Exponential(failures, reconnectInitial, reconnectMax)
+	if delay < reconnectMax {
+		failures++
+	}
+
+	return delay, failures
+}
+
+func (c *Consumer) consume(ctx context.Context) (error, time.Duration) {
 	broker, err := rabbitmq.NewClient(c.cfg)
 	if err != nil {
-		return err
+		return err, 0
 	}
 
 	intakeCtx, stopIntake := context.WithCancel(ctx)
@@ -117,11 +138,11 @@ func (c *Consumer) consume(ctx context.Context) error {
 	deliveries, disconnected, err := broker.Consume(intakeCtx, eventsQueue, c.workers)
 	if !stopSetupClose() {
 		<-setupClosed
-		return nil
+		return nil, 0
 	}
 	if err != nil {
 		_ = broker.Close()
-		return err
+		return err, 0
 	}
 
 	session := consumerSession{deliveries: deliveries, disconnected: disconnected, close: broker.Close}
@@ -134,7 +155,8 @@ type consumerSession struct {
 	close        func() error
 }
 
-func (c *Consumer) runWorkers(intakeCtx context.Context, stopIntake context.CancelFunc, session consumerSession, grace time.Duration) error {
+func (c *Consumer) runWorkers(intakeCtx context.Context, stopIntake context.CancelFunc, session consumerSession, grace time.Duration) (error, time.Duration) {
+	started := time.Now()
 	workCtx, cancelWork := context.WithCancel(context.WithoutCancel(intakeCtx))
 	defer cancelWork()
 
@@ -163,6 +185,7 @@ func (c *Consumer) runWorkers(intakeCtx context.Context, stopIntake context.Canc
 		drain = true
 	}
 
+	connectedFor := time.Since(started)
 	stopIntake()
 	if drain {
 		timer := time.NewTimer(grace)
@@ -184,7 +207,7 @@ func (c *Consumer) runWorkers(intakeCtx context.Context, stopIntake context.Canc
 	cancelWork()
 	_ = session.close()
 	<-done
-	return err
+	return err, connectedFor
 }
 
 func (c *Consumer) runWorker(intakeCtx, workCtx context.Context, deliveries <-chan amqp.Delivery, failed chan<- error) {

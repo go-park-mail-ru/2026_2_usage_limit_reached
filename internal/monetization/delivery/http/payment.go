@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
@@ -25,8 +25,8 @@ func NewPaymentHandler(uc MonetizationUsecase, logger *slog.Logger) *PaymentHand
 func (h *PaymentHandler) GetPayment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	w.Header().Set("Cache-Control", "private, no-store")
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
@@ -35,7 +35,7 @@ func (h *PaymentHandler) GetPayment(w http.ResponseWriter, r *http.Request) {
 		handleError(ctx, h.logger, w, "get payment", fmt.Errorf("invalid payment order id: %w", validator.ErrValidation))
 		return
 	}
-	result, err := h.uc.GetPayment(ctx, user.ID, orderID)
+	result, err := h.uc.GetPayment(ctx, *userID, orderID)
 	if err != nil {
 		handleError(ctx, h.logger, w, "get payment", err)
 		return

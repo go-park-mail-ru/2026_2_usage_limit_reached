@@ -82,6 +82,17 @@ func TestDonationHandler_SendDonation_AuthorFromPathOnly(t *testing.T) {
 	}
 }
 
+func TestDonationHandler_SendDonation_FromPost(t *testing.T) {
+	router, uc := newRouter(t)
+	postID := uuid.New()
+	req := donateReq
+	req.PostID = &postID
+	uc.EXPECT().Donate(mock.Anything, donationPayerID, req).Return(&dto.SentDonation{PaymentOrderID: donationOrderID, Status: "pending"}, nil).Once()
+	body := strings.TrimSuffix(donateJSON, "}") + `,"post_id":"` + postID.String() + `"}`
+	rec := serve(router, newRequest(http.MethodPost, donateTarget, body, &donationPayerID))
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
 func TestDonationHandler_SendDonation_InvalidRequest(t *testing.T) {
 	t.Parallel()
 
@@ -90,6 +101,7 @@ func TestDonationHandler_SendDonation_InvalidRequest(t *testing.T) {
 		target string
 		body   string
 	}{
+		{name: "nil post id", target: donateTarget, body: strings.TrimSuffix(donateJSON, "}") + `,"post_id":"` + uuid.Nil.String() + `"}`},
 		{name: "invalid author id", target: "/authors/not-a-uuid/donations", body: donateJSON},
 		{name: "malformed json", target: donateTarget, body: `{"request_key":`},
 		{name: "empty body", target: donateTarget, body: ``},

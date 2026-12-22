@@ -330,6 +330,69 @@ func (_c *MockRepository_CreatePost_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// CreatePostView provides a mock function for the type MockRepository
+func (_mock *MockRepository) CreatePostView(ctx context.Context, userID uuid.UUID, postID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, postID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreatePostView")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, postID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_CreatePostView_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreatePostView'
+type MockRepository_CreatePostView_Call struct {
+	*mock.Call
+}
+
+// CreatePostView is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - postID uuid.UUID
+func (_e *MockRepository_Expecter) CreatePostView(ctx any, userID any, postID any) *MockRepository_CreatePostView_Call {
+	return &MockRepository_CreatePostView_Call{Call: _e.mock.On("CreatePostView", ctx, userID, postID)}
+}
+
+func (_c *MockRepository_CreatePostView_Call) Run(run func(ctx context.Context, userID uuid.UUID, postID uuid.UUID)) *MockRepository_CreatePostView_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CreatePostView_Call) Return(err error) *MockRepository_CreatePostView_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_CreatePostView_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, postID uuid.UUID) error) *MockRepository_CreatePostView_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteComment provides a mock function for the type MockRepository
 func (_mock *MockRepository) DeleteComment(ctx context.Context, commentID uuid.UUID, userID uuid.UUID) error {
 	ret := _mock.Called(ctx, commentID, userID)
@@ -2015,6 +2078,160 @@ func (_c *MockRepository_GetPostAccessRequirements_Call) Return(uUIDToUUID map[u
 }
 
 func (_c *MockRepository_GetPostAccessRequirements_Call) RunAndReturn(run func(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)) *MockRepository_GetPostAccessRequirements_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetStatisticsPosts provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetStatisticsPosts(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor, limit int) ([]dto.PostStatisticsItem, error) {
+	ret := _mock.Called(ctx, query, after, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetStatisticsPosts")
+	}
+
+	var r0 []dto.PostStatisticsItem
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, *dto.PostStatisticsCursor, int) ([]dto.PostStatisticsItem, error)); ok {
+		return returnFunc(ctx, query, after, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, *dto.PostStatisticsCursor, int) []dto.PostStatisticsItem); ok {
+		r0 = returnFunc(ctx, query, after, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.PostStatisticsItem)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.PostStatisticsQuery, *dto.PostStatisticsCursor, int) error); ok {
+		r1 = returnFunc(ctx, query, after, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetStatisticsPosts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetStatisticsPosts'
+type MockRepository_GetStatisticsPosts_Call struct {
+	*mock.Call
+}
+
+// GetStatisticsPosts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query dto.PostStatisticsQuery
+//   - after *dto.PostStatisticsCursor
+//   - limit int
+func (_e *MockRepository_Expecter) GetStatisticsPosts(ctx any, query any, after any, limit any) *MockRepository_GetStatisticsPosts_Call {
+	return &MockRepository_GetStatisticsPosts_Call{Call: _e.mock.On("GetStatisticsPosts", ctx, query, after, limit)}
+}
+
+func (_c *MockRepository_GetStatisticsPosts_Call) Run(run func(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor, limit int)) *MockRepository_GetStatisticsPosts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.PostStatisticsQuery
+		if args[1] != nil {
+			arg1 = args[1].(dto.PostStatisticsQuery)
+		}
+		var arg2 *dto.PostStatisticsCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.PostStatisticsCursor)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPosts_Call) Return(postStatisticsItems []dto.PostStatisticsItem, err error) *MockRepository_GetStatisticsPosts_Call {
+	_c.Call.Return(postStatisticsItems, err)
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPosts_Call) RunAndReturn(run func(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor, limit int) ([]dto.PostStatisticsItem, error)) *MockRepository_GetStatisticsPosts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetStatisticsPostsByIDs provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetStatisticsPostsByIDs(ctx context.Context, query dto.PostStatisticsQuery, ids []uuid.UUID) ([]dto.PostStatisticsItem, error) {
+	ret := _mock.Called(ctx, query, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetStatisticsPostsByIDs")
+	}
+
+	var r0 []dto.PostStatisticsItem
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, []uuid.UUID) ([]dto.PostStatisticsItem, error)); ok {
+		return returnFunc(ctx, query, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, []uuid.UUID) []dto.PostStatisticsItem); ok {
+		r0 = returnFunc(ctx, query, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.PostStatisticsItem)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.PostStatisticsQuery, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, query, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetStatisticsPostsByIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetStatisticsPostsByIDs'
+type MockRepository_GetStatisticsPostsByIDs_Call struct {
+	*mock.Call
+}
+
+// GetStatisticsPostsByIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query dto.PostStatisticsQuery
+//   - ids []uuid.UUID
+func (_e *MockRepository_Expecter) GetStatisticsPostsByIDs(ctx any, query any, ids any) *MockRepository_GetStatisticsPostsByIDs_Call {
+	return &MockRepository_GetStatisticsPostsByIDs_Call{Call: _e.mock.On("GetStatisticsPostsByIDs", ctx, query, ids)}
+}
+
+func (_c *MockRepository_GetStatisticsPostsByIDs_Call) Run(run func(ctx context.Context, query dto.PostStatisticsQuery, ids []uuid.UUID)) *MockRepository_GetStatisticsPostsByIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.PostStatisticsQuery
+		if args[1] != nil {
+			arg1 = args[1].(dto.PostStatisticsQuery)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPostsByIDs_Call) Return(postStatisticsItems []dto.PostStatisticsItem, err error) *MockRepository_GetStatisticsPostsByIDs_Call {
+	_c.Call.Return(postStatisticsItems, err)
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPostsByIDs_Call) RunAndReturn(run func(ctx context.Context, query dto.PostStatisticsQuery, ids []uuid.UUID) ([]dto.PostStatisticsItem, error)) *MockRepository_GetStatisticsPostsByIDs_Call {
 	_c.Call.Return(run)
 	return _c
 }

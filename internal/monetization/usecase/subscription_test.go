@@ -397,10 +397,13 @@ func TestMonetizationUsecase_CreateSubscription(t *testing.T) {
 	}
 
 	uc, repo, payments, provider, identity := newUsecase(t)
-	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
-		Return(activeIdentityAuthor(authorID), nil).Twice()
+	users := activeIdentityAuthor(authorID)
+	users[readerID] = &identitycontracts.UserInfo{ID: readerID, Username: "reader", Nickname: "Читатель"}
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID, readerID}).Return(users, nil).Once()
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).Return(activeIdentityAuthor(authorID), nil).Once()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.MatchedBy(func(got dto.CreateSubscriptionWithPayment) bool {
 		return got.PaymentMethodID == nil && got.ReaderID == readerID &&
+			got.ReaderUsername == "reader" && got.ReaderNickname == "Читатель" &&
 			got.AuthorID == authorID &&
 			got.Action == req.Action &&
 			got.TierID == tierID &&
@@ -463,8 +466,9 @@ func TestMonetizationUsecase_CreateSubscriptionPaymentFailure(t *testing.T) {
 	}
 	uc, repo, payments, provider, identity := newUsecase(t)
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
-	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
-		Return(activeIdentityAuthor(authorID), nil).Once()
+	users := activeIdentityAuthor(authorID)
+	users[readerID] = &identitycontracts.UserInfo{ID: readerID, Username: "reader", Nickname: "Читатель"}
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID, readerID}).Return(users, nil).Once()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
 		Return(&models.CurrentSubscription{ID: uuid.New()}, order(models.StatusFailed), nil).Once()
 	payments.EXPECT().GetOrderByID(mock.Anything, orderID).
@@ -491,8 +495,9 @@ func TestMonetizationUsecase_CreateSubscriptionCompensatesActivationFailure(t *t
 	}
 	uc, repo, payments, provider, identity := newUsecase(t)
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Twice()
-	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).
-		Return(activeIdentityAuthor(authorID), nil).Once()
+	users := activeIdentityAuthor(authorID)
+	users[readerID] = &identitycontracts.UserInfo{ID: readerID, Username: "reader", Nickname: "Читатель"}
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID, readerID}).Return(users, nil).Once()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
 		Return(&models.CurrentSubscription{ID: subscriptionID}, order(models.StatusPending), nil).Once()
 	payments.EXPECT().GetOrderByID(mock.Anything, orderID).
@@ -643,7 +648,9 @@ func TestMonetizationUsecase_CreateSubscription_Redirect(t *testing.T) {
 		RequestKey: uuid.NewString(),
 	}
 	uc, repo, payments, provider, identity := newUsecase(t)
-	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID}).Return(activeIdentityAuthor(authorID), nil).Once()
+	users := activeIdentityAuthor(authorID)
+	users[readerID] = &identitycontracts.UserInfo{ID: readerID, Username: "reader", Nickname: "Читатель"}
+	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{authorID, readerID}).Return(users, nil).Once()
 	repo.EXPECT().CreateSubscriptionWithPayment(mock.Anything, mock.Anything).
 		Return(&models.CurrentSubscription{ID: uuid.New()}, order(models.StatusPending), nil).Once()
 	payments.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(models.StatusPending), nil).Once()

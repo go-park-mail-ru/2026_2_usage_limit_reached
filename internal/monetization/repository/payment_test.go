@@ -153,7 +153,9 @@ func TestMonetizationRepository_CreateDonationWithPayment_Atomic(t *testing.T) {
 	repo, pool := newPaymentRepositoryTest(t)
 	expiresAt := repoTestTime.Add(15 * time.Minute)
 	message := "thank you"
+	postID := uuid.New()
 	req := dto.CreateDonationWithPayment{
+		PostID:            &postID,
 		SavePaymentMethod: true,
 		DonorID:           repoTestPayerID,
 		AuthorID:          repoTestAuthorID,
@@ -171,8 +173,8 @@ func TestMonetizationRepository_CreateDonationWithPayment_Atomic(t *testing.T) {
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
 		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, req.ExpiresAt,
 		0).WillReturnRows(repoOrderRowForRequest(req, req.ExpiresAt))
-	pool.ExpectQuery("INSERT INTO donation").WithArgs(
-		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
+	pool.ExpectQuery("INSERT INTO donation .*post_id").WithArgs(
+		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous, req.PostID,
 	).WillReturnRows(pgxmock.NewRows([]string{"created_at", "updated_at"}).AddRow(repoTestTime, repoTestTime))
 	repoExpectCommit(pool)
 
@@ -202,8 +204,8 @@ func TestMonetizationRepository_CreateDonationWithPayment_RollsBackOnDonationFai
 		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
 		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, (*time.Time)(nil),
 		0).WillReturnRows(repoOrderRowForRequest(req, nil))
-	pool.ExpectQuery("INSERT INTO donation").WithArgs(
-		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
+	pool.ExpectQuery("INSERT INTO donation .*post_id").WithArgs(
+		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous, req.PostID,
 	).WillReturnError(errRepoTestDB)
 	repoExpectRollback(pool)
 
@@ -218,36 +220,60 @@ func TestMonetizationRepository_CreateDonationWithPayment_RollsBackOnDonationFai
 func TestMonetizationRepository_CreateDonationWithPayment_IdempotentRetry(t *testing.T) {
 	t.Parallel()
 
-	repo, pool := newPaymentRepositoryTest(t)
-	message := "thank you"
-	req := dto.CreateDonationWithPayment{
-		DonorID: repoTestPayerID, AuthorID: repoTestAuthorID, RequestKey: "retry-donation-key",
-		Message: &message, AmountMinor: 15000, Currency: "RUB", Provider: models.PaymentProviderMock,
+	postID, otherID := uuid.New(), uuid.New()
+	for _, tc := range []struct {
+		name              string
+		stored, requested *uuid.UUID
+		conflict          bool
+	}{
+		{name: "profile"},
+		{name: "same post", stored: &postID, requested: &postID},
+		{name: "different post", stored: &postID, requested: &otherID, conflict: true},
+		{name: "post omitted", stored: &postID, conflict: true},
+		{name: "post added", requested: &postID, conflict: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, pool := newPaymentRepositoryTest(t)
+			message := "thank you"
+			req := dto.CreateDonationWithPayment{
+				DonorID: repoTestPayerID, AuthorID: repoTestAuthorID, RequestKey: "retry-donation-key",
+				PostID: tc.requested, Message: &message, AmountMinor: 15000, Currency: "RUB", Provider: models.PaymentProviderMock,
+			}
+
+			repoExpectBegin(pool)
+			pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
+				req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
+				req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, (*time.Time)(nil),
+				0).WillReturnError(pgx.ErrNoRows)
+			pool.ExpectQuery("FROM payment_order").WithArgs(req.DonorID, req.RequestKey).
+				WillReturnRows(repoOrderRowForRequest(req, nil))
+			pool.ExpectQuery("INSERT INTO donation .*post_id").WithArgs(
+				repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous, req.PostID,
+			).WillReturnError(pgx.ErrNoRows)
+			pool.ExpectQuery("FROM donation").WithArgs(repoTestOrderID).
+				WillReturnRows(pgxmock.NewRows([]string{
+					"donor_id", "author_id", "message", "is_anonymous", "post_id", "created_at", "updated_at",
+				}).AddRow(req.DonorID, req.AuthorID, req.Message, req.IsAnonymous, tc.stored, repoTestTime, repoTestTime))
+			if tc.conflict {
+				repoExpectRollback(pool)
+			} else {
+				repoExpectCommit(pool)
+			}
+
+			donation, order, err := repo.CreateDonationWithPayment(context.Background(), req)
+
+			if tc.conflict {
+				require.ErrorIs(t, err, models.ErrIdempotencyKeyReused)
+				require.NoError(t, pool.ExpectationsWereMet())
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, repoTestOrderID, donation.PaymentOrderID)
+			require.Equal(t, req.Message, donation.Message)
+			require.Equal(t, repoTestOrderID, order.ID)
+			require.NoError(t, pool.ExpectationsWereMet())
+		})
 	}
-
-	repoExpectBegin(pool)
-	pool.ExpectQuery("INSERT INTO payment_order").WithArgs(
-		req.DonorID, req.RequestKey, string(models.PurposeDonation), string(models.OriginManual),
-		req.AmountMinor, req.Currency, req.Provider, (*uuid.UUID)(nil), req.SavePaymentMethod, (*time.Time)(nil),
-		0).WillReturnError(pgx.ErrNoRows)
-	pool.ExpectQuery("FROM payment_order").WithArgs(req.DonorID, req.RequestKey).
-		WillReturnRows(repoOrderRowForRequest(req, nil))
-	pool.ExpectQuery("INSERT INTO donation").WithArgs(
-		repoTestOrderID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous,
-	).WillReturnError(pgx.ErrNoRows)
-	pool.ExpectQuery("FROM donation").WithArgs(repoTestOrderID).
-		WillReturnRows(pgxmock.NewRows([]string{
-			"donor_id", "author_id", "message", "is_anonymous", "created_at", "updated_at",
-		}).AddRow(req.DonorID, req.AuthorID, req.Message, req.IsAnonymous, repoTestTime, repoTestTime))
-	repoExpectCommit(pool)
-
-	donation, order, err := repo.CreateDonationWithPayment(context.Background(), req)
-
-	require.NoError(t, err)
-	require.Equal(t, repoTestOrderID, donation.PaymentOrderID)
-	require.Equal(t, req.Message, donation.Message)
-	require.Equal(t, repoTestOrderID, order.ID)
-	require.NoError(t, pool.ExpectationsWereMet())
 }
 
 func TestMonetizationRepository_StartPayment(t *testing.T) {

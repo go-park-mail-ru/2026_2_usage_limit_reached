@@ -35,6 +35,10 @@ type PublicationCleanup struct {
 }
 
 func NewPublicationCleanup(repo PublicationCleanupRepository, client PublicationCleanupClient, logger *slog.Logger) *PublicationCleanup {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	return &PublicationCleanup{repo: repo, client: client, logger: logger}
 }
 

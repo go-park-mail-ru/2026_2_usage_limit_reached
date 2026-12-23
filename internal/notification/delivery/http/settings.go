@@ -23,6 +23,10 @@ type SettingsHandler struct {
 }
 
 func NewSettingsHandler(settings SettingsUsecase, logger *slog.Logger) *SettingsHandler {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	return &SettingsHandler{settings: settings, logger: logger}
 }
 

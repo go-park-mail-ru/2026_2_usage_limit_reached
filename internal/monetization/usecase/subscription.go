@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	subscriptionTierStatusOpen     = "open"
-	subscriptionTierStatusArchived = "archived"
+	subscriptionTierStatusOpen     = models.TierStatusOpen
+	subscriptionTierStatusArchived = models.TierStatusArchived
 
 	accessCurrency    = "RUB"
-	paymentStatusPaid = "paid"
+	paymentStatusPaid = string(models.StatusPaid)
 )
 
 func (uc *MonetizationUsecase) CreateSubscriptionTier(ctx context.Context, authorID uuid.UUID, req dto.CreateSubscriptionTierRequest) (*dto.SubscriptionTier, error) {
@@ -113,13 +113,7 @@ func (uc *MonetizationUsecase) GetMySubscriptionTiers(ctx context.Context, autho
 	return result, nil
 }
 
-func (uc *MonetizationUsecase) GetSubscriptionOptions(
-	ctx context.Context,
-	readerID, authorID uuid.UUID,
-	postID *uuid.UUID,
-	cursor *dto.SubscriptionTierCursor,
-	limit int,
-) (*dto.SubscriptionOptionsPage, error) {
+func (uc *MonetizationUsecase) GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) (*dto.SubscriptionTierPage, error) {
 	if err := uc.checkActiveAuthor(ctx, authorID, "get subscription options"); err != nil {
 		return nil, err
 	}
@@ -138,7 +132,7 @@ func (uc *MonetizationUsecase) GetSubscriptionOptions(
 			TierID:     tier.ID,
 		}
 	})
-	result := &dto.SubscriptionOptionsPage{
+	result := &dto.SubscriptionTierPage{
 		Items: make([]*dto.SubscriptionTier, 0, len(page.Items)),
 		Next:  page.Next,
 	}
@@ -170,26 +164,24 @@ func (uc *MonetizationUsecase) GetSubscriptionOptions(
 	return result, nil
 }
 
-func (uc *MonetizationUsecase) CreateSubscription(
-	ctx context.Context,
-	readerID uuid.UUID,
-	req dto.CreateSubscriptionRequest,
-) (*dto.CurrentSubscription, error) {
-	if readerID == uuid.Nil || req.AuthorID == uuid.Nil || req.TierID == uuid.Nil {
-		return nil, ErrValidation
-	}
+func (uc *MonetizationUsecase) CreateSubscription(ctx context.Context, readerID uuid.UUID, req dto.CreateSubscriptionRequest) (*dto.SubscriptionPurchaseResult, error) {
 	if readerID == req.AuthorID {
 		return nil, mapRepoError("create subscription", models.ErrSelfSubscription)
 	}
-	if err := req.Validate(uc.validator); err != nil {
-		return nil, fmt.Errorf("create subscription: %w: %w", ErrValidation, err)
+	provider := uc.paymentProvider.Name()
+	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{req.AuthorID, readerID})
+	if err != nil {
+		return nil, fmt.Errorf("create subscription: get users: %w", err)
 	}
-	if err := uc.checkActiveAuthor(ctx, req.AuthorID, "create subscription"); err != nil {
-		return nil, err
+	reader, author := users[readerID], users[req.AuthorID]
+	if reader == nil || author == nil || author.Status != "active" {
+		return nil, ErrNotFound
 	}
 
 	expiresAt := time.Now().Add(15 * time.Minute)
 	subscription, order, err := uc.repo.CreateSubscriptionWithPayment(ctx, dto.CreateSubscriptionWithPayment{
+		ReaderUsername:         reader.Username,
+		ReaderNickname:         reader.Nickname,
 		ReaderID:               readerID,
 		AuthorID:               req.AuthorID,
 		Action:                 req.Action,
@@ -199,6 +191,8 @@ func (uc *MonetizationUsecase) CreateSubscription(
 		ExpectedPriceMinor:     req.ExpectedPriceMinor,
 		PostID:                 req.PostID,
 		RequestKey:             req.RequestKey,
+		Provider:               provider,
+		SavePaymentMethod:      req.SavePaymentMethod,
 		ExpiresAt:              &expiresAt,
 	})
 	if err != nil {
@@ -208,46 +202,34 @@ func (uc *MonetizationUsecase) CreateSubscription(
 		return nil, errors.New("create subscription: repository returned incomplete purchase")
 	}
 
-	paymentStatus, err := uc.Pay(ctx, order.ID)
+	payment, err := uc.Pay(ctx, order.ID)
 	if err != nil {
 		return nil, fmt.Errorf("pay subscription: %w", err)
 	}
-	if paymentStatus != paymentStatusPaid {
-		if paymentStatus == string(models.StatusFailed) || paymentStatus == string(models.StatusCanceled) {
+	result := &dto.SubscriptionPurchaseResult{
+		PaymentOrderID:  payment.PaymentOrderID,
+		Status:          payment.Status,
+		ConfirmationURL: payment.ConfirmationURL,
+	}
+	if payment.Status != paymentStatusPaid {
+		if payment.Status == string(models.StatusFailed) || payment.Status == string(models.StatusCanceled) {
 			if err := uc.repo.FailSubscriptionPurchase(ctx, order.ID); err != nil {
 				return nil, mapRepoError("fail subscription purchase", err)
 			}
 			return nil, mapRepoError("subscription payment failed", models.ErrSubscriptionPaymentFailed)
 		}
-		return nil, fmt.Errorf("subscription payment did not complete: %s", paymentStatus)
+		if payment.Status == string(models.StatusPending) || payment.Status == string(models.StatusProcessing) {
+			return result, nil
+		}
+		return nil, fmt.Errorf("subscription payment did not complete: %s", payment.Status)
 	}
 
-	preparedSubscription := subscription
-	subscription, err = uc.repo.ActivateSubscription(ctx, order.ID)
+	subscription, err = uc.activatePaidSubscription(ctx, subscription.ID, req.AuthorID, order.ID)
 	if err != nil {
-		return nil, uc.compensatePaidSubscription(
-			ctx,
-			preparedSubscription.ID,
-			order.ID,
-			"subscription_activation_failed",
-			mapRepoError("activate subscription", err),
-		)
-	}
-	if subscription == nil || subscription.ID == uuid.Nil {
-		return nil, uc.compensatePaidSubscription(
-			ctx,
-			preparedSubscription.ID,
-			order.ID,
-			"subscription_activation_failed",
-			errors.New("activate subscription: repository returned empty subscription"),
-		)
+		return nil, err
 	}
 
-	if err := uc.checkActiveAuthor(ctx, req.AuthorID, "create subscription"); err != nil {
-		return nil, uc.compensatePaidSubscription(ctx, subscription.ID, order.ID, "author_unavailable", err)
-	}
-
-	return &dto.CurrentSubscription{
+	result.CurrentSubscription = &dto.CurrentSubscription{
 		ID: subscription.ID,
 		Tier: dto.SubscriptionTierReference{
 			ID:     subscription.TierID,
@@ -257,7 +239,77 @@ func (uc *MonetizationUsecase) CreateSubscription(
 		PriceMinor:   subscription.PriceMinor,
 		Currency:     subscription.Currency,
 		PeriodEndsAt: subscription.PeriodEndsAt,
-	}, nil
+	}
+	return result, nil
+}
+
+func (uc *MonetizationUsecase) activatePaidSubscription(ctx context.Context, subscriptionID, authorID, orderID uuid.UUID) (*models.CurrentSubscription, error) {
+	subscription, err := uc.repo.ActivateSubscription(ctx, orderID)
+	if err != nil {
+		return nil, uc.compensatePaidSubscription(
+			ctx,
+			subscriptionID,
+			orderID,
+			"subscription_activation_failed",
+			mapRepoError("activate subscription", err),
+		)
+	}
+	if subscription == nil || subscription.ID == uuid.Nil {
+		return nil, uc.compensatePaidSubscription(
+			ctx,
+			subscriptionID,
+			orderID,
+			"subscription_activation_failed",
+			errors.New("activate subscription: repository returned empty subscription"),
+		)
+	}
+
+	if err := uc.checkActiveAuthor(ctx, authorID, "create subscription"); err != nil {
+		return nil, uc.compensatePaidSubscription(ctx, subscription.ID, orderID, "author_unavailable", err)
+	}
+
+	return subscription, nil
+}
+
+func (uc *MonetizationUsecase) RenewSubscriptions(ctx context.Context, limit int) (int, error) {
+	renewals, err := uc.repo.CreateSubscriptionRenewalOrders(ctx, uc.paymentProvider.Name(), limit)
+	if err != nil {
+		return 0, mapRepoError("create subscription renewals", err)
+	}
+	completed := 0
+	var failures []error
+	for _, renewal := range renewals {
+		if renewal.Paid {
+			if _, err := uc.activatePaidSubscription(ctx, renewal.SubscriptionID, renewal.AuthorID, renewal.OrderID); err != nil {
+				failures = append(failures, err)
+				continue
+			}
+			completed++
+			continue
+		}
+		if err := uc.checkActiveAuthor(ctx, renewal.AuthorID, "renew subscription"); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		payment, err := uc.Pay(ctx, renewal.OrderID)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("pay subscription renewal %s: %w", renewal.OrderID, err))
+			continue
+		}
+		switch models.PaymentOrderStatus(payment.Status) {
+		case models.StatusPaid:
+			if _, err := uc.activatePaidSubscription(ctx, renewal.SubscriptionID, renewal.AuthorID, renewal.OrderID); err != nil {
+				failures = append(failures, err)
+				continue
+			}
+			completed++
+		case models.StatusFailed, models.StatusCanceled:
+			if err := uc.repo.FailSubscriptionPurchase(ctx, renewal.OrderID); err != nil {
+				failures = append(failures, mapRepoError("fail subscription renewal", err))
+			}
+		}
+	}
+	return completed, errors.Join(failures...)
 }
 
 func (uc *MonetizationUsecase) compensatePaidSubscription(ctx context.Context, subscriptionID, orderID uuid.UUID, reason string, cause error) error {
@@ -267,10 +319,6 @@ func (uc *MonetizationUsecase) compensatePaidSubscription(ctx context.Context, s
 }
 
 func (uc *MonetizationUsecase) checkActiveAuthor(ctx context.Context, authorID uuid.UUID, operation string) error {
-	if authorID == uuid.Nil {
-		return ErrValidation
-	}
-
 	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{authorID})
 	if err != nil {
 		return fmt.Errorf("%s author lookup: %w", operation, err)

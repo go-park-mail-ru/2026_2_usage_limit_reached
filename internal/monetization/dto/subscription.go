@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/google/uuid"
 )
@@ -17,14 +18,15 @@ var (
 )
 
 const (
-	TierStatusOpen     = "open"
-	TierStatusArchived = "archived"
+	TierStatusOpen     = models.TierStatusOpen
+	TierStatusArchived = models.TierStatusArchived
 
 	ReasonSubscriptionRequired = "subscription_required"
 	ReasonUpgradeRequired      = "upgrade_required"
 	ReasonNoEligibleTier       = "no_eligible_tier"
 )
 
+//easyjson:json
 type SubscriptionTier struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
@@ -34,18 +36,19 @@ type SubscriptionTier struct {
 	Status      string    `json:"status,omitempty"`
 }
 
+//easyjson:json
 type SubscriptionTierListResponse struct {
 	Items      []*SubscriptionTier `json:"items"`
 	NextCursor *string             `json:"next_cursor"`
 }
 
+//easyjson:json
 type SubscriptionTierCursor struct {
 	PriceMinor int64     `json:"price_minor"`
 	TierID     uuid.UUID `json:"tier_id"`
 }
 
-type SubscriptionOptionCursor = SubscriptionTierCursor
-
+//easyjson:json
 type CreateSubscriptionTierRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -70,6 +73,7 @@ func (r CreateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	return errors.Join(errs...)
 }
 
+//easyjson:json
 type UpdateSubscriptionTierRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -100,12 +104,14 @@ func (r UpdateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	return errors.Join(errs...)
 }
 
+//easyjson:json
 type SubscriptionTierReference struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
 	Status string    `json:"status"`
 }
 
+//easyjson:json
 type CurrentSubscription struct {
 	ID           uuid.UUID                 `json:"id"`
 	Tier         SubscriptionTierReference `json:"tier"`
@@ -114,6 +120,7 @@ type CurrentSubscription struct {
 	PeriodEndsAt time.Time                 `json:"period_ends_at"`
 }
 
+//easyjson:json
 type SubscriptionOptionsResponse struct {
 	CurrentSubscription *CurrentSubscription `json:"current_subscription"`
 	Items               []*SubscriptionTier  `json:"items"`
@@ -126,8 +133,7 @@ type SubscriptionTierPage struct {
 	Next                *SubscriptionTierCursor
 }
 
-type SubscriptionOptionsPage = SubscriptionTierPage
-
+//easyjson:json
 type CreateSubscriptionRequest struct {
 	AuthorID               uuid.UUID  `json:"-"`
 	Action                 string     `json:"action"`
@@ -137,6 +143,7 @@ type CreateSubscriptionRequest struct {
 	ExpectedPriceMinor     int64      `json:"expected_price_minor"`
 	PostID                 *uuid.UUID `json:"post_id"`
 	RequestKey             string     `json:"request_key"`
+	SavePaymentMethod      bool       `json:"save_payment_method"`
 }
 
 func (r CreateSubscriptionRequest) Validate(v *validator.Validator) error {
@@ -172,23 +179,6 @@ func (r CreateSubscriptionRequest) Validate(v *validator.Validator) error {
 	return errors.Join(errs...)
 }
 
-type CreateSubscriptionResponse struct {
-	CurrentSubscription CurrentSubscription `json:"current_subscription"`
-}
-
-type CreateSubscriptionWithPayment struct {
-	ReaderID               uuid.UUID
-	AuthorID               uuid.UUID
-	Action                 string
-	TierID                 uuid.UUID
-	ExpectedSubscriptionID *uuid.UUID
-	ExpectedCurrentTierID  *uuid.UUID
-	ExpectedPriceMinor     int64
-	PostID                 *uuid.UUID
-	RequestKey             string
-	ExpiresAt              *time.Time
-}
-
 func (r CreateSubscriptionTierRequest) Normalize() CreateSubscriptionTierRequest {
 	r.Name = strings.TrimSpace(r.Name)
 	r.Description = strings.TrimSpace(r.Description)
@@ -199,6 +189,14 @@ func (r UpdateSubscriptionTierRequest) Normalize() UpdateSubscriptionTierRequest
 	r.Name = strings.TrimSpace(r.Name)
 	r.Description = strings.TrimSpace(r.Description)
 	return r
+}
+
+//easyjson:json
+type CreateSubscriptionResponse struct {
+	PaymentOrderID      uuid.UUID            `json:"payment_order_id"`
+	Status              string               `json:"status"`
+	ConfirmationURL     *string              `json:"confirmation_url,omitempty"`
+	CurrentSubscription *CurrentSubscription `json:"current_subscription,omitempty"`
 }
 
 type AccessQuery struct {

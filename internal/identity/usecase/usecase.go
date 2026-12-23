@@ -72,7 +72,12 @@ type AvatarStorage interface {
 	Delete(ctx context.Context, key string) error
 }
 
+type MonetizationClient interface {
+	UpdateSubscriberNickname(ctx context.Context, userID uuid.UUID, nickname string) error
+}
+
 type Usecase struct {
+	monetization   MonetizationClient
 	repo           Repository
 	tokens         TokenManager
 	avatars        AvatarStorage
@@ -80,8 +85,9 @@ type Usecase struct {
 	logger         *slog.Logger
 }
 
-func New(repo Repository, tokens TokenManager, avatars AvatarStorage, avatarBasePath string, logger *slog.Logger) *Usecase {
+func New(repo Repository, tokens TokenManager, avatars AvatarStorage, avatarBasePath string, monetization MonetizationClient, logger *slog.Logger) *Usecase {
 	return &Usecase{
+		monetization:   monetization,
 		repo:           repo,
 		tokens:         tokens,
 		avatars:        avatars,

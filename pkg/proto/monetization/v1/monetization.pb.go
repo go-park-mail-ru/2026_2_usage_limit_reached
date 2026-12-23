@@ -9,7 +9,8 @@ package monetizationpb
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	_ "google.golang.org/protobuf/types/known/timestamppb"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -22,6 +23,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RegisterAuthorPostRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AuthorId      string                 `protobuf:"bytes,1,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`
+	PostId        string                 `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterAuthorPostRequest) Reset() {
+	*x = RegisterAuthorPostRequest{}
+	mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterAuthorPostRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterAuthorPostRequest) ProtoMessage() {}
+
+func (x *RegisterAuthorPostRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterAuthorPostRequest.ProtoReflect.Descriptor instead.
+func (*RegisterAuthorPostRequest) Descriptor() ([]byte, []int) {
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *RegisterAuthorPostRequest) GetAuthorId() string {
+	if x != nil {
+		return x.AuthorId
+	}
+	return ""
+}
+
+func (x *RegisterAuthorPostRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
 type ListAccessibleTiersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ViewerId      string                 `protobuf:"bytes,1,opt,name=viewer_id,json=viewerId,proto3" json:"viewer_id,omitempty"`
@@ -31,7 +84,7 @@ type ListAccessibleTiersRequest struct {
 
 func (x *ListAccessibleTiersRequest) Reset() {
 	*x = ListAccessibleTiersRequest{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -43,7 +96,7 @@ func (x *ListAccessibleTiersRequest) String() string {
 func (*ListAccessibleTiersRequest) ProtoMessage() {}
 
 func (x *ListAccessibleTiersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[0]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -56,7 +109,7 @@ func (x *ListAccessibleTiersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccessibleTiersRequest.ProtoReflect.Descriptor instead.
 func (*ListAccessibleTiersRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{0}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListAccessibleTiersRequest) GetViewerId() string {
@@ -75,7 +128,7 @@ type ListAccessibleTiersResponse struct {
 
 func (x *ListAccessibleTiersResponse) Reset() {
 	*x = ListAccessibleTiersResponse{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[1]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -87,7 +140,7 @@ func (x *ListAccessibleTiersResponse) String() string {
 func (*ListAccessibleTiersResponse) ProtoMessage() {}
 
 func (x *ListAccessibleTiersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[1]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -100,7 +153,7 @@ func (x *ListAccessibleTiersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccessibleTiersResponse.ProtoReflect.Descriptor instead.
 func (*ListAccessibleTiersResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{1}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListAccessibleTiersResponse) GetTierIds() []string {
@@ -123,7 +176,7 @@ type CheckAccessRequest struct {
 
 func (x *CheckAccessRequest) Reset() {
 	*x = CheckAccessRequest{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[2]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -135,7 +188,7 @@ func (x *CheckAccessRequest) String() string {
 func (*CheckAccessRequest) ProtoMessage() {}
 
 func (x *CheckAccessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[2]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -148,7 +201,7 @@ func (x *CheckAccessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckAccessRequest.ProtoReflect.Descriptor instead.
 func (*CheckAccessRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{2}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CheckAccessRequest) GetViewerId() string {
@@ -183,7 +236,7 @@ type AccessQuery struct {
 
 func (x *AccessQuery) Reset() {
 	*x = AccessQuery{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[3]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -195,7 +248,7 @@ func (x *AccessQuery) String() string {
 func (*AccessQuery) ProtoMessage() {}
 
 func (x *AccessQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[3]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -208,7 +261,7 @@ func (x *AccessQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessQuery.ProtoReflect.Descriptor instead.
 func (*AccessQuery) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{3}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AccessQuery) GetPostId() string {
@@ -241,7 +294,7 @@ type CheckAccessResponse struct {
 
 func (x *CheckAccessResponse) Reset() {
 	*x = CheckAccessResponse{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[4]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -253,7 +306,7 @@ func (x *CheckAccessResponse) String() string {
 func (*CheckAccessResponse) ProtoMessage() {}
 
 func (x *CheckAccessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[4]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -266,7 +319,7 @@ func (x *CheckAccessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckAccessResponse.ProtoReflect.Descriptor instead.
 func (*CheckAccessResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{4}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CheckAccessResponse) GetDecisions() []*AccessDecision {
@@ -288,7 +341,7 @@ type AccessDecision struct {
 
 func (x *AccessDecision) Reset() {
 	*x = AccessDecision{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[5]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -300,7 +353,7 @@ func (x *AccessDecision) String() string {
 func (*AccessDecision) ProtoMessage() {}
 
 func (x *AccessDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[5]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -313,7 +366,7 @@ func (x *AccessDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessDecision.ProtoReflect.Descriptor instead.
 func (*AccessDecision) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{5}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AccessDecision) GetPostId() string {
@@ -349,7 +402,7 @@ type TierRef struct {
 
 func (x *TierRef) Reset() {
 	*x = TierRef{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[6]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -361,7 +414,7 @@ func (x *TierRef) String() string {
 func (*TierRef) ProtoMessage() {}
 
 func (x *TierRef) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[6]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -374,7 +427,7 @@ func (x *TierRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TierRef.ProtoReflect.Descriptor instead.
 func (*TierRef) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{6}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TierRef) GetId() string {
@@ -411,7 +464,7 @@ type AccessRestriction struct {
 
 func (x *AccessRestriction) Reset() {
 	*x = AccessRestriction{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[7]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +476,7 @@ func (x *AccessRestriction) String() string {
 func (*AccessRestriction) ProtoMessage() {}
 
 func (x *AccessRestriction) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[7]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +489,7 @@ func (x *AccessRestriction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccessRestriction.ProtoReflect.Descriptor instead.
 func (*AccessRestriction) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{7}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AccessRestriction) GetReason() string {
@@ -484,7 +537,7 @@ type ValidateTiersRequest struct {
 
 func (x *ValidateTiersRequest) Reset() {
 	*x = ValidateTiersRequest{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[8]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -496,7 +549,7 @@ func (x *ValidateTiersRequest) String() string {
 func (*ValidateTiersRequest) ProtoMessage() {}
 
 func (x *ValidateTiersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[8]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -509,7 +562,7 @@ func (x *ValidateTiersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTiersRequest.ProtoReflect.Descriptor instead.
 func (*ValidateTiersRequest) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{8}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ValidateTiersRequest) GetAuthorId() string {
@@ -535,7 +588,7 @@ type ValidateTiersResponse struct {
 
 func (x *ValidateTiersResponse) Reset() {
 	*x = ValidateTiersResponse{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[9]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -547,7 +600,7 @@ func (x *ValidateTiersResponse) String() string {
 func (*ValidateTiersResponse) ProtoMessage() {}
 
 func (x *ValidateTiersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[9]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -560,7 +613,7 @@ func (x *ValidateTiersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateTiersResponse.ProtoReflect.Descriptor instead.
 func (*ValidateTiersResponse) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{9}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ValidateTiersResponse) GetTiers() []*TierValidation {
@@ -582,7 +635,7 @@ type TierValidation struct {
 
 func (x *TierValidation) Reset() {
 	*x = TierValidation{}
-	mi := &file_monetization_v1_monetization_proto_msgTypes[10]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +647,7 @@ func (x *TierValidation) String() string {
 func (*TierValidation) ProtoMessage() {}
 
 func (x *TierValidation) ProtoReflect() protoreflect.Message {
-	mi := &file_monetization_v1_monetization_proto_msgTypes[10]
+	mi := &file_monetization_v1_monetization_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +660,7 @@ func (x *TierValidation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TierValidation.ProtoReflect.Descriptor instead.
 func (*TierValidation) Descriptor() ([]byte, []int) {
-	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{10}
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TierValidation) GetTierId() string {
@@ -631,11 +684,222 @@ func (x *TierValidation) GetStatus() string {
 	return ""
 }
 
+type ResolvePublicationAudienceRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	AuthorId       string                 `protobuf:"bytes,1,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`
+	PublishedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	RequiredTierId string                 `protobuf:"bytes,3,opt,name=required_tier_id,json=requiredTierId,proto3" json:"required_tier_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ResolvePublicationAudienceRequest) Reset() {
+	*x = ResolvePublicationAudienceRequest{}
+	mi := &file_monetization_v1_monetization_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolvePublicationAudienceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolvePublicationAudienceRequest) ProtoMessage() {}
+
+func (x *ResolvePublicationAudienceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_monetization_v1_monetization_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolvePublicationAudienceRequest.ProtoReflect.Descriptor instead.
+func (*ResolvePublicationAudienceRequest) Descriptor() ([]byte, []int) {
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ResolvePublicationAudienceRequest) GetAuthorId() string {
+	if x != nil {
+		return x.AuthorId
+	}
+	return ""
+}
+
+func (x *ResolvePublicationAudienceRequest) GetPublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return nil
+}
+
+func (x *ResolvePublicationAudienceRequest) GetRequiredTierId() string {
+	if x != nil {
+		return x.RequiredTierId
+	}
+	return ""
+}
+
+type PublicationRecipient struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RecipientId   string                 `protobuf:"bytes,1,opt,name=recipient_id,json=recipientId,proto3" json:"recipient_id,omitempty"`
+	Accessible    bool                   `protobuf:"varint,2,opt,name=accessible,proto3" json:"accessible,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicationRecipient) Reset() {
+	*x = PublicationRecipient{}
+	mi := &file_monetization_v1_monetization_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicationRecipient) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicationRecipient) ProtoMessage() {}
+
+func (x *PublicationRecipient) ProtoReflect() protoreflect.Message {
+	mi := &file_monetization_v1_monetization_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicationRecipient.ProtoReflect.Descriptor instead.
+func (*PublicationRecipient) Descriptor() ([]byte, []int) {
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PublicationRecipient) GetRecipientId() string {
+	if x != nil {
+		return x.RecipientId
+	}
+	return ""
+}
+
+func (x *PublicationRecipient) GetAccessible() bool {
+	if x != nil {
+		return x.Accessible
+	}
+	return false
+}
+
+type ResolvePublicationAudienceResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Recipients    []*PublicationRecipient `protobuf:"bytes,1,rep,name=recipients,proto3" json:"recipients,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolvePublicationAudienceResponse) Reset() {
+	*x = ResolvePublicationAudienceResponse{}
+	mi := &file_monetization_v1_monetization_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolvePublicationAudienceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolvePublicationAudienceResponse) ProtoMessage() {}
+
+func (x *ResolvePublicationAudienceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_monetization_v1_monetization_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolvePublicationAudienceResponse.ProtoReflect.Descriptor instead.
+func (*ResolvePublicationAudienceResponse) Descriptor() ([]byte, []int) {
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ResolvePublicationAudienceResponse) GetRecipients() []*PublicationRecipient {
+	if x != nil {
+		return x.Recipients
+	}
+	return nil
+}
+
+type UpdateSubscriberNicknameRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Nickname      string                 `protobuf:"bytes,2,opt,name=nickname,proto3" json:"nickname,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSubscriberNicknameRequest) Reset() {
+	*x = UpdateSubscriberNicknameRequest{}
+	mi := &file_monetization_v1_monetization_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSubscriberNicknameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSubscriberNicknameRequest) ProtoMessage() {}
+
+func (x *UpdateSubscriberNicknameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_monetization_v1_monetization_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSubscriberNicknameRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSubscriberNicknameRequest) Descriptor() ([]byte, []int) {
+	return file_monetization_v1_monetization_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UpdateSubscriberNicknameRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *UpdateSubscriberNicknameRequest) GetNickname() string {
+	if x != nil {
+		return x.Nickname
+	}
+	return ""
+}
+
 var File_monetization_v1_monetization_proto protoreflect.FileDescriptor
 
 const file_monetization_v1_monetization_proto_rawDesc = "" +
 	"\n" +
-	"\"monetization/v1/monetization.proto\x12\x0fmonetization.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"9\n" +
+	"\"monetization/v1/monetization.proto\x12\x0fmonetization.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a monetization/v1/statistics.proto\"Q\n" +
+	"\x19RegisterAuthorPostRequest\x12\x1b\n" +
+	"\tauthor_id\x18\x01 \x01(\tR\bauthorId\x12\x17\n" +
+	"\apost_id\x18\x02 \x01(\tR\x06postId\"9\n" +
 	"\x1aListAccessibleTiersRequest\x12\x1b\n" +
 	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\"8\n" +
 	"\x1bListAccessibleTiersResponse\x12\x19\n" +
@@ -675,8 +939,28 @@ const file_monetization_v1_monetization_proto_rawDesc = "" +
 	"\x0eTierValidation\x12\x17\n" +
 	"\atier_id\x18\x01 \x01(\tR\x06tierId\x12*\n" +
 	"\x11belongs_to_author\x18\x02 \x01(\bR\x0fbelongsToAuthor\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status2\xc1\x02\n" +
-	"\x13MonetizationService\x12X\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"\xa9\x01\n" +
+	"!ResolvePublicationAudienceRequest\x12\x1b\n" +
+	"\tauthor_id\x18\x01 \x01(\tR\bauthorId\x12=\n" +
+	"\fpublished_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12(\n" +
+	"\x10required_tier_id\x18\x03 \x01(\tR\x0erequiredTierId\"Y\n" +
+	"\x14PublicationRecipient\x12!\n" +
+	"\frecipient_id\x18\x01 \x01(\tR\vrecipientId\x12\x1e\n" +
+	"\n" +
+	"accessible\x18\x02 \x01(\bR\n" +
+	"accessible\"k\n" +
+	"\"ResolvePublicationAudienceResponse\x12E\n" +
+	"\n" +
+	"recipients\x18\x01 \x03(\v2%.monetization.v1.PublicationRecipientR\n" +
+	"recipients\"V\n" +
+	"\x1fUpdateSubscriberNicknameRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1a\n" +
+	"\bnickname\x18\x02 \x01(\tR\bnickname2\xf7\x05\n" +
+	"\x13MonetizationService\x12\x87\x01\n" +
+	"\x1aResolvePublicationAudience\x122.monetization.v1.ResolvePublicationAudienceRequest\x1a3.monetization.v1.ResolvePublicationAudienceResponse0\x01\x12d\n" +
+	"\x18UpdateSubscriberNickname\x120.monetization.v1.UpdateSubscriberNicknameRequest\x1a\x16.google.protobuf.Empty\x12X\n" +
+	"\x12RegisterAuthorPost\x12*.monetization.v1.RegisterAuthorPostRequest\x1a\x16.google.protobuf.Empty\x12j\n" +
+	"\x11GetPostStatistics\x12).monetization.v1.GetPostStatisticsRequest\x1a*.monetization.v1.GetPostStatisticsResponse\x12X\n" +
 	"\vCheckAccess\x12#.monetization.v1.CheckAccessRequest\x1a$.monetization.v1.CheckAccessResponse\x12^\n" +
 	"\rValidateTiers\x12%.monetization.v1.ValidateTiersRequest\x1a&.monetization.v1.ValidateTiersResponse\x12p\n" +
 	"\x13ListAccessibleTiers\x12+.monetization.v1.ListAccessibleTiersRequest\x1a,.monetization.v1.ListAccessibleTiersResponseB`Z^github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1;monetizationpbb\x06proto3"
@@ -693,38 +977,57 @@ func file_monetization_v1_monetization_proto_rawDescGZIP() []byte {
 	return file_monetization_v1_monetization_proto_rawDescData
 }
 
-var file_monetization_v1_monetization_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_monetization_v1_monetization_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_monetization_v1_monetization_proto_goTypes = []any{
-	(*ListAccessibleTiersRequest)(nil),  // 0: monetization.v1.ListAccessibleTiersRequest
-	(*ListAccessibleTiersResponse)(nil), // 1: monetization.v1.ListAccessibleTiersResponse
-	(*CheckAccessRequest)(nil),          // 2: monetization.v1.CheckAccessRequest
-	(*AccessQuery)(nil),                 // 3: monetization.v1.AccessQuery
-	(*CheckAccessResponse)(nil),         // 4: monetization.v1.CheckAccessResponse
-	(*AccessDecision)(nil),              // 5: monetization.v1.AccessDecision
-	(*TierRef)(nil),                     // 6: monetization.v1.TierRef
-	(*AccessRestriction)(nil),           // 7: monetization.v1.AccessRestriction
-	(*ValidateTiersRequest)(nil),        // 8: monetization.v1.ValidateTiersRequest
-	(*ValidateTiersResponse)(nil),       // 9: monetization.v1.ValidateTiersResponse
-	(*TierValidation)(nil),              // 10: monetization.v1.TierValidation
+	(*RegisterAuthorPostRequest)(nil),          // 0: monetization.v1.RegisterAuthorPostRequest
+	(*ListAccessibleTiersRequest)(nil),         // 1: monetization.v1.ListAccessibleTiersRequest
+	(*ListAccessibleTiersResponse)(nil),        // 2: monetization.v1.ListAccessibleTiersResponse
+	(*CheckAccessRequest)(nil),                 // 3: monetization.v1.CheckAccessRequest
+	(*AccessQuery)(nil),                        // 4: monetization.v1.AccessQuery
+	(*CheckAccessResponse)(nil),                // 5: monetization.v1.CheckAccessResponse
+	(*AccessDecision)(nil),                     // 6: monetization.v1.AccessDecision
+	(*TierRef)(nil),                            // 7: monetization.v1.TierRef
+	(*AccessRestriction)(nil),                  // 8: monetization.v1.AccessRestriction
+	(*ValidateTiersRequest)(nil),               // 9: monetization.v1.ValidateTiersRequest
+	(*ValidateTiersResponse)(nil),              // 10: monetization.v1.ValidateTiersResponse
+	(*TierValidation)(nil),                     // 11: monetization.v1.TierValidation
+	(*ResolvePublicationAudienceRequest)(nil),  // 12: monetization.v1.ResolvePublicationAudienceRequest
+	(*PublicationRecipient)(nil),               // 13: monetization.v1.PublicationRecipient
+	(*ResolvePublicationAudienceResponse)(nil), // 14: monetization.v1.ResolvePublicationAudienceResponse
+	(*UpdateSubscriberNicknameRequest)(nil),    // 15: monetization.v1.UpdateSubscriberNicknameRequest
+	(*timestamppb.Timestamp)(nil),              // 16: google.protobuf.Timestamp
+	(*GetPostStatisticsRequest)(nil),           // 17: monetization.v1.GetPostStatisticsRequest
+	(*emptypb.Empty)(nil),                      // 18: google.protobuf.Empty
+	(*GetPostStatisticsResponse)(nil),          // 19: monetization.v1.GetPostStatisticsResponse
 }
 var file_monetization_v1_monetization_proto_depIdxs = []int32{
-	3,  // 0: monetization.v1.CheckAccessRequest.queries:type_name -> monetization.v1.AccessQuery
-	5,  // 1: monetization.v1.CheckAccessResponse.decisions:type_name -> monetization.v1.AccessDecision
-	7,  // 2: monetization.v1.AccessDecision.restriction:type_name -> monetization.v1.AccessRestriction
-	6,  // 3: monetization.v1.AccessRestriction.required_tier:type_name -> monetization.v1.TierRef
-	6,  // 4: monetization.v1.AccessRestriction.current_tier:type_name -> monetization.v1.TierRef
-	10, // 5: monetization.v1.ValidateTiersResponse.tiers:type_name -> monetization.v1.TierValidation
-	2,  // 6: monetization.v1.MonetizationService.CheckAccess:input_type -> monetization.v1.CheckAccessRequest
-	8,  // 7: monetization.v1.MonetizationService.ValidateTiers:input_type -> monetization.v1.ValidateTiersRequest
-	0,  // 8: monetization.v1.MonetizationService.ListAccessibleTiers:input_type -> monetization.v1.ListAccessibleTiersRequest
-	4,  // 9: monetization.v1.MonetizationService.CheckAccess:output_type -> monetization.v1.CheckAccessResponse
-	9,  // 10: monetization.v1.MonetizationService.ValidateTiers:output_type -> monetization.v1.ValidateTiersResponse
-	1,  // 11: monetization.v1.MonetizationService.ListAccessibleTiers:output_type -> monetization.v1.ListAccessibleTiersResponse
-	9,  // [9:12] is the sub-list for method output_type
-	6,  // [6:9] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	4,  // 0: monetization.v1.CheckAccessRequest.queries:type_name -> monetization.v1.AccessQuery
+	6,  // 1: monetization.v1.CheckAccessResponse.decisions:type_name -> monetization.v1.AccessDecision
+	8,  // 2: monetization.v1.AccessDecision.restriction:type_name -> monetization.v1.AccessRestriction
+	7,  // 3: monetization.v1.AccessRestriction.required_tier:type_name -> monetization.v1.TierRef
+	7,  // 4: monetization.v1.AccessRestriction.current_tier:type_name -> monetization.v1.TierRef
+	11, // 5: monetization.v1.ValidateTiersResponse.tiers:type_name -> monetization.v1.TierValidation
+	16, // 6: monetization.v1.ResolvePublicationAudienceRequest.published_at:type_name -> google.protobuf.Timestamp
+	13, // 7: monetization.v1.ResolvePublicationAudienceResponse.recipients:type_name -> monetization.v1.PublicationRecipient
+	12, // 8: monetization.v1.MonetizationService.ResolvePublicationAudience:input_type -> monetization.v1.ResolvePublicationAudienceRequest
+	15, // 9: monetization.v1.MonetizationService.UpdateSubscriberNickname:input_type -> monetization.v1.UpdateSubscriberNicknameRequest
+	0,  // 10: monetization.v1.MonetizationService.RegisterAuthorPost:input_type -> monetization.v1.RegisterAuthorPostRequest
+	17, // 11: monetization.v1.MonetizationService.GetPostStatistics:input_type -> monetization.v1.GetPostStatisticsRequest
+	3,  // 12: monetization.v1.MonetizationService.CheckAccess:input_type -> monetization.v1.CheckAccessRequest
+	9,  // 13: monetization.v1.MonetizationService.ValidateTiers:input_type -> monetization.v1.ValidateTiersRequest
+	1,  // 14: monetization.v1.MonetizationService.ListAccessibleTiers:input_type -> monetization.v1.ListAccessibleTiersRequest
+	14, // 15: monetization.v1.MonetizationService.ResolvePublicationAudience:output_type -> monetization.v1.ResolvePublicationAudienceResponse
+	18, // 16: monetization.v1.MonetizationService.UpdateSubscriberNickname:output_type -> google.protobuf.Empty
+	18, // 17: monetization.v1.MonetizationService.RegisterAuthorPost:output_type -> google.protobuf.Empty
+	19, // 18: monetization.v1.MonetizationService.GetPostStatistics:output_type -> monetization.v1.GetPostStatisticsResponse
+	5,  // 19: monetization.v1.MonetizationService.CheckAccess:output_type -> monetization.v1.CheckAccessResponse
+	10, // 20: monetization.v1.MonetizationService.ValidateTiers:output_type -> monetization.v1.ValidateTiersResponse
+	2,  // 21: monetization.v1.MonetizationService.ListAccessibleTiers:output_type -> monetization.v1.ListAccessibleTiersResponse
+	15, // [15:22] is the sub-list for method output_type
+	8,  // [8:15] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_monetization_v1_monetization_proto_init() }
@@ -732,15 +1035,16 @@ func file_monetization_v1_monetization_proto_init() {
 	if File_monetization_v1_monetization_proto != nil {
 		return
 	}
-	file_monetization_v1_monetization_proto_msgTypes[2].OneofWrappers = []any{}
-	file_monetization_v1_monetization_proto_msgTypes[7].OneofWrappers = []any{}
+	file_monetization_v1_statistics_proto_init()
+	file_monetization_v1_monetization_proto_msgTypes[3].OneofWrappers = []any{}
+	file_monetization_v1_monetization_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_monetization_v1_monetization_proto_rawDesc), len(file_monetization_v1_monetization_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

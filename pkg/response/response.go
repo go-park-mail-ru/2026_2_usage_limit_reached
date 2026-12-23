@@ -2,19 +2,47 @@ package response
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+
+	easyjson "github.com/mailru/easyjson"
 )
 
+//easyjson:json
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
 
-func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+func DecodeStdJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	return json.NewDecoder(r.Body).Decode(dst)
 }
 
-func WriteJSON(w http.ResponseWriter, code int, payload any) {
+func DecodeStrictJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		return err
+	}
+
+	var extra json.RawMessage
+	if err := decoder.Decode(&extra); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return err
+	}
+	return errors.New("multiple JSON values")
+}
+
+func DecodeJSON(w http.ResponseWriter, r *http.Request, dst easyjson.Unmarshaler) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return easyjson.UnmarshalFromReader(r.Body, dst)
+}
+
+func WriteJSON(w http.ResponseWriter, code int, payload easyjson.Marshaler) {
 	write(w, code, payload)
 }
 
@@ -66,8 +94,8 @@ func ErrorServiceUnavailable(w http.ResponseWriter) {
 	write(w, http.StatusServiceUnavailable, ErrorResponse{Error: "service unavailable"})
 }
 
-func write(w http.ResponseWriter, code int, v any) {
-	data, err := json.Marshal(v)
+func write(w http.ResponseWriter, code int, v easyjson.Marshaler) {
+	data, err := easyjson.Marshal(v)
 	if err != nil {
 		ErrorInternal(w)
 		return

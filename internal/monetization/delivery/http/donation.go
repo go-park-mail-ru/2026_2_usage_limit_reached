@@ -12,8 +12,8 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/cursor"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
@@ -32,7 +32,7 @@ type getDonationsFunc func(ctx context.Context, payerID uuid.UUID, cursor *dto.D
 
 // SendDonation отправляет донат автору
 // @Summary Отправка доната
-// @Description Создаёт донат, платёжный заказ и начальную попытку в одной транзакции, затем выполняет оплату через провайдера. Возвращает ID и актуальный статус заказа.
+// @Description В одной транзакции создаёт донат и платёжный заказ, затем передаёт оплату провайдеру. Возвращает ID заказа, статус и confirmation_url для перехода к оплате, если требуется подтверждение. Повторный request_key с теми же параметрами возвращает исходный заказ; повторное использование ключа с другими параметрами приводит к конфликту.
 // @Tags donations
 // @Accept json
 // @Produce json
@@ -65,19 +65,23 @@ func (h *DonationHandler) SendDonation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	donation, err := h.uc.Donate(ctx, user.ID, donationReq)
+	donation, err := h.uc.Donate(ctx, *userID, donationReq)
 	if err != nil {
 		handleError(ctx, h.logger, w, "send donation", err)
 		return
 	}
 
-	response.WriteJSON(w, http.StatusOK, dto.CreateDonationResponse{PaymentOrderID: donation.PaymentOrderID, Status: donation.Status})
+	response.WriteJSON(w, http.StatusOK, dto.CreateDonationResponse{
+		PaymentOrderID:  donation.PaymentOrderID,
+		Status:          donation.Status,
+		ConfirmationURL: donation.ConfirmationURL,
+	})
 }
 
 // GetMySentDonations возвращает список донатов, отправленных текущим пользователем
@@ -96,13 +100,13 @@ func (h *DonationHandler) SendDonation(w http.ResponseWriter, r *http.Request) {
 func (h *DonationHandler) GetMySentDonations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	query := r.URL.Query()
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	resp, err := h.getMyDonations(ctx, query, user.ID, h.uc.GetSentDonations)
+	resp, err := h.getMyDonations(ctx, query, *userID, h.uc.GetSentDonations)
 	if err != nil {
 		handleError(ctx, h.logger, w, "get my sent donations", err)
 		return
@@ -127,13 +131,13 @@ func (h *DonationHandler) GetMySentDonations(w http.ResponseWriter, r *http.Requ
 func (h *DonationHandler) GetMyReceivedDonations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	query := r.URL.Query()
-	user, ok := middleware.UserInfoFromContext(ctx)
-	if !ok {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	resp, err := h.getMyDonations(ctx, query, user.ID, h.uc.GetReceivedDonations)
+	resp, err := h.getMyDonations(ctx, query, *userID, h.uc.GetReceivedDonations)
 	if err != nil {
 		handleError(ctx, h.logger, w, "get my received donations", err)
 		return

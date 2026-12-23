@@ -9,21 +9,28 @@ import (
 	identityclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/identity"
 	monetizationclient "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/clients/monetization"
 	contentconfig "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/config"
+	contentgrpc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/grpc"
 	contenthttp "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http"
 	httprouter "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/router"
 	contentrepo "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/repository"
 	contentuc "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	outboxworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/outbox_worker/postgres"
 	postexpirationworker "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/post_expiration_worker"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/csrf"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/grpcserver"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/httpserver"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/interceptors"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/logger"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/metrics"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
+	contentpb "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/content/v1"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/rabbitmq"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/s3"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/gorilla/mux"
+	"github.com/prometheus/client_golang/prometheus"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -68,7 +75,7 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
 	}
-	defer identityConn.Close()
+	defer func() { _ = identityConn.Close() }()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
 
@@ -80,12 +87,29 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("monetization client initialization error: %w", err)
 	}
-	defer monetizationConn.Close()
+	defer func() { _ = monetizationConn.Close() }()
 
-	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger)
+	invalidRecipientsMetric := prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "monetization_audience_invalid_recipients_total",
+		Help: "Total invalid publication audience recipients skipped by the monetization client.",
+	})
+	if err := metricsCollector.RegisterCollector(invalidRecipientsMetric); err != nil {
+		return fmt.Errorf("register invalid audience recipients metric: %w", err)
+	}
+	monetizationClient := monetizationclient.New(monetizationConn, cfg.Monetization.Timeout, appLogger, monetizationclient.WithInvalidRecipientsMetric(invalidRecipientsMetric))
 
 	mediaLimits := valid.MediaLimits()
 	contentUc := contentuc.New(postRepo, identityClient, monetizationClient, postSanitizer, valid, mediaLimits, s3Client, appLogger)
+	grpcApp := grpc.NewServer(grpc.ChainUnaryInterceptor(
+		interceptors.UnaryRecovery(appLogger),
+		interceptors.UnaryLogging(appLogger),
+		metricsCollector.UnaryServerInterceptor(),
+	))
+	contentpb.RegisterContentServiceServer(grpcApp, contentgrpc.NewHandler(contentUc, appLogger))
+	grpcSrv, err := grpcserver.New(cfg.Content.GRPC, appLogger, grpcApp)
+	if err != nil {
+		return fmt.Errorf("grpc server initialization error: %w", err)
+	}
 
 	csrfManager := csrf.NewManager(cfg.CSRF)
 
@@ -106,6 +130,7 @@ func Run(configPath string) error {
 	httprouter.RegisterRoutes(public, private, httprouter.Router{
 		Post:        contenthttp.NewPostHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 		Attachments: contenthttp.NewAttachmentsHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
+		Statistics:  contenthttp.NewStatisticsHandler(contentUc, valid, appLogger, cfg.S3.PublicPath),
 	})
 
 	httpSrv, err := httpserver.New(cfg.Content.HTTP, appLogger)
@@ -127,6 +152,7 @@ func Run(configPath string) error {
 	defer stop()
 
 	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return grpcSrv.Run(gctx) })
 	g.Go(func() error {
 		return httpSrv.Run(gctx, router)
 	})
@@ -137,6 +163,17 @@ func Run(configPath string) error {
 
 	g.Go(func() error {
 		postexpirationworker.RunExpirationWorker(gctx, postRepo, appLogger)
+		return nil
+	})
+
+	g.Go(func() error {
+		publisher := rabbitmq.NewPublisher(cfg.RabbitMQ, "domain.events")
+		defer publisher.Close()
+
+		repo := outboxworker.NewOutboxStore(postgresClient.Pool, "content_event_outbox")
+		worker := outboxworker.NewPublishWorker(repo, "content", publisher, cfg.Content.OutboxWorker, appLogger)
+		worker.Run(gctx)
+
 		return nil
 	})
 

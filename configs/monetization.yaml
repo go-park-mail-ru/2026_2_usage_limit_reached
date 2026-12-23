@@ -1,4 +1,8 @@
 monetization:
+  outbox_worker:
+    interval: 1s
+    batch_size: 100
+    max_attempts: 360
   http:
     port: "8083"
     read_header_timeout: 5s
@@ -6,10 +10,19 @@ monetization:
   grpc:
     port: "50052"
     shutdown_timeout: 5s
-  expiration_worker:
+  payment_worker:
     interval: 30s
     batch_size: 100
-    processing_attempt_timeout: 10m
+  payouts:
+    commission_bps: 300
+    api_url: "https://api.yookassa.ru/v3"
+    timeout: 30s
+  providers:
+    active: "mock"
+    yookassa:
+      api_url: "https://api.yookassa.ru/v3"
+      return_url: "http://localhost:3000/payment/return"
+      timeout: 30s
 
 metrics:
   port: "9103"
@@ -31,6 +44,13 @@ postgres:
   max_conn_lifetime: 1h
   max_conn_idle_time: 30m
 
+rabbitmq:
+  host: rabbitmq
+  port: 5672
+  vhost: "/"
+  user: notification
+  notify_buffer_size: 1
+
 log:
   level: debug
   format: text
@@ -41,3 +61,9 @@ csrf:
 cors:
   allowed_origins:
     - http://localhost:3000
+
+validation:
+  payment:
+    min_amount_minor: 515
+  subscription_tier:
+    min_price_minor: 600

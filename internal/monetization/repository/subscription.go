@@ -339,13 +339,7 @@ func (r *MonetizationRepository) GetSubscriptionTiers(ctx context.Context, autho
 	return scanSubscriptionTiers(rows)
 }
 
-func (r *MonetizationRepository) GetSubscriptionOptions(
-	ctx context.Context,
-	readerID, authorID uuid.UUID,
-	postID *uuid.UUID,
-	cursor *dto.SubscriptionTierCursor,
-	limit int,
-) ([]*models.SubscriptionTier, *models.CurrentSubscription, error) {
+func (r *MonetizationRepository) GetSubscriptionOptions(ctx context.Context, readerID, authorID uuid.UUID, postID *uuid.UUID, cursor *dto.SubscriptionTierCursor, limit int) ([]*models.SubscriptionTier, *models.CurrentSubscription, error) {
 	r.logger.DebugContext(ctx, "executing subscription options transaction",
 		slog.String("op", "get subscription options"),
 		slog.String("author_id", authorID.String()),
@@ -571,6 +565,14 @@ func scanSubscriptionTiers(rows pgx.Rows) ([]*models.SubscriptionTier, error) {
 }
 
 func (r *MonetizationRepository) GetSubscriptionTiersByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error) {
+	return getSubscriptionTiersByIDs(ctx, r.pool, ids)
+}
+
+type tierQueryer interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func getSubscriptionTiersByIDs(ctx context.Context, db tierQueryer, ids []uuid.UUID) (map[uuid.UUID]*models.SubscriptionTier, error) {
 	const query = `
 		SELECT
 			st.id, st.author_id, st.name, st.description,
@@ -590,7 +592,7 @@ func (r *MonetizationRepository) GetSubscriptionTiersByIDs(ctx context.Context, 
 		WHERE st.id = ANY($1)
 	`
 
-	rows, err := r.pool.Query(ctx, query, ids)
+	rows, err := db.Query(ctx, query, ids)
 	if err != nil {
 		return nil, fmt.Errorf("get subscription tiers by ids: %w", err)
 	}

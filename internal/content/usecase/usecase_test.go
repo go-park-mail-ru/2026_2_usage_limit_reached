@@ -12,6 +12,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase/mock_content_usecase"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
 	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 	"github.com/google/uuid"
@@ -408,7 +409,7 @@ func TestContentUsecase_ListPosts_Anonymous(t *testing.T) {
 func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	tests := []struct {
 		name    string
@@ -416,7 +417,7 @@ func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 		wantErr error
 	}{
 		{name: "unknown author", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, m := range listMethods() {
@@ -440,17 +441,58 @@ func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 	}
 }
 
+type testPostTx struct {
+	*mock_content_usecase.MockRepository
+	publication models.Publication
+	recipients  []publication.AudienceRecipient
+}
+
+func (tx *testPostTx) LockFirstPublication(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
+func (tx *testPostTx) StartPublication(context.Context, uuid.UUID, uuid.UUID) (*models.Publication, error) {
+	return &tx.publication, nil
+}
+
+func (tx *testPostTx) SavePublicationRecipients(_ context.Context, eventID uuid.UUID, recipients []publication.AudienceRecipient) error {
+	if eventID != tx.publication.EventID {
+		return errors.New("unexpected publication event")
+	}
+
+	tx.recipients = append(tx.recipients, recipients...)
+	return nil
+}
+
+func expectPostTx(repo *mock_content_usecase.MockRepository, tx postusecase.PostTx) {
+	repo.EXPECT().WithinPostTx(mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, fn func(postusecase.PostTx) error) error {
+		return fn(tx)
+	})
+}
+
 func TestContentUsecase_CreatePost_Success(t *testing.T) {
 	t.Parallel()
 
 	repo := mock_content_usecase.NewMockRepository(t)
+	postPublication := models.Publication{EventID: uuid.New(), PublishedAt: time.Now()}
+	tx := &testPostTx{MockRepository: repo, publication: postPublication}
+	expectPostTx(repo, tx)
 	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil)
 
-	uc := newTestContentUsecase(t, repo)
+	recipients := []publication.AudienceRecipient{{RecipientID: uuid.New(), AccessibleAtPublication: true}}
+	monetization := newMonetizationMock(t)
+	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, publication.ResolvePublicationAudienceRequest{AuthorID: postUserID, PublishedAt: postPublication.PublishedAt}, mock.Anything).
+		RunAndReturn(func(_ context.Context, _ publication.ResolvePublicationAudienceRequest, save func([]publication.AudienceRecipient) error) error {
+			return save(recipients)
+		})
+
+	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(nil).Once()
+	uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
 	got, err := uc.CreatePost(context.Background(), &postUserID, postRequest)
 
 	require.NoError(t, err)
 	require.Equal(t, postID, got)
+	require.Equal(t, recipients, tx.recipients)
 }
 
 func TestContentUsecase_CreatePost_Anonymous(t *testing.T) {
@@ -467,7 +509,7 @@ func TestContentUsecase_CreatePost_Anonymous(t *testing.T) {
 func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	tests := []struct {
 		name    string
@@ -477,7 +519,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 		{name: "reader is not an author", repoErr: models.ErrInvalidAuthorID, wantErr: postusecase.ErrForbidden},
 		{name: "invalid fields", repoErr: models.ErrPostValidation, wantErr: postusecase.ErrValidation},
 		{name: "unauthorized in storage", repoErr: models.ErrUnauthorized, wantErr: postusecase.ErrUnauthorized},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -485,6 +527,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 			t.Parallel()
 
 			repo := mock_content_usecase.NewMockRepository(t)
+			expectPostTx(repo, &testPostTx{MockRepository: repo})
 			repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(uuid.Nil, tt.repoErr)
 
 			uc := newTestContentUsecase(t, repo)
@@ -499,7 +542,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 func TestContentUsecase_GetPost(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	post := &dto.PostInfo{
 		ID:     postID,
@@ -517,7 +560,7 @@ func TestContentUsecase_GetPost(t *testing.T) {
 		{name: "authorized viewer", userID: &postUserID, post: post},
 		{name: "anonymous viewer", userID: anonymous, post: post},
 		{name: "hidden or unknown post", userID: &postUserID, repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", userID: &postUserID, repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", userID: &postUserID, repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -705,7 +748,7 @@ func TestContentUsecase_GetUserPosts_UnknownUsername(t *testing.T) {
 func TestContentUsecase_UpdatePost(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 	updated := models.Post{
 		ID:         postID,
 		Title:      postModel.Title,
@@ -724,7 +767,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 		{name: "stale version", repoErr: models.ErrPostConflict, wantErr: postusecase.ErrConflict},
 		{name: "foreign or unknown post", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
 		{name: "invalid fields", repoErr: models.ErrPostValidation, wantErr: postusecase.ErrValidation},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -732,13 +775,18 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 			t.Parallel()
 
 			repo := mock_content_usecase.NewMockRepository(t)
+			expectPostTx(repo, &testPostTx{MockRepository: repo})
 			repo.EXPECT().
 				GetPostAccess(mock.Anything, &postUserID, postID).
 				Return(&models.PostAccess{Schedule: []models.AccessStage{}}, nil).
 				Once()
 			repo.EXPECT().UpdatePost(mock.Anything, &postUserID, updated, postTime).Return(nil, tt.repoErr)
 
-			uc := newTestContentUsecase(t, repo)
+			monetization := newMonetizationMock(t)
+			if tt.repoErr == nil {
+				monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(nil).Once()
+			}
+			uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
 			err := uc.UpdatePost(context.Background(), &postUserID, postID, postRequest, postTime)
 
 			if tt.wantErr != nil {
@@ -765,7 +813,7 @@ func TestContentUsecase_UpdatePost_Anonymous(t *testing.T) {
 func TestContentUsecase_DeletePost(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	tests := []struct {
 		name    string
@@ -774,7 +822,7 @@ func TestContentUsecase_DeletePost(t *testing.T) {
 	}{
 		{name: "own post"},
 		{name: "foreign or unknown post", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -842,7 +890,7 @@ func likeMethods() []likeMethod {
 func TestContentUsecase_Likes(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 	tests := []struct {
 		name      string
 		repoLikes int64
@@ -852,7 +900,7 @@ func TestContentUsecase_Likes(t *testing.T) {
 	}{
 		{name: "returns actual likes count", repoLikes: 13, wantLikes: 13},
 		{name: "unavailable post", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 	for _, m := range likeMethods() {
 		for _, tt := range tests {
@@ -924,4 +972,20 @@ func newTestContentUsecaseWithMedia(
 		media,
 		testutils.SetupLogger(),
 	)
+}
+
+func TestContentUsecase_CreatePost_RegistrationFailure(t *testing.T) {
+	repo := mock_content_usecase.NewMockRepository(t)
+	expectPostTx(repo, &testPostTx{MockRepository: repo, publication: models.Publication{EventID: uuid.New(), PublishedAt: time.Now()}})
+	repo.EXPECT().CreatePost(mock.Anything, &postUserID, postModel).Return(postID, nil).Once()
+	monetization := newMonetizationMock(t)
+	monetization.EXPECT().ResolvePublicationAudience(mock.Anything, mock.MatchedBy(func(request publication.ResolvePublicationAudienceRequest) bool {
+		return request.AuthorID == postUserID && request.RequiredTierID == nil
+	}), mock.Anything).Return(nil).Once()
+	monetization.EXPECT().RegisterAuthorPost(mock.Anything, postUserID, postID).Return(context.DeadlineExceeded).Once()
+	uc := newTestContentUsecaseWithDeps(repo, stubIdentityClient{}, monetization)
+
+	got, err := uc.CreatePost(t.Context(), &postUserID, postRequest)
+	require.NoError(t, err)
+	require.Equal(t, postID, got)
 }

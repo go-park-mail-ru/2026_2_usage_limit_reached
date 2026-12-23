@@ -10,6 +10,8 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/google/uuid"
 	mock "github.com/stretchr/testify/mock"
 )
@@ -48,6 +50,63 @@ type MockRepository_Expecter struct {
 
 func (_m *MockRepository) EXPECT() *MockRepository_Expecter {
 	return &MockRepository_Expecter{mock: &_m.Mock}
+}
+
+// CompletePublicationAudience provides a mock function for the type MockRepository
+func (_mock *MockRepository) CompletePublicationAudience(context1 context.Context, uUID uuid.UUID) error {
+	ret := _mock.Called(context1, uUID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CompletePublicationAudience")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(context1, uUID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_CompletePublicationAudience_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CompletePublicationAudience'
+type MockRepository_CompletePublicationAudience_Call struct {
+	*mock.Call
+}
+
+// CompletePublicationAudience is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+func (_e *MockRepository_Expecter) CompletePublicationAudience(context1 any, uUID any) *MockRepository_CompletePublicationAudience_Call {
+	return &MockRepository_CompletePublicationAudience_Call{Call: _e.mock.On("CompletePublicationAudience", context1, uUID)}
+}
+
+func (_c *MockRepository_CompletePublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID)) *MockRepository_CompletePublicationAudience_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CompletePublicationAudience_Call) Return(err error) *MockRepository_CompletePublicationAudience_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_CompletePublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID) error) *MockRepository_CompletePublicationAudience_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CountPendingMedia provides a mock function for the type MockRepository
@@ -112,6 +171,80 @@ func (_c *MockRepository_CountPendingMedia_Call) Return(n int64, err error) *Moc
 }
 
 func (_c *MockRepository_CountPendingMedia_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID) (int64, error)) *MockRepository_CountPendingMedia_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreateComment provides a mock function for the type MockRepository
+func (_mock *MockRepository) CreateComment(ctx context.Context, comment models.Comment, access models.CommentPostAccess) (*models.Comment, error) {
+	ret := _mock.Called(ctx, comment, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateComment")
+	}
+
+	var r0 *models.Comment
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.Comment, models.CommentPostAccess) (*models.Comment, error)); ok {
+		return returnFunc(ctx, comment, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.Comment, models.CommentPostAccess) *models.Comment); ok {
+		r0 = returnFunc(ctx, comment, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.Comment)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.Comment, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, comment, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_CreateComment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateComment'
+type MockRepository_CreateComment_Call struct {
+	*mock.Call
+}
+
+// CreateComment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - comment models.Comment
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) CreateComment(ctx any, comment any, access any) *MockRepository_CreateComment_Call {
+	return &MockRepository_CreateComment_Call{Call: _e.mock.On("CreateComment", ctx, comment, access)}
+}
+
+func (_c *MockRepository_CreateComment_Call) Run(run func(ctx context.Context, comment models.Comment, access models.CommentPostAccess)) *MockRepository_CreateComment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.Comment
+		if args[1] != nil {
+			arg1 = args[1].(models.Comment)
+		}
+		var arg2 models.CommentPostAccess
+		if args[2] != nil {
+			arg2 = args[2].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CreateComment_Call) Return(comment1 *models.Comment, err error) *MockRepository_CreateComment_Call {
+	_c.Call.Return(comment1, err)
+	return _c
+}
+
+func (_c *MockRepository_CreateComment_Call) RunAndReturn(run func(ctx context.Context, comment models.Comment, access models.CommentPostAccess) (*models.Comment, error)) *MockRepository_CreateComment_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -252,6 +385,204 @@ func (_c *MockRepository_CreatePost_Call) Return(uUID uuid.UUID, err error) *Moc
 }
 
 func (_c *MockRepository_CreatePost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error)) *MockRepository_CreatePost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CreatePostView provides a mock function for the type MockRepository
+func (_mock *MockRepository) CreatePostView(ctx context.Context, userID uuid.UUID, postID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, postID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreatePostView")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, postID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_CreatePostView_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreatePostView'
+type MockRepository_CreatePostView_Call struct {
+	*mock.Call
+}
+
+// CreatePostView is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - postID uuid.UUID
+func (_e *MockRepository_Expecter) CreatePostView(ctx any, userID any, postID any) *MockRepository_CreatePostView_Call {
+	return &MockRepository_CreatePostView_Call{Call: _e.mock.On("CreatePostView", ctx, userID, postID)}
+}
+
+func (_c *MockRepository_CreatePostView_Call) Run(run func(ctx context.Context, userID uuid.UUID, postID uuid.UUID)) *MockRepository_CreatePostView_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CreatePostView_Call) Return(err error) *MockRepository_CreatePostView_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_CreatePostView_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, postID uuid.UUID) error) *MockRepository_CreatePostView_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteComment provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteComment(ctx context.Context, commentID uuid.UUID, userID uuid.UUID) error {
+	ret := _mock.Called(ctx, commentID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteComment")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, commentID, userID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteComment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteComment'
+type MockRepository_DeleteComment_Call struct {
+	*mock.Call
+}
+
+// DeleteComment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - commentID uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockRepository_Expecter) DeleteComment(ctx any, commentID any, userID any) *MockRepository_DeleteComment_Call {
+	return &MockRepository_DeleteComment_Call{Call: _e.mock.On("DeleteComment", ctx, commentID, userID)}
+}
+
+func (_c *MockRepository_DeleteComment_Call) Run(run func(ctx context.Context, commentID uuid.UUID, userID uuid.UUID)) *MockRepository_DeleteComment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteComment_Call) Return(err error) *MockRepository_DeleteComment_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteComment_Call) RunAndReturn(run func(ctx context.Context, commentID uuid.UUID, userID uuid.UUID) error) *MockRepository_DeleteComment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteCommentLike provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteCommentLike(ctx context.Context, commentID uuid.UUID, userID uuid.UUID) (int64, error) {
+	ret := _mock.Called(ctx, commentID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteCommentLike")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (int64, error)); ok {
+		return returnFunc(ctx, commentID, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) int64); ok {
+		r0 = returnFunc(ctx, commentID, userID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, commentID, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_DeleteCommentLike_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteCommentLike'
+type MockRepository_DeleteCommentLike_Call struct {
+	*mock.Call
+}
+
+// DeleteCommentLike is a helper method to define mock.On call
+//   - ctx context.Context
+//   - commentID uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockRepository_Expecter) DeleteCommentLike(ctx any, commentID any, userID any) *MockRepository_DeleteCommentLike_Call {
+	return &MockRepository_DeleteCommentLike_Call{Call: _e.mock.On("DeleteCommentLike", ctx, commentID, userID)}
+}
+
+func (_c *MockRepository_DeleteCommentLike_Call) Run(run func(ctx context.Context, commentID uuid.UUID, userID uuid.UUID)) *MockRepository_DeleteCommentLike_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteCommentLike_Call) Return(n int64, err error) *MockRepository_DeleteCommentLike_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteCommentLike_Call) RunAndReturn(run func(ctx context.Context, commentID uuid.UUID, userID uuid.UUID) (int64, error)) *MockRepository_DeleteCommentLike_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -398,6 +729,290 @@ func (_c *MockRepository_DeletePostLike_Call) Return(n int64, err error) *MockRe
 }
 
 func (_c *MockRepository_DeletePostLike_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)) *MockRepository_DeletePostLike_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetCommentContext provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetCommentContext(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess) (*models.CommentContext, error) {
+	ret := _mock.Called(ctx, params, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCommentContext")
+	}
+
+	var r0 *models.CommentContext
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentContextParams, models.CommentPostAccess) (*models.CommentContext, error)); ok {
+		return returnFunc(ctx, params, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentContextParams, models.CommentPostAccess) *models.CommentContext); ok {
+		r0 = returnFunc(ctx, params, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentContext)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentContextParams, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetCommentContext_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCommentContext'
+type MockRepository_GetCommentContext_Call struct {
+	*mock.Call
+}
+
+// GetCommentContext is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentContextParams
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetCommentContext(ctx any, params any, access any) *MockRepository_GetCommentContext_Call {
+	return &MockRepository_GetCommentContext_Call{Call: _e.mock.On("GetCommentContext", ctx, params, access)}
+}
+
+func (_c *MockRepository_GetCommentContext_Call) Run(run func(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess)) *MockRepository_GetCommentContext_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentContextParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentContextParams)
+		}
+		var arg2 models.CommentPostAccess
+		if args[2] != nil {
+			arg2 = args[2].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetCommentContext_Call) Return(commentContext *models.CommentContext, err error) *MockRepository_GetCommentContext_Call {
+	_c.Call.Return(commentContext, err)
+	return _c
+}
+
+func (_c *MockRepository_GetCommentContext_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess) (*models.CommentContext, error)) *MockRepository_GetCommentContext_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetCommentPostAccess provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetCommentPostAccess(ctx context.Context, postID uuid.UUID) (*models.CommentPostAccess, error) {
+	ret := _mock.Called(ctx, postID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCommentPostAccess")
+	}
+
+	var r0 *models.CommentPostAccess
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*models.CommentPostAccess, error)); ok {
+		return returnFunc(ctx, postID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *models.CommentPostAccess); ok {
+		r0 = returnFunc(ctx, postID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentPostAccess)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, postID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetCommentPostAccess_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCommentPostAccess'
+type MockRepository_GetCommentPostAccess_Call struct {
+	*mock.Call
+}
+
+// GetCommentPostAccess is a helper method to define mock.On call
+//   - ctx context.Context
+//   - postID uuid.UUID
+func (_e *MockRepository_Expecter) GetCommentPostAccess(ctx any, postID any) *MockRepository_GetCommentPostAccess_Call {
+	return &MockRepository_GetCommentPostAccess_Call{Call: _e.mock.On("GetCommentPostAccess", ctx, postID)}
+}
+
+func (_c *MockRepository_GetCommentPostAccess_Call) Run(run func(ctx context.Context, postID uuid.UUID)) *MockRepository_GetCommentPostAccess_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetCommentPostAccess_Call) Return(commentPostAccess *models.CommentPostAccess, err error) *MockRepository_GetCommentPostAccess_Call {
+	_c.Call.Return(commentPostAccess, err)
+	return _c
+}
+
+func (_c *MockRepository_GetCommentPostAccess_Call) RunAndReturn(run func(ctx context.Context, postID uuid.UUID) (*models.CommentPostAccess, error)) *MockRepository_GetCommentPostAccess_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetCommentPostID provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetCommentPostID(ctx context.Context, commentID uuid.UUID) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, commentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetCommentPostID")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, commentID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) uuid.UUID); ok {
+		r0 = returnFunc(ctx, commentID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, commentID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetCommentPostID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetCommentPostID'
+type MockRepository_GetCommentPostID_Call struct {
+	*mock.Call
+}
+
+// GetCommentPostID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - commentID uuid.UUID
+func (_e *MockRepository_Expecter) GetCommentPostID(ctx any, commentID any) *MockRepository_GetCommentPostID_Call {
+	return &MockRepository_GetCommentPostID_Call{Call: _e.mock.On("GetCommentPostID", ctx, commentID)}
+}
+
+func (_c *MockRepository_GetCommentPostID_Call) Run(run func(ctx context.Context, commentID uuid.UUID)) *MockRepository_GetCommentPostID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetCommentPostID_Call) Return(uUID uuid.UUID, err error) *MockRepository_GetCommentPostID_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockRepository_GetCommentPostID_Call) RunAndReturn(run func(ctx context.Context, commentID uuid.UUID) (uuid.UUID, error)) *MockRepository_GetCommentPostID_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetEditableCommentPostID provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetEditableCommentPostID(ctx context.Context, commentID uuid.UUID, userID uuid.UUID) (uuid.UUID, error) {
+	ret := _mock.Called(ctx, commentID, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetEditableCommentPostID")
+	}
+
+	var r0 uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (uuid.UUID, error)); ok {
+		return returnFunc(ctx, commentID, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) uuid.UUID); ok {
+		r0 = returnFunc(ctx, commentID, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, commentID, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetEditableCommentPostID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetEditableCommentPostID'
+type MockRepository_GetEditableCommentPostID_Call struct {
+	*mock.Call
+}
+
+// GetEditableCommentPostID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - commentID uuid.UUID
+//   - userID uuid.UUID
+func (_e *MockRepository_Expecter) GetEditableCommentPostID(ctx any, commentID any, userID any) *MockRepository_GetEditableCommentPostID_Call {
+	return &MockRepository_GetEditableCommentPostID_Call{Call: _e.mock.On("GetEditableCommentPostID", ctx, commentID, userID)}
+}
+
+func (_c *MockRepository_GetEditableCommentPostID_Call) Run(run func(ctx context.Context, commentID uuid.UUID, userID uuid.UUID)) *MockRepository_GetEditableCommentPostID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetEditableCommentPostID_Call) Return(uUID uuid.UUID, err error) *MockRepository_GetEditableCommentPostID_Call {
+	_c.Call.Return(uUID, err)
+	return _c
+}
+
+func (_c *MockRepository_GetEditableCommentPostID_Call) RunAndReturn(run func(ctx context.Context, commentID uuid.UUID, userID uuid.UUID) (uuid.UUID, error)) *MockRepository_GetEditableCommentPostID_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -880,6 +1495,166 @@ func (_c *MockRepository_GetMyPopularPosts_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// GetNewCommentReplies provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetNewCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNewCommentReplies")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetNewCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNewCommentReplies'
+type MockRepository_GetNewCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetNewCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetNewCommentReplies(ctx any, params any, cursor any, access any) *MockRepository_GetNewCommentReplies_Call {
+	return &MockRepository_GetNewCommentReplies_Call{Call: _e.mock.On("GetNewCommentReplies", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetNewCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess)) *MockRepository_GetNewCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetNewCommentReplies_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetNewCommentReplies_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetNewCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetNewCommentReplies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetNewComments provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNewComments")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetNewComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNewComments'
+type MockRepository_GetNewComments_Call struct {
+	*mock.Call
+}
+
+// GetNewComments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.TimedCommentsCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetNewComments(ctx any, params any, cursor any, access any) *MockRepository_GetNewComments_Call {
+	return &MockRepository_GetNewComments_Call{Call: _e.mock.On("GetNewComments", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetNewComments_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess)) *MockRepository_GetNewComments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.TimedCommentsCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.TimedCommentsCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetNewComments_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetNewComments_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetNewComments_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetNewComments_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetNewPosts provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
 	ret := _mock.Called(ctx, userID, cursor, limit, filters)
@@ -966,6 +1741,234 @@ func (_c *MockRepository_GetNewPosts_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// GetNotificationPostCandidates provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetNotificationPostCandidates(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error) {
+	ret := _mock.Called(ctx, postIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNotificationPostCandidates")
+	}
+
+	var r0 []*models.NotificationPostCandidate
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]*models.NotificationPostCandidate, error)); ok {
+		return returnFunc(ctx, postIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []*models.NotificationPostCandidate); ok {
+		r0 = returnFunc(ctx, postIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*models.NotificationPostCandidate)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, postIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetNotificationPostCandidates_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNotificationPostCandidates'
+type MockRepository_GetNotificationPostCandidates_Call struct {
+	*mock.Call
+}
+
+// GetNotificationPostCandidates is a helper method to define mock.On call
+//   - ctx context.Context
+//   - postIDs []uuid.UUID
+func (_e *MockRepository_Expecter) GetNotificationPostCandidates(ctx any, postIDs any) *MockRepository_GetNotificationPostCandidates_Call {
+	return &MockRepository_GetNotificationPostCandidates_Call{Call: _e.mock.On("GetNotificationPostCandidates", ctx, postIDs)}
+}
+
+func (_c *MockRepository_GetNotificationPostCandidates_Call) Run(run func(ctx context.Context, postIDs []uuid.UUID)) *MockRepository_GetNotificationPostCandidates_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetNotificationPostCandidates_Call) Return(notificationPostCandidates []*models.NotificationPostCandidate, err error) *MockRepository_GetNotificationPostCandidates_Call {
+	_c.Call.Return(notificationPostCandidates, err)
+	return _c
+}
+
+func (_c *MockRepository_GetNotificationPostCandidates_Call) RunAndReturn(run func(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error)) *MockRepository_GetNotificationPostCandidates_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetOldCommentReplies provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetOldCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOldCommentReplies")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetOldCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOldCommentReplies'
+type MockRepository_GetOldCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetOldCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetOldCommentReplies(ctx any, params any, cursor any, access any) *MockRepository_GetOldCommentReplies_Call {
+	return &MockRepository_GetOldCommentReplies_Call{Call: _e.mock.On("GetOldCommentReplies", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetOldCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess)) *MockRepository_GetOldCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetOldCommentReplies_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetOldCommentReplies_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetOldCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetOldCommentReplies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetOldComments provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOldComments")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.TimedCommentsCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetOldComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOldComments'
+type MockRepository_GetOldComments_Call struct {
+	*mock.Call
+}
+
+// GetOldComments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.TimedCommentsCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetOldComments(ctx any, params any, cursor any, access any) *MockRepository_GetOldComments_Call {
+	return &MockRepository_GetOldComments_Call{Call: _e.mock.On("GetOldComments", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetOldComments_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess)) *MockRepository_GetOldComments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.TimedCommentsCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.TimedCommentsCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetOldComments_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetOldComments_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetOldComments_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetOldComments_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetOldPosts provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetOldPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error) {
 	ret := _mock.Called(ctx, userID, cursor, limit, filters)
@@ -1048,6 +2051,166 @@ func (_c *MockRepository_GetOldPosts_Call) Return(postPreviews []*dto.PostPrevie
 }
 
 func (_c *MockRepository_GetOldPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error)) *MockRepository_GetOldPosts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPopularCommentReplies provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPopularCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPopularCommentReplies")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPopularCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPopularCommentReplies'
+type MockRepository_GetPopularCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetPopularCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetPopularCommentReplies(ctx any, params any, cursor any, access any) *MockRepository_GetPopularCommentReplies_Call {
+	return &MockRepository_GetPopularCommentReplies_Call{Call: _e.mock.On("GetPopularCommentReplies", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetPopularCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess)) *MockRepository_GetPopularCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPopularCommentReplies_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetPopularCommentReplies_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPopularCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetPopularCommentReplies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPopularComments provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPopularComments")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.PopularCommentsCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.PopularCommentsCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.PopularCommentsCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPopularComments_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPopularComments'
+type MockRepository_GetPopularComments_Call struct {
+	*mock.Call
+}
+
+// GetPopularComments is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.PopularCommentsCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetPopularComments(ctx any, params any, cursor any, access any) *MockRepository_GetPopularComments_Call {
+	return &MockRepository_GetPopularComments_Call{Call: _e.mock.On("GetPopularComments", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetPopularComments_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor, access models.CommentPostAccess)) *MockRepository_GetPopularComments_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.PopularCommentsCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.PopularCommentsCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPopularComments_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetPopularComments_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPopularComments_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetPopularComments_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1360,6 +2523,240 @@ func (_c *MockRepository_GetPostAccessRequirements_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// GetPublicationAudience provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPublicationAudience(context1 context.Context, uUID uuid.UUID, uUID1 *uuid.UUID, n int) ([]publication.AudienceRecipient, error) {
+	ret := _mock.Called(context1, uUID, uUID1, n)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPublicationAudience")
+	}
+
+	var r0 []publication.AudienceRecipient
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, int) ([]publication.AudienceRecipient, error)); ok {
+		return returnFunc(context1, uUID, uUID1, n)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID, int) []publication.AudienceRecipient); ok {
+		r0 = returnFunc(context1, uUID, uUID1, n)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]publication.AudienceRecipient)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *uuid.UUID, int) error); ok {
+		r1 = returnFunc(context1, uUID, uUID1, n)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPublicationAudience_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPublicationAudience'
+type MockRepository_GetPublicationAudience_Call struct {
+	*mock.Call
+}
+
+// GetPublicationAudience is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+//   - uUID1 *uuid.UUID
+//   - n int
+func (_e *MockRepository_Expecter) GetPublicationAudience(context1 any, uUID any, uUID1 any, n any) *MockRepository_GetPublicationAudience_Call {
+	return &MockRepository_GetPublicationAudience_Call{Call: _e.mock.On("GetPublicationAudience", context1, uUID, uUID1, n)}
+}
+
+func (_c *MockRepository_GetPublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID, uUID1 *uuid.UUID, n int)) *MockRepository_GetPublicationAudience_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 *uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(*uuid.UUID)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPublicationAudience_Call) Return(audienceRecipients []publication.AudienceRecipient, err error) *MockRepository_GetPublicationAudience_Call {
+	_c.Call.Return(audienceRecipients, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, uUID1 *uuid.UUID, n int) ([]publication.AudienceRecipient, error)) *MockRepository_GetPublicationAudience_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetStatisticsPosts provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetStatisticsPosts(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor, limit int) ([]dto.PostStatisticsItem, error) {
+	ret := _mock.Called(ctx, query, after, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetStatisticsPosts")
+	}
+
+	var r0 []dto.PostStatisticsItem
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, *dto.PostStatisticsCursor, int) ([]dto.PostStatisticsItem, error)); ok {
+		return returnFunc(ctx, query, after, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, *dto.PostStatisticsCursor, int) []dto.PostStatisticsItem); ok {
+		r0 = returnFunc(ctx, query, after, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.PostStatisticsItem)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.PostStatisticsQuery, *dto.PostStatisticsCursor, int) error); ok {
+		r1 = returnFunc(ctx, query, after, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetStatisticsPosts_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetStatisticsPosts'
+type MockRepository_GetStatisticsPosts_Call struct {
+	*mock.Call
+}
+
+// GetStatisticsPosts is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query dto.PostStatisticsQuery
+//   - after *dto.PostStatisticsCursor
+//   - limit int
+func (_e *MockRepository_Expecter) GetStatisticsPosts(ctx any, query any, after any, limit any) *MockRepository_GetStatisticsPosts_Call {
+	return &MockRepository_GetStatisticsPosts_Call{Call: _e.mock.On("GetStatisticsPosts", ctx, query, after, limit)}
+}
+
+func (_c *MockRepository_GetStatisticsPosts_Call) Run(run func(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor, limit int)) *MockRepository_GetStatisticsPosts_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.PostStatisticsQuery
+		if args[1] != nil {
+			arg1 = args[1].(dto.PostStatisticsQuery)
+		}
+		var arg2 *dto.PostStatisticsCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.PostStatisticsCursor)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPosts_Call) Return(postStatisticsItems []dto.PostStatisticsItem, err error) *MockRepository_GetStatisticsPosts_Call {
+	_c.Call.Return(postStatisticsItems, err)
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPosts_Call) RunAndReturn(run func(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor, limit int) ([]dto.PostStatisticsItem, error)) *MockRepository_GetStatisticsPosts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetStatisticsPostsByIDs provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetStatisticsPostsByIDs(ctx context.Context, query dto.PostStatisticsQuery, ids []uuid.UUID) ([]dto.PostStatisticsItem, error) {
+	ret := _mock.Called(ctx, query, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetStatisticsPostsByIDs")
+	}
+
+	var r0 []dto.PostStatisticsItem
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, []uuid.UUID) ([]dto.PostStatisticsItem, error)); ok {
+		return returnFunc(ctx, query, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.PostStatisticsQuery, []uuid.UUID) []dto.PostStatisticsItem); ok {
+		r0 = returnFunc(ctx, query, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.PostStatisticsItem)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.PostStatisticsQuery, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, query, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetStatisticsPostsByIDs_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetStatisticsPostsByIDs'
+type MockRepository_GetStatisticsPostsByIDs_Call struct {
+	*mock.Call
+}
+
+// GetStatisticsPostsByIDs is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query dto.PostStatisticsQuery
+//   - ids []uuid.UUID
+func (_e *MockRepository_Expecter) GetStatisticsPostsByIDs(ctx any, query any, ids any) *MockRepository_GetStatisticsPostsByIDs_Call {
+	return &MockRepository_GetStatisticsPostsByIDs_Call{Call: _e.mock.On("GetStatisticsPostsByIDs", ctx, query, ids)}
+}
+
+func (_c *MockRepository_GetStatisticsPostsByIDs_Call) Run(run func(ctx context.Context, query dto.PostStatisticsQuery, ids []uuid.UUID)) *MockRepository_GetStatisticsPostsByIDs_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.PostStatisticsQuery
+		if args[1] != nil {
+			arg1 = args[1].(dto.PostStatisticsQuery)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPostsByIDs_Call) Return(postStatisticsItems []dto.PostStatisticsItem, err error) *MockRepository_GetStatisticsPostsByIDs_Call {
+	_c.Call.Return(postStatisticsItems, err)
+	return _c
+}
+
+func (_c *MockRepository_GetStatisticsPostsByIDs_Call) RunAndReturn(run func(ctx context.Context, query dto.PostStatisticsQuery, ids []uuid.UUID) ([]dto.PostStatisticsItem, error)) *MockRepository_GetStatisticsPostsByIDs_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetUserNewPosts provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, authorID uuid.UUID, cursor *dto.TimedPostsCursor, tiers []uuid.UUID, limit int) ([]*dto.PostPreview, error) {
 	ret := _mock.Called(ctx, userID, authorID, cursor, tiers, limit)
@@ -1636,6 +3033,90 @@ func (_c *MockRepository_GetUserPopularPosts_Call) RunAndReturn(run func(ctx con
 	return _c
 }
 
+// LikeComment provides a mock function for the type MockRepository
+func (_mock *MockRepository) LikeComment(ctx context.Context, commentID uuid.UUID, postID uuid.UUID, userID uuid.UUID, access models.CommentPostAccess) (int64, error) {
+	ret := _mock.Called(ctx, commentID, postID, userID, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for LikeComment")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, models.CommentPostAccess) (int64, error)); ok {
+		return returnFunc(ctx, commentID, postID, userID, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, models.CommentPostAccess) int64); ok {
+		r0 = returnFunc(ctx, commentID, postID, userID, access)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, commentID, postID, userID, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_LikeComment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'LikeComment'
+type MockRepository_LikeComment_Call struct {
+	*mock.Call
+}
+
+// LikeComment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - commentID uuid.UUID
+//   - postID uuid.UUID
+//   - userID uuid.UUID
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) LikeComment(ctx any, commentID any, postID any, userID any, access any) *MockRepository_LikeComment_Call {
+	return &MockRepository_LikeComment_Call{Call: _e.mock.On("LikeComment", ctx, commentID, postID, userID, access)}
+}
+
+func (_c *MockRepository_LikeComment_Call) Run(run func(ctx context.Context, commentID uuid.UUID, postID uuid.UUID, userID uuid.UUID, access models.CommentPostAccess)) *MockRepository_LikeComment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(uuid.UUID)
+		}
+		var arg4 models.CommentPostAccess
+		if args[4] != nil {
+			arg4 = args[4].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_LikeComment_Call) Return(n int64, err error) *MockRepository_LikeComment_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockRepository_LikeComment_Call) RunAndReturn(run func(ctx context.Context, commentID uuid.UUID, postID uuid.UUID, userID uuid.UUID, access models.CommentPostAccess) (int64, error)) *MockRepository_LikeComment_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // LikePost provides a mock function for the type MockRepository
 func (_mock *MockRepository) LikePost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (int64, error) {
 	ret := _mock.Called(ctx, userID, tiers, postID)
@@ -1710,6 +3191,172 @@ func (_c *MockRepository_LikePost_Call) Return(n int64, err error) *MockReposito
 }
 
 func (_c *MockRepository_LikePost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (int64, error)) *MockRepository_LikePost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListLikes provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListLikes(context1 context.Context, likeTarget dto.LikeTarget, commentPostAccess models.CommentPostAccess, likeCursor *dto.LikeCursor, n int) ([]dto.LikeRow, error) {
+	ret := _mock.Called(context1, likeTarget, commentPostAccess, likeCursor, n)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListLikes")
+	}
+
+	var r0 []dto.LikeRow
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) ([]dto.LikeRow, error)); ok {
+		return returnFunc(context1, likeTarget, commentPostAccess, likeCursor, n)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) []dto.LikeRow); ok {
+		r0 = returnFunc(context1, likeTarget, commentPostAccess, likeCursor, n)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]dto.LikeRow)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) error); ok {
+		r1 = returnFunc(context1, likeTarget, commentPostAccess, likeCursor, n)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListLikes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListLikes'
+type MockRepository_ListLikes_Call struct {
+	*mock.Call
+}
+
+// ListLikes is a helper method to define mock.On call
+//   - context1 context.Context
+//   - likeTarget dto.LikeTarget
+//   - commentPostAccess models.CommentPostAccess
+//   - likeCursor *dto.LikeCursor
+//   - n int
+func (_e *MockRepository_Expecter) ListLikes(context1 any, likeTarget any, commentPostAccess any, likeCursor any, n any) *MockRepository_ListLikes_Call {
+	return &MockRepository_ListLikes_Call{Call: _e.mock.On("ListLikes", context1, likeTarget, commentPostAccess, likeCursor, n)}
+}
+
+func (_c *MockRepository_ListLikes_Call) Run(run func(context1 context.Context, likeTarget dto.LikeTarget, commentPostAccess models.CommentPostAccess, likeCursor *dto.LikeCursor, n int)) *MockRepository_ListLikes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.LikeTarget
+		if args[1] != nil {
+			arg1 = args[1].(dto.LikeTarget)
+		}
+		var arg2 models.CommentPostAccess
+		if args[2] != nil {
+			arg2 = args[2].(models.CommentPostAccess)
+		}
+		var arg3 *dto.LikeCursor
+		if args[3] != nil {
+			arg3 = args[3].(*dto.LikeCursor)
+		}
+		var arg4 int
+		if args[4] != nil {
+			arg4 = args[4].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListLikes_Call) Return(likeRows []dto.LikeRow, err error) *MockRepository_ListLikes_Call {
+	_c.Call.Return(likeRows, err)
+	return _c
+}
+
+func (_c *MockRepository_ListLikes_Call) RunAndReturn(run func(context1 context.Context, likeTarget dto.LikeTarget, commentPostAccess models.CommentPostAccess, likeCursor *dto.LikeCursor, n int) ([]dto.LikeRow, error)) *MockRepository_ListLikes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateComment provides a mock function for the type MockRepository
+func (_mock *MockRepository) UpdateComment(ctx context.Context, comment models.Comment, lastUpdatedAt time.Time, access models.CommentPostAccess) (*models.Comment, error) {
+	ret := _mock.Called(ctx, comment, lastUpdatedAt, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateComment")
+	}
+
+	var r0 *models.Comment
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.Comment, time.Time, models.CommentPostAccess) (*models.Comment, error)); ok {
+		return returnFunc(ctx, comment, lastUpdatedAt, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, models.Comment, time.Time, models.CommentPostAccess) *models.Comment); ok {
+		r0 = returnFunc(ctx, comment, lastUpdatedAt, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.Comment)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, models.Comment, time.Time, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, comment, lastUpdatedAt, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_UpdateComment_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateComment'
+type MockRepository_UpdateComment_Call struct {
+	*mock.Call
+}
+
+// UpdateComment is a helper method to define mock.On call
+//   - ctx context.Context
+//   - comment models.Comment
+//   - lastUpdatedAt time.Time
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) UpdateComment(ctx any, comment any, lastUpdatedAt any, access any) *MockRepository_UpdateComment_Call {
+	return &MockRepository_UpdateComment_Call{Call: _e.mock.On("UpdateComment", ctx, comment, lastUpdatedAt, access)}
+}
+
+func (_c *MockRepository_UpdateComment_Call) Run(run func(ctx context.Context, comment models.Comment, lastUpdatedAt time.Time, access models.CommentPostAccess)) *MockRepository_UpdateComment_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 models.Comment
+		if args[1] != nil {
+			arg1 = args[1].(models.Comment)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_UpdateComment_Call) Return(comment1 *models.Comment, err error) *MockRepository_UpdateComment_Call {
+	_c.Call.Return(comment1, err)
+	return _c
+}
+
+func (_c *MockRepository_UpdateComment_Call) RunAndReturn(run func(ctx context.Context, comment models.Comment, lastUpdatedAt time.Time, access models.CommentPostAccess) (*models.Comment, error)) *MockRepository_UpdateComment_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1790,6 +3437,63 @@ func (_c *MockRepository_UpdatePost_Call) Return(strings []string, err error) *M
 }
 
 func (_c *MockRepository_UpdatePost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, p models.Post, lastUpdatedAt time.Time) ([]string, error)) *MockRepository_UpdatePost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// WithinPostTx provides a mock function for the type MockRepository
+func (_mock *MockRepository) WithinPostTx(context1 context.Context, fn func(usecase.PostTx) error) error {
+	ret := _mock.Called(context1, fn)
+
+	if len(ret) == 0 {
+		panic("no return value specified for WithinPostTx")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, func(usecase.PostTx) error) error); ok {
+		r0 = returnFunc(context1, fn)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_WithinPostTx_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WithinPostTx'
+type MockRepository_WithinPostTx_Call struct {
+	*mock.Call
+}
+
+// WithinPostTx is a helper method to define mock.On call
+//   - context1 context.Context
+//   - fn func(usecase.PostTx) error
+func (_e *MockRepository_Expecter) WithinPostTx(context1 any, fn any) *MockRepository_WithinPostTx_Call {
+	return &MockRepository_WithinPostTx_Call{Call: _e.mock.On("WithinPostTx", context1, fn)}
+}
+
+func (_c *MockRepository_WithinPostTx_Call) Run(run func(context1 context.Context, fn func(usecase.PostTx) error)) *MockRepository_WithinPostTx_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 func(usecase.PostTx) error
+		if args[1] != nil {
+			arg1 = args[1].(func(usecase.PostTx) error)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_WithinPostTx_Call) Return(err error) *MockRepository_WithinPostTx_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_WithinPostTx_Call) RunAndReturn(run func(context1 context.Context, fn func(usecase.PostTx) error) error) *MockRepository_WithinPostTx_Call {
 	_c.Call.Return(run)
 	return _c
 }

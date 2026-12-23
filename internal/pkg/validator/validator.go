@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/google/uuid"
 	"golang.org/x/text/currency"
 )
@@ -20,6 +23,22 @@ const (
 	postPublishedStatus         = "published"
 	postDraftStatus             = "draft"
 	postArchivedStatus          = "archived"
+
+	subscriberSortNew      = "new"
+	subscriberSortOld      = "old"
+	subscriberSortTierAsc  = "tier_asc"
+	subscriberSortTierDesc = "tier_desc"
+
+	postStatisticsSortNew             = "new"
+	postStatisticsSortOld             = "old"
+	postStatisticsSortDonationsDesc   = "donations_desc"
+	postStatisticsSortDonationsAsc    = "donations_asc"
+	postStatisticsSortSubscribersDesc = "subscribers_desc"
+	postStatisticsSortSubscribersAsc  = "subscribers_asc"
+	postStatisticsSortViewsDesc       = "views_desc"
+	postStatisticsSortViewsAsc        = "views_asc"
+	postStatisticsSortLikesDesc       = "likes_desc"
+	postStatisticsSortLikesAsc        = "likes_asc"
 
 	subscriptionStatusOpen      = "open"
 	subscriptionsStatusArchived = "archived"
@@ -52,6 +71,12 @@ type SearchRules struct {
 	MaxCategories int `mapstructure:"max_categories"`
 }
 
+type StatisticsRules struct {
+	AllowedSubscriberSorts map[string]bool `mapstructure:"allowed_subscriber_sorts"`
+	AllowedPeriods         map[string]bool `mapstructure:"allowed_periods"`
+	AllowedPostSorts       map[string]bool `mapstructure:"allowed_post_sorts"`
+}
+
 type FeedRules struct {
 	DefaultLimit int `mapstructure:"default_limit"`
 	MaxLimit     int `mapstructure:"max_limit"`
@@ -75,6 +100,10 @@ type PostRules struct {
 	AllowedPostStatus    map[string]bool `mapstructure:"allowed_post_status"`
 }
 
+type CommentRules struct {
+	MaxTextLen int `mapstructure:"max_text_len"`
+}
+
 type MediaRules struct {
 	MaxImageSize       int64 `mapstructure:"max_image_size"`
 	MaxVideoSize       int64 `mapstructure:"max_video_size"`
@@ -93,6 +122,17 @@ type PaymentRules struct {
 	AllowedOrigins  map[string]bool        `mapstructure:"allowed_origins"`
 }
 
+type PayoutRules struct {
+	MaxTokenLen    int `mapstructure:"max_token_len"`
+	MaxCardTypeLen int `mapstructure:"max_card_type_len"`
+}
+
+type WebhookRules struct {
+	MaxPaymentIDLen int             `mapstructure:"max_payment_id_len"`
+	AllowedTypes    map[string]bool `mapstructure:"allowed_types"`
+	AllowedEvents   map[string]bool `mapstructure:"allowed_events"`
+}
+
 type DonationRules struct {
 	MaxMessageLen int `mapstructure:"max_message_len"`
 }
@@ -108,6 +148,8 @@ type SubscriptionTierRules struct {
 }
 
 type ValidationConfig struct {
+	Payout           PayoutRules           `mapstructure:"payout"`
+	Webhook          WebhookRules          `mapstructure:"webhook"`
 	Username         UsernameRules         `mapstructure:"username"`
 	Nickname         NicknameRules         `mapstructure:"nickname"`
 	Bio              BioRules              `mapstructure:"bio"`
@@ -115,16 +157,24 @@ type ValidationConfig struct {
 	Password         PasswordRules         `mapstructure:"password"`
 	Email            EmailRules            `mapstructure:"email"`
 	Post             PostRules             `mapstructure:"post"`
+	Comment          CommentRules          `mapstructure:"comment"`
 	Media            MediaRules            `mapstructure:"media"`
 	Payment          PaymentRules          `mapstructure:"payment"`
 	Donation         DonationRules         `mapstructure:"donation"`
 	Search           SearchRules           `mapstructure:"search"`
+	Statistics       StatisticsRules       `mapstructure:"statistics"`
 	Feed             FeedRules             `mapstructure:"feed"`
 	SubscriptionTier SubscriptionTierRules `mapstructure:"subscription_tier"`
 }
 
 func DefaultConfig() ValidationConfig {
 	return ValidationConfig{
+		Payout: PayoutRules{MaxTokenLen: 2048, MaxCardTypeLen: 32},
+		Webhook: WebhookRules{
+			MaxPaymentIDLen: 64,
+			AllowedTypes:    map[string]bool{"notification": true},
+			AllowedEvents:   map[string]bool{paymentprovider.WebhookPaymentSucceeded: true, paymentprovider.WebhookPaymentCanceled: true},
+		},
 		Username: UsernameRules{
 			MinLen:       3,
 			MaxLen:       32,
@@ -152,6 +202,7 @@ func DefaultConfig() ValidationConfig {
 			MaxSanitizeExpansion: 10,
 			AllowedPostStatus:    map[string]bool{postPublishedStatus: true, postDraftStatus: true, postArchivedStatus: true},
 		},
+		Comment: CommentRules{MaxTextLen: 4000},
 		Media: MediaRules{
 			MaxImageSize:       25 << 20,
 			MaxVideoSize:       1 << 30,
@@ -176,6 +227,25 @@ func DefaultConfig() ValidationConfig {
 			MaxLen:        64,
 			MaxCategories: 5,
 		},
+		Statistics: StatisticsRules{
+			AllowedSubscriberSorts: map[string]bool{
+				subscriberSortNew: true, subscriberSortOld: true,
+				subscriberSortTierAsc: true, subscriberSortTierDesc: true,
+			},
+			AllowedPeriods: map[string]bool{"7d": true, "30d": true, "year": true, "all": true},
+			AllowedPostSorts: map[string]bool{
+				postStatisticsSortNew:             true,
+				postStatisticsSortOld:             true,
+				postStatisticsSortDonationsDesc:   true,
+				postStatisticsSortDonationsAsc:    true,
+				postStatisticsSortSubscribersDesc: true,
+				postStatisticsSortSubscribersAsc:  true,
+				postStatisticsSortViewsDesc:       true,
+				postStatisticsSortViewsAsc:        true,
+				postStatisticsSortLikesDesc:       true,
+				postStatisticsSortLikesAsc:        true,
+			},
+		},
 		Feed: FeedRules{
 			DefaultLimit: 20,
 			MaxLimit:     50,
@@ -199,6 +269,9 @@ func (c ValidationConfig) Validate() error {
 		name  string
 		value int64
 	}{
+		{"payout.max_token_len", int64(c.Payout.MaxTokenLen)},
+		{"payout.max_card_type_len", int64(c.Payout.MaxCardTypeLen)},
+		{"webhook.max_payment_id_len", int64(c.Webhook.MaxPaymentIDLen)},
 		{"username.min_len", int64(c.Username.MinLen)},
 		{"username.max_len", int64(c.Username.MaxLen)},
 		{"nickname.max_len", int64(c.Nickname.MaxLen)},
@@ -209,6 +282,7 @@ func (c ValidationConfig) Validate() error {
 		{"email.max_len", int64(c.Email.MaxLen)},
 		{"post.max_title_len", int64(c.Post.MaxTitleLen)},
 		{"post.max_body_len", int64(c.Post.MaxBodyLen)},
+		{"comment.max_text_len", int64(c.Comment.MaxTextLen)},
 		{"post.max_sanitized_body_len", int64(c.Post.MaxSanitizedBodyLen)},
 		{"post.max_sanitize_expansion", int64(c.Post.MaxSanitizeExpansion)},
 		{"payment.request_key_len", int64(c.Payment.RequestKeyLen)},
@@ -284,6 +358,15 @@ func (c ValidationConfig) Validate() error {
 	if len(c.Post.AllowedPostStatus) == 0 {
 		errs = append(errs, errors.New("validator: post.allowed_post_status must not be empty"))
 	}
+	if len(c.Statistics.AllowedPeriods) == 0 {
+		errs = append(errs, errors.New("validator: statistics.allowed_periods must not be empty"))
+	}
+	if len(c.Statistics.AllowedSubscriberSorts) == 0 {
+		errs = append(errs, errors.New("validator: statistics.allowed_subscriber_sorts must not be empty"))
+	}
+	if len(c.Statistics.AllowedPostSorts) == 0 {
+		errs = append(errs, errors.New("validator: statistics.allowed_post_sorts must not be empty"))
+	}
 	if len(c.Payment.AllowedCurrency) == 0 {
 		errs = append(errs, errors.New("validator: payment.allowed_currency must not be empty"))
 	}
@@ -307,6 +390,13 @@ func (c ValidationConfig) Validate() error {
 	}
 	if len(c.SubscriptionTier.AllowedStatuses) == 0 {
 		errs = append(errs, errors.New("validator: subscription_tier.allowed_statuses must not be empty"))
+	}
+
+	if len(c.Webhook.AllowedTypes) == 0 {
+		errs = append(errs, errors.New("validator: webhook.allowed_types must not be empty"))
+	}
+	if len(c.Webhook.AllowedEvents) == 0 {
+		errs = append(errs, errors.New("validator: webhook.allowed_events must not be empty"))
 	}
 
 	return errors.Join(errs...)
@@ -360,7 +450,7 @@ func (v Validator) IsValidUsername(username string) bool {
 	if length < v.cfg.Username.MinLen || length > v.cfg.Username.MaxLen {
 		return false
 	}
-	for _, r := range []rune(username) {
+	for _, r := range username {
 		if _, ok := v.allowedRunes[r]; !ok {
 			return false
 		}
@@ -401,6 +491,35 @@ func (v Validator) MaxSearchCategories() int {
 	return v.cfg.Search.MaxCategories
 }
 
+func (v Validator) IsValidStatisticsTimezone(timezone string) bool {
+	_, err := time.LoadLocation(timezone)
+	return err == nil
+}
+
+func (v Validator) IsValidStatisticsPeriod(period, from, to, timezone string, now time.Time) bool {
+	if from == "" && to == "" {
+		return v.cfg.Statistics.AllowedPeriods[period]
+	}
+	if period != "" {
+		return false
+	}
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return false
+	}
+	start, fromErr := time.ParseInLocation(time.DateOnly, from, loc)
+	end, toErr := time.ParseInLocation(time.DateOnly, to, loc)
+	return fromErr == nil && toErr == nil && !start.After(end) && end.Format(time.DateOnly) <= now.In(loc).Format(time.DateOnly)
+}
+
+func (v Validator) IsValidSubscriberSort(sort string) bool {
+	return v.cfg.Statistics.AllowedSubscriberSorts[sort]
+}
+
+func (v Validator) IsValidPostStatisticsSort(sort string) bool {
+	return v.cfg.Statistics.AllowedPostSorts[sort]
+}
+
 func (v Validator) DefaultFeedLimit() int {
 	return v.cfg.Feed.DefaultLimit
 }
@@ -422,6 +541,11 @@ func (v Validator) IsValidPostTitle(title string) bool {
 func (v Validator) IsValidPostBody(body string) bool {
 	length := len([]rune(strings.TrimSpace(body)))
 	return length > 0 && length <= v.cfg.Post.MaxBodyLen
+}
+
+func (v Validator) IsValidCommentText(text string) bool {
+	length := utf8.RuneCountInString(text)
+	return strings.TrimSpace(text) != "" && length <= v.cfg.Comment.MaxTextLen && !strings.ContainsRune(text, 0)
 }
 
 // Проверяет тело поста после санитайзинга: не больше потолка и не больше чем в MaxSanitizeExpansion раз относительно исходного
@@ -516,4 +640,64 @@ func (v Validator) IsValidSubscriptionTierStatus(status string) bool {
 
 func (v Validator) IsValidSubscriptionAction(action string) bool {
 	return action == subscriptionActionSubscribe || action == subscriptionActionUpgrade
+}
+
+func (v Validator) IsValidWebhookType(webhookType string) bool {
+	return v.cfg.Webhook.AllowedTypes[webhookType]
+}
+
+func (v Validator) IsValidWebhookEvent(event string) bool {
+	return v.cfg.Webhook.AllowedEvents[event]
+}
+
+func (v Validator) IsValidWebhookPaymentID(paymentID string) bool {
+	return strings.TrimSpace(paymentID) != "" && len(paymentID) <= v.cfg.Webhook.MaxPaymentIDLen && !strings.ContainsAny(paymentID, `/\?#`)
+}
+
+func (v Validator) IsValidPayoutToken(token string) bool {
+	if len(token) < 16 || len(token) > v.cfg.Payout.MaxTokenLen {
+		return false
+	}
+	hasLetter := false
+	for _, r := range token {
+		letter := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+		if letter {
+			hasLetter = true
+		}
+		if !letter && (r < '0' || r > '9') && r != '_' && r != '-' && r != '.' {
+			return false
+		}
+	}
+	return hasLetter && strings.Contains(token, ".")
+}
+
+func (v Validator) IsValidPayoutCardLast4(value string) bool {
+	if len(value) != 4 {
+		return false
+	}
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (v Validator) IsValidPayoutCardType(value string) bool {
+	if strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > v.cfg.Payout.MaxCardTypeLen {
+		return false
+	}
+	for _, r := range value {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && r != ' ' && r != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+func (v Validator) MinPaymentAmountMinor() int64         { return int64(v.cfg.Payment.MinAmountMinor) }
+func (v Validator) MinSubscriptionTierPriceMinor() int64 { return v.cfg.SubscriptionTier.MinPriceMinor }
+
+func (v Validator) IsValidPayoutAmount(amount int64) bool {
+	return amount >= payoutprovider.MinAmountMinor && amount <= payoutprovider.MaxAmountMinor
 }

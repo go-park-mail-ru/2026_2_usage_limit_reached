@@ -40,4 +40,5 @@ message UserInfo {
   string avatar_url = 4;
   google.protobuf.Timestamp created_at = 5;
   string status = 6;
+  google.protobuf.Timestamp author_created_at = 7;
 }

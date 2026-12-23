@@ -1,0 +1,2 @@
+DROP INDEX comments_replies_popular_idx;
+DROP INDEX comments_roots_popular_idx;

@@ -90,6 +90,11 @@ func (uc *Usecase) UpdateMyProfile(ctx context.Context, userID uuid.UUID, req dt
 		return nil, fmt.Errorf("update profile: %w", err)
 	}
 
+	if user.Nickname != result.Nickname {
+		if err := uc.monetization.UpdateSubscriberNickname(ctx, userID, result.Nickname); err != nil {
+			uc.logger.WarnContext(ctx, "update subscriber nickname", slog.String("user_id", userID.String()), slog.Any("error", err))
+		}
+	}
 	user.Nickname = result.Nickname
 
 	return dto.ToProfileResponse(user, mediaurl.PublicPtr(uc.avatarBasePath, user.AvatarKey), dto.ToAuthorResponse(result.Author)), nil

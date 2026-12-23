@@ -1,68 +1,101 @@
 package response_test
 
 import (
-	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/mailru/easyjson"
+	"github.com/mailru/easyjson/jwriter"
 	"github.com/stretchr/testify/require"
 )
 
 func TestDecodeJSON(t *testing.T) {
-	type Payload struct {
-		Name string `json:"name"`
-	}
-
 	t.Run("Success decode", func(t *testing.T) {
-		body := bytes.NewReader([]byte(`{"name":"john"}`))
+		body := strings.NewReader(`{"error":"invalid_request"}`)
 		req := httptest.NewRequest(http.MethodPost, "/", body)
 		w := httptest.NewRecorder()
 
-		var payload Payload
+		var payload response.ErrorResponse
 		err := response.DecodeJSON(w, req, &payload)
-		require.NoError(t, err, "unexpected error: %v", err)
-		require.Equal(t, "john", payload.Name, "expected 'john', got %s", payload.Name)
+		require.NoError(t, err)
+		require.Equal(t, "invalid_request", payload.Error)
 	})
 
 	t.Run("Invalid JSON error", func(t *testing.T) {
-		body := bytes.NewReader([]byte(`{invalid-json`))
+		body := strings.NewReader(`{invalid-json`)
 		req := httptest.NewRequest(http.MethodPost, "/", body)
 		w := httptest.NewRecorder()
 
-		var payload Payload
+		var payload response.ErrorResponse
 		err := response.DecodeJSON(w, req, &payload)
 		require.Error(t, err)
 	})
 }
 
+type failingMarshaler struct{}
+
+func (failingMarshaler) MarshalEasyJSON(w *jwriter.Writer) {
+	w.Error = errors.New("marshal failed")
+}
+
+func TestDecodeStrictJSON(t *testing.T) {
+	type payload struct {
+		Name string `json:"name"`
+	}
+	tests := []struct {
+		name    string
+		body    string
+		wantErr bool
+	}{
+		{name: "one object", body: `{"name":"john"}  `},
+		{name: "unknown field", body: `{"name":"john","other":true}`, wantErr: true},
+		{name: "second object", body: `{"name":"john"}{}`, wantErr: true},
+		{name: "malformed trailing data", body: `{"name":"john"}!`, wantErr: true},
+		{name: "too large", body: `{"name":"` + strings.Repeat("a", 1<<20) + `"}`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(tt.body))
+			w := httptest.NewRecorder()
+			var got payload
+			err := response.DecodeStrictJSON(w, req, &got)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, "john", got.Name)
+		})
+	}
+}
+
 func TestWriteJSON(t *testing.T) {
 	t.Run("Valid payload", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		payload := map[string]string{"message": "success"}
+		payload := easyjson.RawMessage(`{"message":"success"}`)
 
-		response.WriteJSON(w, http.StatusAccepted, payload)
+		response.WriteJSON(w, http.StatusAccepted, &payload)
 
 		require.Equal(t, http.StatusAccepted, w.Code)
 
 		contentType := w.Header().Get("Content-Type")
 		require.Equal(t, "application/json", contentType)
 
-		var res map[string]string
-		err := json.Unmarshal(w.Body.Bytes(), &res)
-		require.NoError(t, err)
-		require.Equal(t, "success", res["message"], "expected body message 'success', got %s", res["message"])
+		require.JSONEq(t, `{"message":"success"}`, w.Body.String())
 	})
 
-	t.Run("Unmarshalable payload", func(t *testing.T) {
+	t.Run("Marshal error", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		unmarshalable := make(chan int)
 
-		response.WriteJSON(w, http.StatusOK, unmarshalable)
+		response.WriteJSON(w, http.StatusOK, failingMarshaler{})
 
 		require.Equal(t, http.StatusInternalServerError, w.Code)
+		require.JSONEq(t, `{"error":"internal server error"}`, w.Body.String())
 	})
 }
 

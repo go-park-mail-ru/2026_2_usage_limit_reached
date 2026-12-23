@@ -25,6 +25,7 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 	if err := donationReq.Validate(uc.validator); err != nil {
 		return nil, fmt.Errorf("donate: %w: %w", ErrValidation, err)
 	}
+	provider := uc.paymentProvider.Name()
 
 	users, err := uc.identity.GetUsers(ctx, []uuid.UUID{donationReq.AuthorID})
 	if err != nil {
@@ -38,14 +39,17 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 
 	expiresAt := time.Now().Add(15 * time.Minute)
 	donation, order, err := uc.repo.CreateDonationWithPayment(ctx, dto.CreateDonationWithPayment{
-		DonorID:     donorID,
-		AuthorID:    donationReq.AuthorID,
-		RequestKey:  donationReq.RequestKey,
-		Message:     donationReq.Message,
-		IsAnonymous: donationReq.IsAnonymous,
-		AmountMinor: donationReq.AmountMinor,
-		Currency:    donationReq.Currency,
-		ExpiresAt:   &expiresAt,
+		DonorID:           donorID,
+		AuthorID:          donationReq.AuthorID,
+		PostID:            donationReq.PostID,
+		RequestKey:        donationReq.RequestKey,
+		Message:           donationReq.Message,
+		IsAnonymous:       donationReq.IsAnonymous,
+		AmountMinor:       donationReq.AmountMinor,
+		Currency:          donationReq.Currency,
+		Provider:          provider,
+		SavePaymentMethod: donationReq.SavePaymentMethod,
+		ExpiresAt:         &expiresAt,
 	})
 	if err != nil {
 		return nil, mapRepoError("create donation", err)
@@ -54,20 +58,21 @@ func (uc *MonetizationUsecase) Donate(ctx context.Context, donorID uuid.UUID, do
 		return nil, errors.New("create donation: repository returned incomplete transaction result")
 	}
 
-	paymentStatus, err := uc.Pay(ctx, donation.PaymentOrderID)
+	payment, err := uc.Pay(ctx, donation.PaymentOrderID)
 	if err != nil {
 		return nil, fmt.Errorf("pay donation: %w", err)
 	}
 
 	return &dto.SentDonation{
-		PaymentOrderID: donation.PaymentOrderID,
-		Message:        donation.Message,
-		IsAnonymous:    donation.IsAnonymous,
-		AmountMinor:    order.ExpectedAmountMinor,
-		Currency:       order.Currency,
-		Status:         paymentStatus,
-		CreatedAt:      donation.CreatedAt,
-		Author:         toDonationUserInfo(author),
+		PaymentOrderID:  donation.PaymentOrderID,
+		Message:         donation.Message,
+		IsAnonymous:     donation.IsAnonymous,
+		AmountMinor:     order.ExpectedAmountMinor,
+		Currency:        order.Currency,
+		Status:          payment.Status,
+		ConfirmationURL: payment.ConfirmationURL,
+		CreatedAt:       donation.CreatedAt,
+		Author:          toDonationUserInfo(author),
 	}, nil
 }
 

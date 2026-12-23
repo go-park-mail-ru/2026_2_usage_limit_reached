@@ -180,7 +180,7 @@ func TestVerifyToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	authUc := identityuc.New(nil, manager, nil, "", nil)
+	authUc := identityuc.New(nil, manager, nil, "", nil, nil)
 	client := newTestClient(t, stubIdentity{verifyToken: authUc.VerifyToken})
 
 	resp, err := client.VerifyToken(context.Background(), &identitypb.VerifyTokenRequest{Token: token})

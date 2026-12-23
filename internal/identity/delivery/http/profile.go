@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
-	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
@@ -44,13 +44,13 @@ func NewProfileHandler(profile IdentityUsecase, validator *validator.Validator, 
 // @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
 // @Router /profile/me [get]
 func (h *ProfileHandler) GetMe(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromContext(r)
-	if !ok {
+	userID := util.GetUserIDFromContext(r.Context())
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	profile, err := h.profile.GetMyProfile(r.Context(), userID)
+	profile, err := h.profile.GetMyProfile(r.Context(), *userID)
 	if err != nil {
 		handleError(r.Context(), h.logger, w, "get my profile", err)
 		return
@@ -104,14 +104,13 @@ func (h *ProfileHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request
 // @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
 // @Router /profile/me [put]
 func (h *ProfileHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromContext(r)
-	if !ok {
+	userID := util.GetUserIDFromContext(r.Context())
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
 	var req dto.UpdateProfileRequest
-	defer r.Body.Close()
 
 	if err := response.DecodeJSON(w, r, &req); err != nil {
 		logError(r.Context(), h.logger, "update my profile", err)
@@ -124,7 +123,7 @@ func (h *ProfileHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	profile, err := h.profile.UpdateMyProfile(r.Context(), userID, req)
+	profile, err := h.profile.UpdateMyProfile(r.Context(), *userID, req)
 	if err != nil {
 		handleError(r.Context(), h.logger, w, "update my profile", err)
 		return
@@ -152,8 +151,8 @@ func (h *ProfileHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request)
 // @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
 // @Router /profile/me/avatar [put]
 func (h *ProfileHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromContext(r)
-	if !ok {
+	userID := util.GetUserIDFromContext(r.Context())
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
@@ -193,7 +192,7 @@ func (h *ProfileHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		avatarURL, err := h.profile.UploadAvatar(r.Context(), userID, bytes.NewReader(data), int64(len(data)))
+		avatarURL, err := h.profile.UploadAvatar(r.Context(), *userID, bytes.NewReader(data), int64(len(data)))
 		if err != nil {
 			handleError(r.Context(), h.logger, w, "upload avatar", err)
 			return
@@ -220,13 +219,13 @@ func (h *ProfileHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 // @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
 // @Router /profile/me/avatar [delete]
 func (h *ProfileHandler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromContext(r)
-	if !ok {
+	userID := util.GetUserIDFromContext(r.Context())
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
 
-	if err := h.profile.DeleteAvatar(r.Context(), userID); err != nil {
+	if err := h.profile.DeleteAvatar(r.Context(), *userID); err != nil {
 		handleError(r.Context(), h.logger, w, "delete avatar", err)
 		return
 	}
@@ -244,13 +243,4 @@ func (h *ProfileHandler) avatarReadError(r *http.Request, w http.ResponseWriter,
 	}
 
 	response.ErrorBadRequest(w)
-}
-
-func userIDFromContext(r *http.Request) (uuid.UUID, bool) {
-	user, ok := middleware.UserInfoFromContext(r.Context())
-	if !ok || user == nil || user.ID == uuid.Nil {
-		return uuid.Nil, false
-	}
-
-	return user.ID, true
 }

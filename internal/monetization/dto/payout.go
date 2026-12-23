@@ -13,6 +13,7 @@ var (
 	ErrPayoutMethodRequired = errors.New("payout method is required")
 )
 
+//easyjson:json
 type BindPayoutMethodRequest struct {
 	PayoutToken string `json:"payout_token"`
 	Last4       string `json:"last4"`
@@ -30,12 +31,14 @@ func (r BindPayoutMethodRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type AuthorBalance struct {
 	AvailableMinor int64  `json:"available_minor"`
 	WithdrawnMinor int64  `json:"withdrawn_minor"`
 	Currency       string `json:"currency"`
 }
 
+//easyjson:json
 type CreatePayoutRequest struct {
 	AmountMinor int64     `json:"amount_minor"`
 	RequestKey  uuid.UUID `json:"request_key"`
@@ -48,6 +51,7 @@ func (r CreatePayoutRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type PayoutSettings struct {
 	MinWithdrawalMinor        int64      `json:"min_withdrawal_minor"`
 	MaxWithdrawalMinor        int64      `json:"max_withdrawal_minor"`
@@ -61,6 +65,7 @@ type PayoutSettings struct {
 	MinPaymentMinor           int64      `json:"min_payment_minor"`
 }
 
+//easyjson:json
 type PayoutResponse struct {
 	ID uuid.UUID `json:"id"`
 
@@ -72,6 +77,7 @@ type PayoutResponse struct {
 	CompletedAt   *time.Time `json:"completed_at,omitempty"`
 }
 
+//easyjson:json
 type PayoutListResponse struct {
 	Items []*PayoutResponse `json:"items"`
 }

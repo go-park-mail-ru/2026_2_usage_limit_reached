@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
+//easyjson:json
 type Message struct {
 	EventID    uuid.UUID       `json:"event_id"`
 	Source     string          `json:"source"`

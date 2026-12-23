@@ -87,10 +87,12 @@ func (r PostRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type CreatePostResponse struct {
 	ID uuid.UUID `json:"id" example:"00000000-0000-4000-8000-000000000101"`
 }
 
+//easyjson:json
 type AuthorResponse struct {
 	ID        uuid.UUID `json:"id" example:"00000000-0000-4000-8000-000000000001"`
 	Username  string    `json:"username" example:"username123"`
@@ -98,12 +100,14 @@ type AuthorResponse struct {
 	AvatarUrl *string   `json:"avatar_url" example:"avatars/user-1.png"`
 }
 
+//easyjson:json
 type AccessTierReference struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
 	Status string    `json:"status"`
 }
 
+//easyjson:json
 type AccessRestriction struct {
 	Reason                    string               `json:"reason"`
 	RequiredTier              AccessTierReference  `json:"required_tier"`
@@ -112,6 +116,7 @@ type AccessRestriction struct {
 	Currency                  string               `json:"currency"`
 }
 
+//easyjson:json
 type PostInfo struct {
 	ID                uuid.UUID          `json:"id" example:"00000000-0000-4000-8000-000000000101"`
 	Author            AuthorResponse     `json:"author"`
@@ -128,10 +133,10 @@ type PostInfo struct {
 	Attachments       []*Attachment      `json:"attachments"`
 	CoverURL          *string            `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`
 	CoverMediaID      *uuid.UUID         `json:"-"`
-
-	*PostAuthorAccess
+	AuthorAccess      *PostAuthorAccess  `json:"author_access,omitempty"`
 }
 
+//easyjson:json
 type PostPreview struct {
 	ID                   uuid.UUID      `json:"id" example:"00000000-0000-4000-8000-000000000101"`
 	Author               AuthorResponse `json:"author"`
@@ -146,16 +151,19 @@ type PostPreview struct {
 	CoverMediaID         *uuid.UUID     `json:"-"`
 }
 
+//easyjson:json
 type PostsPageResponse struct {
 	Items      []*PostPreview `json:"items"`
 	NextCursor *string        `json:"next_cursor" example:"eyJraW5kIjoibmV3X3Bvc3RzIn0"`
 }
 
+//easyjson:json
 type TimedPostsCursor struct {
 	PublishedOrUpdatedAt time.Time `json:"published_or_updated_at"`
 	PostID               uuid.UUID `json:"post_id"`
 }
 
+//easyjson:json
 type PopularPostsCursor struct {
 	Likes       int64     `json:"likes"`
 	PublishedAt time.Time `json:"published_at"`
@@ -167,6 +175,7 @@ type (
 	PopularPostsPage feed.Page[*PostPreview, PopularPostsCursor]
 )
 
+//easyjson:json
 type PostLikeResponse struct {
 	LikesCount  int64 `json:"likes_count" example:"13"`
 	LikedByUser bool  `json:"liked_by_user" example:"true"`
@@ -181,6 +190,7 @@ const (
 	AttachmentTypeFile  = models.MediaTypeFile
 )
 
+//easyjson:json
 type Attachment struct {
 	ID        uuid.UUID      `json:"id" example:"00000000-0000-4000-8000-000000000301"`
 	MediaType AttachmentType `json:"media_type" enums:"image,video,audio,file" example:"image"`
@@ -264,16 +274,19 @@ func (o *Optional[T]) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+//easyjson:json
 type AccessStageRequest struct {
 	StartsAt  *time.Time `json:"starts_at"`
 	MinTierID *uuid.UUID `json:"min_tier_id"`
 }
 
+//easyjson:json
 type AccessStageResponse struct {
 	StartsAt  time.Time  `json:"starts_at"`
 	MinTierID *uuid.UUID `json:"min_tier_id"`
 }
 
+//easyjson:json
 type PostAuthorAccess struct {
 	MinTierID         *uuid.UUID            `json:"min_tier_id"`
 	AccessSchedule    []AccessStageResponse `json:"access_schedule"`

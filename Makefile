@@ -20,7 +20,7 @@ PROTO_FILES := $(shell find $(PROTO_ROOT) -name '*.proto' | sed 's|^$(PROTO_ROOT
 
 .PHONY: help check-env build up migrate down stop logs ps config
 .PHONY: lint test test-total check
-.PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content swagger-monetization swagger-notification backfill-search-text
+.PHONY: easyjson proto proto-clean proto-check tools swagger swagger-identity swagger-content swagger-monetization swagger-notification backfill-search-text
 
 help:
 	@printf '%s\n' \
@@ -47,7 +47,7 @@ test:
 # При ошибке тестов выводим их лог и не используем старый профиль.
 test-total:
 	@go test -coverprofile=coverage.out ./... > coverage_test.out 2>&1 || { cat coverage_test.out; exit 1; }
-	@grep -Ev '/mock_|\.pb\.go:' coverage.out > coverage_filtered.out
+	@grep -Ev '/mock_|_easyjson\.go:|\.pb\.go:' coverage.out > coverage_filtered.out
 	@go tool cover -func=coverage_filtered.out > coverage_summary.out
 	@grep '^total:' coverage_summary.out
 
@@ -121,6 +121,19 @@ backfill-search-text:
 swagger-monetization:
 	@mkdir -p docs/monetization
 	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions,payments,payouts,statistics --exclude internal/content
+
+easyjson:
+	easyjson ./internal/identity/dto \
+	./internal/content/dto \
+	./internal/monetization/dto \
+	./internal/notification/dto \
+	./internal/contracts/content \
+	./internal/contracts/events \
+	./internal/contracts/monetization \
+	./internal/identity/delivery/http \
+	./internal/pkg/payment_provider/yookassa \
+	./pkg/cursor \
+	./pkg/response
 
 swagger-notification:
 	@mkdir -p docs/notification

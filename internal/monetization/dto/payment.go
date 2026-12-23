@@ -25,6 +25,7 @@ type PaymentOrderToReconcile struct {
 	ProviderPaymentID string
 }
 
+//easyjson:json
 type PaymentResult struct {
 	PaymentOrderID  uuid.UUID `json:"payment_order_id"`
 	Status          string    `json:"status"`
@@ -106,12 +107,14 @@ type VerifiedPaymentWebhook struct {
 	SubscriptionAuthorUnavailable bool
 }
 
+//easyjson:json
 type YooKassaWebhook struct {
 	Type   string                `json:"type"`
 	Event  string                `json:"event"`
 	Object YooKassaWebhookObject `json:"object"`
 }
 
+//easyjson:json
 type YooKassaWebhookObject struct {
 	ID string `json:"id"`
 }

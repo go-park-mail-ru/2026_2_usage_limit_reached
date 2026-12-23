@@ -3,7 +3,6 @@ package yookassa
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
+	"github.com/mailru/easyjson"
 )
 
 const maxResponseBodySize = 1 << 20
@@ -57,7 +57,7 @@ func (c *Client) CreatePayment(ctx context.Context, idempotenceKey string, payme
 		return nil, errors.New("yookassa client: idempotence key must not be empty")
 	}
 
-	body, err := json.Marshal(payment)
+	body, err := easyjson.Marshal(payment)
 	if err != nil {
 		return nil, fmt.Errorf("yookassa client: encode create payment request: %w", err)
 	}
@@ -139,7 +139,7 @@ func (c *Client) do(req *http.Request) (*Payment, error) {
 	return &payment, nil
 }
 
-func (c *Client) doJSON(req *http.Request, target any) (requestErr error) {
+func (c *Client) doJSON(req *http.Request, target easyjson.Unmarshaler) (requestErr error) {
 	started := time.Now()
 	status := 0
 	defer func() {
@@ -173,7 +173,7 @@ func (c *Client) doJSON(req *http.Request, target any) (requestErr error) {
 		return newAPIError(resp.StatusCode, body)
 	}
 
-	if err := json.Unmarshal(body, target); err != nil {
+	if err := easyjson.Unmarshal(body, target); err != nil {
 		return fmt.Errorf("yookassa client: decode response: %w", err)
 	}
 
@@ -187,6 +187,7 @@ func (c *Client) endpoint(path ...string) string {
 	return endpoint.String()
 }
 
+//easyjson:json
 type APIError struct {
 	StatusCode  int    `json:"-"`
 	Type        string `json:"type"`
@@ -205,7 +206,7 @@ func (e *APIError) Error() string {
 
 func newAPIError(statusCode int, body []byte) *APIError {
 	apiErr := &APIError{StatusCode: statusCode}
-	_ = json.Unmarshal(body, apiErr)
+	_ = easyjson.Unmarshal(body, apiErr)
 	return apiErr
 }
 
@@ -224,18 +225,21 @@ func (c *Client) verifyTestAccount(ctx context.Context, payout bool) error {
 	return nil
 }
 
+//easyjson:json
+type accountResponse struct {
+	AccountID      string   `json:"account_id"`
+	Status         string   `json:"status"`
+	Test           bool     `json:"test"`
+	PaymentMethods []string `json:"payment_methods"`
+	PayoutMethods  []string `json:"payout_methods"`
+}
+
 func (c *Client) checkAccount(ctx context.Context, payout bool) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint("me"), nil)
 	if err != nil {
 		return err
 	}
-	var gateway struct {
-		AccountID      string   `json:"account_id"`
-		Status         string   `json:"status"`
-		Test           bool     `json:"test"`
-		PaymentMethods []string `json:"payment_methods"`
-		PayoutMethods  []string `json:"payout_methods"`
-	}
+	var gateway accountResponse
 	if err := c.doJSON(req, &gateway); err != nil {
 		return err
 	}

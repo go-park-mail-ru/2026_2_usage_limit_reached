@@ -444,7 +444,7 @@ func (h *PostHandler) ViewPost(w http.ResponseWriter, r *http.Request) {
 func (h *PostHandler) NewPost(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var postReq dto.PostRequest
-	if err := response.DecodeJSON(w, r, &postReq); err != nil {
+	if err := response.DecodeStdJSON(w, r, &postReq); err != nil {
 		handleError(ctx, h.logger, w, "create new post", fmt.Errorf("invalid request body: %w: %w", validator.ErrValidation, err))
 		return
 	}
@@ -493,7 +493,7 @@ func (h *PostHandler) EditPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var postReq dto.PostRequest
-	if err := response.DecodeJSON(w, r, &postReq); err != nil {
+	if err := response.DecodeStdJSON(w, r, &postReq); err != nil {
 		handleError(ctx, h.logger, w, "edit post", fmt.Errorf("invalid request body: %w: %w", validator.ErrValidation, err))
 		return
 	}

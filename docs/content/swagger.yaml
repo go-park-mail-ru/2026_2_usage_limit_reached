@@ -211,15 +211,22 @@ components:
         value:
           type: string
       type: object
-    dto.PostInfo:
+    dto.PostAuthorAccess:
       properties:
-        access_restriction:
-          $ref: '#/components/schemas/dto.AccessRestriction'
         access_schedule:
           items:
             $ref: '#/components/schemas/dto.AccessStageResponse'
           type: array
           uniqueItems: false
+        min_tier_id:
+          type: string
+        publication_ends_at:
+          type: string
+      type: object
+    dto.PostInfo:
+      properties:
+        access_restriction:
+          $ref: '#/components/schemas/dto.AccessRestriction'
         attachments:
           items:
             $ref: '#/components/schemas/dto.Attachment'
@@ -227,6 +234,8 @@ components:
           uniqueItems: false
         author:
           $ref: '#/components/schemas/internal_content_dto.AuthorResponse'
+        author_access:
+          $ref: '#/components/schemas/dto.PostAuthorAccess'
         body:
           example: Текст поста
           type: string
@@ -248,10 +257,6 @@ components:
         locked:
           example: false
           type: boolean
-        min_tier_id:
-          type: string
-        publication_ends_at:
-          type: string
         published_at:
           example: "2026-09-01T12:00:00Z"
           type: string

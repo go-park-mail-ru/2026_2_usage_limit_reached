@@ -83,7 +83,7 @@ func (uc *ContentUsecase) GetPost(ctx context.Context, userID *uuid.UUID, postID
 		if err != nil {
 			return nil, mapRepoError("get post access", err)
 		}
-		post.PostAuthorAccess = newPostAuthorAccess(access)
+		post.AuthorAccess = newPostAuthorAccess(access)
 	} else if post.Locked {
 		decision, err := uc.postAccessRestriction(ctx, userID, post.ID, post.Author.ID)
 		if err != nil {

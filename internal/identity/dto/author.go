@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
+//easyjson:json
 type AuthorSearchItem struct {
 	ID        uuid.UUID `json:"-"`
 	Username  string    `json:"username" example:"username123"`
@@ -51,6 +52,7 @@ func (r AuthorSearchRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type AuthorSearchCursor struct {
 	Nickname string    `json:"nickname"`
 	ID       uuid.UUID `json:"id"`
@@ -61,11 +63,13 @@ type AuthorSearchPage struct {
 	Next  *AuthorSearchCursor
 }
 
+//easyjson:json
 type AuthorSearchResponse struct {
 	Items      []*AuthorSearchItem `json:"items"`
 	NextCursor *string             `json:"next_cursor"`
 }
 
+//easyjson:json
 type AuthorCreateRequest struct {
 	Bio      string  `json:"bio" example:"Пишу о книгах"`
 	Category *string `json:"category,omitempty" example:"Книги"`
@@ -88,6 +92,7 @@ func (r AuthorCreateRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type AuthorMeResponse struct {
 	ID       uuid.UUID `json:"id" example:"00000000-0000-4000-8000-000000000001"`
 	Username string    `json:"username" example:"username123"`
@@ -96,6 +101,7 @@ type AuthorMeResponse struct {
 	Category string    `json:"category" example:"Книги"`
 }
 
+//easyjson:json
 type AuthorResponse struct {
 	Bio      string `json:"bio" example:"Пишу о книгах"`
 	Category string `json:"category" example:"Книги"`

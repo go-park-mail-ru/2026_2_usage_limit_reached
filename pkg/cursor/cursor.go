@@ -1,7 +1,6 @@
 package cursor
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -12,6 +11,7 @@ var ErrInvalidCursor = errors.New("invalid cursor")
 
 type CursorType string
 
+//easyjson:json
 type cursorGeneric struct {
 	Kind    CursorType      `json:"kind"`
 	Payload json.RawMessage `json:"payload"`
@@ -51,19 +51,13 @@ func (c Codec[T]) Decode(s string) (*T, error) {
 	}
 
 	var cursor cursorGeneric
-	if err := strictUnmarshal(raw, &cursor); err != nil || cursor.Kind != c.Kind {
+	if err := json.Unmarshal(raw, &cursor); err != nil || cursor.Kind != c.Kind {
 		return nil, ErrInvalidCursor
 	}
 
 	var v T
-	if err := strictUnmarshal(cursor.Payload, &v); err != nil || !c.Valid(&v) {
+	if err := json.Unmarshal(cursor.Payload, &v); err != nil || !c.Valid(&v) {
 		return nil, ErrInvalidCursor
 	}
 	return &v, nil
-}
-
-func strictUnmarshal(data []byte, v any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	return dec.Decode(v)
 }

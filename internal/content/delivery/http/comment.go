@@ -66,7 +66,7 @@ func (h *PostHandler) NewComment(w http.ResponseWriter, r *http.Request) {
 
 // Comments возвращает корневые комментарии поста.
 // @Summary Получить комментарии поста
-// @Description Для следующей порции передайте next_cursor в cursor. Значение null означает конец списка. Ответ всегда содержит total_count с числом живых комментариев всех уровней. Каждая строка содержит replies_count, can_edit и can_delete.
+// @Description Для следующей порции передайте next_cursor в cursor. Значение null означает конец списка. Ответ всегда содержит total_count с числом живых комментариев всех уровней. Каждая строка содержит replies_count, can_edit и can_delete, а корневые строки — thread_replies_count с числом живых ответов всей ветки.
 // @Tags posts
 // @Produce json
 // @Param id path string true "ID поста" Format(uuid)
@@ -82,38 +82,6 @@ func (h *PostHandler) NewComment(w http.ResponseWriter, r *http.Request) {
 // @Failure 503 {object} response.ErrorResponse "Проверка доступа временно недоступна"
 // @Router /posts/{id}/comments [get]
 func (h *PostHandler) Comments(w http.ResponseWriter, r *http.Request) {
-	h.listComments(w, r, nil)
-}
-
-// CommentReplies возвращает прямые ответы на комментарий.
-// @Summary Получить ответы на комментарий
-// @Description У каждого родительского комментария свой курсор. Для следующей порции передайте next_cursor в cursor. Значение null означает конец списка. Каждая строка содержит replies_count, can_edit и can_delete.
-// @Tags posts
-// @Produce json
-// @Param id path string true "ID поста" Format(uuid)
-// @Param comment_id path string true "ID родительского комментария" Format(uuid)
-// @Param sort query string false "Сортировка, по умолчанию new" Enums(new, old, popular)
-// @Param limit query integer false "Размер порции"
-// @Param cursor query string false "Курсор следующей порции"
-// @Success 200 {object} dto.CommentsPageResponse
-// @Failure 400 {object} response.ErrorResponse "Некорректные параметры или курсор"
-// @Failure 403 {object} response.ErrorResponse "Нет доступа к посту"
-// @Failure 404 {object} response.ErrorResponse "Пост или родительский комментарий не найден"
-// @Failure 409 {object} response.ErrorResponse "Изменился доступ к посту"
-// @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
-// @Failure 503 {object} response.ErrorResponse "Проверка доступа временно недоступна"
-// @Router /posts/{id}/comments/{comment_id}/replies [get]
-func (h *PostHandler) CommentReplies(w http.ResponseWriter, r *http.Request) {
-	id, err := commentPathID(r, "comment_id")
-	if err != nil {
-		handleError(r.Context(), h.logger, w, "list comment replies", err)
-		return
-	}
-
-	h.listComments(w, r, &id)
-}
-
-func (h *PostHandler) listComments(w http.ResponseWriter, r *http.Request, parentID *uuid.UUID) {
 	const action = "list comments"
 
 	ctx := r.Context()
@@ -123,17 +91,11 @@ func (h *PostHandler) listComments(w http.ResponseWriter, r *http.Request, paren
 		return
 	}
 
-	var (
-		query     = r.URL.Query()
-		sort      = query.Get(sortField)
-		limit     = feed.ParseLimit(query.Get(limitField), h.validator.DefaultFeedLimit(), h.validator.MaxFeedLimit())
-		rawCursor = query.Get(cursorField)
-		params    = dto.CommentListParams{ViewerID: h.getUserIDFromContext(ctx), PostID: postID, ParentID: parentID, Limit: limit}
-	)
+	params, rawCursor := h.commentListParams(ctx, r, postID, nil)
 
 	var page *dto.CommentPage[string]
-	switch sort {
-	case "", sortByNew:
+	switch params.Sort {
+	case sortByNew:
 		page, err = loadCommentPage(ctx, params, rawCursor, TimedCommentsCursor, h.uc.GetNewComments, timedCursorScope)
 	case sortByOld:
 		page, err = loadCommentPage(ctx, params, rawCursor, TimedCommentsCursor, h.uc.GetOldComments, timedCursorScope)
@@ -159,6 +121,78 @@ func (h *PostHandler) listComments(w http.ResponseWriter, r *http.Request, paren
 	}
 
 	response.WriteJSON(w, http.StatusOK, resp)
+}
+
+// CommentReplies возвращает ветку ответов на комментарий плоским списком в порядке DFS.
+// @Summary Получить ветку ответов на комментарий
+// @Description Возвращает все ответы ветки на любых уровнях в порядке обхода в глубину: родитель идёт раньше потомков, сортировка применяется к ответам одного родителя. Сам комментарий comment_id в items не входит. Для следующей порции передайте next_cursor в cursor. Значение null означает конец списка. Каждая строка содержит replies_count, can_edit и can_delete.
+// @Tags posts
+// @Produce json
+// @Param id path string true "ID поста" Format(uuid)
+// @Param comment_id path string true "ID корневого комментария ветки" Format(uuid)
+// @Param sort query string false "Сортировка, по умолчанию new" Enums(new, old, popular)
+// @Param limit query integer false "Размер порции"
+// @Param cursor query string false "Курсор следующей порции"
+// @Success 200 {object} dto.CommentsPageResponse
+// @Failure 400 {object} response.ErrorResponse "Некорректные параметры или курсор"
+// @Failure 403 {object} response.ErrorResponse "Нет доступа к посту"
+// @Failure 404 {object} response.ErrorResponse "Пост или комментарий не найден"
+// @Failure 409 {object} response.ErrorResponse "Изменился доступ к посту"
+// @Failure 500 {object} response.ErrorResponse "Внутренняя ошибка сервера"
+// @Failure 503 {object} response.ErrorResponse "Проверка доступа временно недоступна"
+// @Router /posts/{id}/comments/{comment_id}/replies [get]
+func (h *PostHandler) CommentReplies(w http.ResponseWriter, r *http.Request) {
+	const action = "list comment replies"
+
+	ctx := r.Context()
+	commentID, err := commentPathID(r, "comment_id")
+	if err != nil {
+		handleError(ctx, h.logger, w, action, err)
+		return
+	}
+
+	postID, err := commentPathID(r, pathKeyID)
+	if err != nil {
+		handleError(ctx, h.logger, w, action, err)
+		return
+	}
+
+	params, rawCursor := h.commentListParams(ctx, r, postID, &commentID)
+
+	var page *dto.CommentPage[string]
+	switch params.Sort {
+	case sortByNew:
+		page, err = loadCommentPage(ctx, params, rawCursor, CommentBranchCursor, h.uc.GetNewCommentReplies, branchCursorScope)
+	case sortByOld:
+		page, err = loadCommentPage(ctx, params, rawCursor, CommentBranchCursor, h.uc.GetOldCommentReplies, branchCursorScope)
+	case sortByPopular:
+		page, err = loadCommentPage(ctx, params, rawCursor, CommentBranchCursor, h.uc.GetPopularCommentReplies, branchCursorScope)
+	default:
+		err = fmt.Errorf("invalid comment sort: %w", validator.ErrValidation)
+	}
+
+	if err != nil {
+		handleError(ctx, h.logger, w, action, err)
+		return
+	}
+
+	response.WriteJSON(w, http.StatusOK, dto.CommentsPageResponse{Items: page.Items, NextCursor: page.Next})
+}
+
+func (h *PostHandler) commentListParams(ctx context.Context, r *http.Request, postID uuid.UUID, parentID *uuid.UUID) (dto.CommentListParams, string) {
+	query := r.URL.Query()
+	sort := query.Get(sortField)
+	if sort == "" {
+		sort = sortByNew
+	}
+
+	return dto.CommentListParams{
+		ViewerID: h.getUserIDFromContext(ctx),
+		PostID:   postID,
+		ParentID: parentID,
+		Sort:     sort,
+		Limit:    feed.ParseLimit(query.Get(limitField), h.validator.DefaultFeedLimit(), h.validator.MaxFeedLimit()),
+	}, query.Get(cursorField)
 }
 
 func commentPathID(r *http.Request, key string) (uuid.UUID, error) {

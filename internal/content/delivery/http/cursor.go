@@ -31,15 +31,23 @@ var (
 		Kind: "comments",
 		Valid: func(c *dto.TimedCommentsCursor) bool {
 			return c.PostID != uuid.Nil && c.ID != uuid.Nil && !c.CreatedAt.IsZero() &&
-				(c.ParentID == nil || *c.ParentID != uuid.Nil)
+				(c.Sort == "new" || c.Sort == "old")
 		},
 	}
 
 	PopularCommentsCursor = cursor.Codec[dto.PopularCommentsCursor]{
 		Kind: "popular_comments",
 		Valid: func(c *dto.PopularCommentsCursor) bool {
-			return c.PostID != uuid.Nil && c.ID != uuid.Nil && !c.CreatedAt.IsZero() &&
-				(c.ParentID == nil || *c.ParentID != uuid.Nil) && c.LikesCount != nil && *c.LikesCount >= 0
+			return c.PostID != uuid.Nil && c.ID != uuid.Nil && !c.CreatedAt.IsZero() && c.LikesCount != nil && *c.LikesCount >= 0 &&
+				c.Sort == "popular"
+		},
+	}
+
+	CommentBranchCursor = cursor.Codec[dto.CommentBranchCursor]{
+		Kind: "comment_branch",
+		Valid: func(c *dto.CommentBranchCursor) bool {
+			return c.PostID != uuid.Nil && c.RootID != uuid.Nil && c.Path != "" &&
+				(c.Sort == "new" || c.Sort == "old" || c.Sort == "popular")
 		},
 	}
 )

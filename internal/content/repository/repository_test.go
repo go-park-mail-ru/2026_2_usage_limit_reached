@@ -47,7 +47,7 @@ var (
 	deleteLikeQuery             = testutils.SQLInOrder("DELETE FROM post_like WHERE post_id = $1 AND user_id = $2")
 
 	postColumns         = []string{"id", "author_id", "title", "body", "status", "published_at", "likes_count", "created_at", "updated_at", "locked", "liked_by_me", "cover_media_id"}
-	previewColumns      = []string{"id", "author_id", "title", "body_preview", "published_at", "likes_count", "locked", "liked_by_me", "cover_media_id"}
+	previewColumns      = []string{"id", "author_id", "title", "body_preview", "published_at", "likes_count", "locked", "liked_by_me", "cover_media_id", "comments_count"}
 	postVersionColumns  = []string{"author_id", "updated_at"}
 	authorIDColumn      = []string{"author_id"}
 	likeIDColumn        = []string{"id"}
@@ -83,6 +83,7 @@ func previews() []*dto.PostPreview {
 			BodyPreview:          "Текст поста",
 			PublishedOrUpdatedAt: &postTime,
 			LikesCount:           12,
+			CommentsCount:        3,
 			LikedByUser:          true,
 			CoverMediaID:         &previewCoverID,
 		},

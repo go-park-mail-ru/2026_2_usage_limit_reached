@@ -1299,6 +1299,86 @@ func (_c *MockRepository_GetMyPopularPosts_Call) RunAndReturn(run func(ctx conte
 	return _c
 }
 
+// GetNewCommentReplies provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetNewCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNewCommentReplies")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetNewCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNewCommentReplies'
+type MockRepository_GetNewCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetNewCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetNewCommentReplies(ctx any, params any, cursor any, access any) *MockRepository_GetNewCommentReplies_Call {
+	return &MockRepository_GetNewCommentReplies_Call{Call: _e.mock.On("GetNewCommentReplies", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetNewCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess)) *MockRepository_GetNewCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetNewCommentReplies_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetNewCommentReplies_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetNewCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetNewCommentReplies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetNewComments provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error) {
 	ret := _mock.Called(ctx, params, cursor, access)
@@ -1465,6 +1545,86 @@ func (_c *MockRepository_GetNewPosts_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// GetOldCommentReplies provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetOldCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOldCommentReplies")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetOldCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOldCommentReplies'
+type MockRepository_GetOldCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetOldCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetOldCommentReplies(ctx any, params any, cursor any, access any) *MockRepository_GetOldCommentReplies_Call {
+	return &MockRepository_GetOldCommentReplies_Call{Call: _e.mock.On("GetOldCommentReplies", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetOldCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess)) *MockRepository_GetOldCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetOldCommentReplies_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetOldCommentReplies_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetOldCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetOldCommentReplies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetOldComments provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error) {
 	ret := _mock.Called(ctx, params, cursor, access)
@@ -1627,6 +1787,86 @@ func (_c *MockRepository_GetOldPosts_Call) Return(postPreviews []*dto.PostPrevie
 }
 
 func (_c *MockRepository_GetOldPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) ([]*dto.PostPreview, error)) *MockRepository_GetOldPosts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPopularCommentReplies provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPopularCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error) {
+	ret := _mock.Called(ctx, params, cursor, access)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPopularCommentReplies")
+	}
+
+	var r0 *models.CommentList
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) (*models.CommentList, error)); ok {
+		return returnFunc(ctx, params, cursor, access)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) *models.CommentList); ok {
+		r0 = returnFunc(ctx, params, cursor, access)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*models.CommentList)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) error); ok {
+		r1 = returnFunc(ctx, params, cursor, access)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPopularCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPopularCommentReplies'
+type MockRepository_GetPopularCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetPopularCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+//   - access models.CommentPostAccess
+func (_e *MockRepository_Expecter) GetPopularCommentReplies(ctx any, params any, cursor any, access any) *MockRepository_GetPopularCommentReplies_Call {
+	return &MockRepository_GetPopularCommentReplies_Call{Call: _e.mock.On("GetPopularCommentReplies", ctx, params, cursor, access)}
+}
+
+func (_c *MockRepository_GetPopularCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess)) *MockRepository_GetPopularCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		var arg3 models.CommentPostAccess
+		if args[3] != nil {
+			arg3 = args[3].(models.CommentPostAccess)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPopularCommentReplies_Call) Return(commentList *models.CommentList, err error) *MockRepository_GetPopularCommentReplies_Call {
+	_c.Call.Return(commentList, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPopularCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)) *MockRepository_GetPopularCommentReplies_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
+//easyjson:json
 type FeedCursor struct {
 	RecipientID uuid.UUID `json:"recipient_id"`
 	Status      string    `json:"status"`
@@ -42,6 +43,7 @@ type FeedPage struct {
 	UnreadCount int64
 }
 
+//easyjson:json
 type ActorResponse struct {
 	ID        uuid.UUID `json:"id" validate:"required"`
 	Username  string    `json:"username" validate:"required"`
@@ -49,6 +51,7 @@ type ActorResponse struct {
 	AvatarURL *string   `json:"avatar_url" extensions:"x-nullable" validate:"required"`
 }
 
+//easyjson:json
 type NotificationResponse struct {
 	ID        uuid.UUID      `json:"id" validate:"required"`
 	Type      string         `json:"type" validate:"required"`
@@ -59,12 +62,14 @@ type NotificationResponse struct {
 	Data any `json:"data" validate:"required" oneOf:"dto.PostPublishedData,dto.PostLikedData,dto.CommentData,dto.CommentLikedData,dto.SubscriberJoinedData,dto.DonationReceivedData"`
 }
 
+//easyjson:json
 type CommentData struct {
 	PostID    uuid.UUID `json:"post_id" validate:"required"`
 	PostTitle *string   `json:"post_title" extensions:"x-nullable" validate:"required"`
 	CommentID uuid.UUID `json:"comment_id" validate:"required"`
 }
 
+//easyjson:json
 type PostPublishedData struct {
 	PostID           uuid.UUID `json:"post_id" validate:"required"`
 	PostTitle        *string   `json:"post_title" extensions:"x-nullable" validate:"required"`
@@ -72,12 +77,14 @@ type PostPublishedData struct {
 	RequiredTierName *string   `json:"required_tier_name" extensions:"x-nullable" validate:"required"`
 }
 
+//easyjson:json
 type PostLikedData struct {
 	PostID     uuid.UUID `json:"post_id" validate:"required"`
 	PostTitle  *string   `json:"post_title" extensions:"x-nullable" validate:"required"`
 	LikesCount int       `json:"likes_count" validate:"required"`
 }
 
+//easyjson:json
 type CommentLikedData struct {
 	PostID     uuid.UUID `json:"post_id" validate:"required"`
 	PostTitle  *string   `json:"post_title" extensions:"x-nullable" validate:"required"`
@@ -85,31 +92,37 @@ type CommentLikedData struct {
 	LikesCount int       `json:"likes_count" validate:"required"`
 }
 
+//easyjson:json
 type SubscriberJoinedData struct {
 	TierName string `json:"tier_name" validate:"required"`
 }
 
+//easyjson:json
 type DonationReceivedData struct {
 	AmountMinor int64  `json:"amount_minor" validate:"required"`
 	Currency    string `json:"currency" validate:"required"`
 	IsAnonymous bool   `json:"is_anonymous" validate:"required"`
 }
 
+//easyjson:json
 type FeedResponse struct {
 	Items       []*NotificationResponse `json:"items" validate:"required"`
 	NextCursor  *string                 `json:"next_cursor" extensions:"x-nullable" validate:"required"`
 	UnreadCount int64                   `json:"unread_count" validate:"required"`
 }
 
+//easyjson:json
 type UnreadCountResponse struct {
 	UnreadCount int64 `json:"unread_count"`
 }
 
+//easyjson:json
 type ReadNotificationResponse struct {
 	ReadAt      time.Time `json:"read_at"`
 	UnreadCount int64     `json:"unread_count"`
 }
 
+//easyjson:json
 type ReadAllNotificationsResponse struct {
 	MarkedCount int64 `json:"marked_count"`
 	UnreadCount int64 `json:"unread_count"`

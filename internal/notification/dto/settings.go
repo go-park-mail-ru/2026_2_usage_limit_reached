@@ -8,22 +8,26 @@ import (
 
 var ErrInvalidSettingsRequest = errors.New("invalid notification settings request")
 
+//easyjson:json
 type NewPostsSettings struct {
 	Enabled bool   `json:"enabled" validate:"required"`
 	Scope   string `json:"scope" validate:"required"`
 }
 
+//easyjson:json
 type CommentsSettings struct {
 	Enabled     bool `json:"enabled" validate:"required"`
 	OnMyPosts   bool `json:"on_my_posts" validate:"required"`
 	RepliesToMe bool `json:"replies_to_me" validate:"required"`
 }
 
+//easyjson:json
 type LikesSettings struct {
 	OnMyPosts    bool `json:"on_my_posts" validate:"required"`
 	OnMyComments bool `json:"on_my_comments" validate:"required"`
 }
 
+//easyjson:json
 type SettingsResponse struct {
 	NewPosts       NewPostsSettings `json:"new_posts" validate:"required"`
 	Comments       CommentsSettings `json:"comments" validate:"required"`
@@ -32,22 +36,26 @@ type SettingsResponse struct {
 	Donations      bool             `json:"donations" validate:"required"`
 }
 
+//easyjson:json
 type NewPostsSettingsRequest struct {
 	Enabled *bool   `json:"enabled" validate:"required"`
 	Scope   *string `json:"scope" validate:"required"`
 }
 
+//easyjson:json
 type CommentsSettingsRequest struct {
 	Enabled     *bool `json:"enabled" validate:"required"`
 	OnMyPosts   *bool `json:"on_my_posts" validate:"required"`
 	RepliesToMe *bool `json:"replies_to_me" validate:"required"`
 }
 
+//easyjson:json
 type LikesSettingsRequest struct {
 	OnMyPosts    *bool `json:"on_my_posts" validate:"required"`
 	OnMyComments *bool `json:"on_my_comments" validate:"required"`
 }
 
+//easyjson:json
 type SettingsRequest struct {
 	NewPosts       *NewPostsSettingsRequest `json:"new_posts" validate:"required"`
 	Comments       *CommentsSettingsRequest `json:"comments" validate:"required"`

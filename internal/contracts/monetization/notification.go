@@ -7,12 +7,14 @@ const (
 	DonationReceivedType = "donation_received"
 )
 
+//easyjson:json
 type SubscriberJoined struct {
 	ReaderID uuid.UUID `json:"reader_id"`
 	AuthorID uuid.UUID `json:"author_id"`
 	TierName string    `json:"tier_name"`
 }
 
+//easyjson:json
 type DonationReceived struct {
 	AuthorID    uuid.UUID  `json:"author_id"`
 	DonorID     *uuid.UUID `json:"donor_id,omitempty"`

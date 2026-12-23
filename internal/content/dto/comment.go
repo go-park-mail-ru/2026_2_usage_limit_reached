@@ -48,6 +48,7 @@ type PopularCommentsCursor struct {
 	LikesCount *int64    `json:"likes_count"`
 }
 
+//easyjson:json
 type CommentBranchCursor struct {
 	PostID uuid.UUID `json:"post_id"`
 	RootID uuid.UUID `json:"root_id"`
@@ -55,6 +56,7 @@ type CommentBranchCursor struct {
 	Path   string    `json:"path"`
 }
 
+//easyjson:json
 type CommentItem struct {
 	ID                 uuid.UUID       `json:"id"`
 	PostID             uuid.UUID       `json:"post_id"`
@@ -90,6 +92,7 @@ type CommentPage[Cursor any] struct {
 	TotalCount *int64
 }
 
+//easyjson:json
 type CommentContextResponse struct {
 	Root               CommentItem   `json:"root"`
 	Ancestors          []CommentItem `json:"ancestors"`
@@ -99,6 +102,7 @@ type CommentContextResponse struct {
 	AncestorsTruncated bool          `json:"ancestors_truncated"`
 }
 
+//easyjson:json
 type CommentLikeResponse struct {
 	LikesCount int64 `json:"likes_count"`
 	LikedByMe  bool  `json:"liked_by_me"`

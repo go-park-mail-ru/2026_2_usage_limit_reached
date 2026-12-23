@@ -58,7 +58,6 @@ func TestCodec_DecodeInvalid(t *testing.T) {
 		{name: "invalid base64", raw: "%%%not-base64%%%"},
 		{name: "invalid json", raw: encodeRaw("not-json")},
 		{name: "wrong kind", raw: encodeRaw(`{"kind":"other","payload":1}`)},
-		{name: "unknown cursor field", raw: encodeRaw(`{"kind":"number","payload":1,"extra":true}`)},
 		{name: "invalid payload", raw: encodeRaw(`{"kind":"number","payload":"not-a-number"}`)},
 		{name: "valid(false) payload", raw: encodeRaw(`{"kind":"number","payload":-5}`)},
 	}
@@ -73,7 +72,7 @@ func TestCodec_DecodeInvalid(t *testing.T) {
 	}
 }
 
-func TestCodec_StrictPayloadUnmarshal(t *testing.T) {
+func TestCodec_DecodeIgnoresUnknownFields(t *testing.T) {
 	t.Parallel()
 
 	type payload struct {
@@ -90,10 +89,14 @@ func TestCodec_StrictPayloadUnmarshal(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, got.Value)
 
-	withUnknown := base64.RawURLEncoding.EncodeToString([]byte(`{"kind":"struct","payload":{"value":1,"unknown":2}}`))
-	got, err = codec.Decode(withUnknown)
-	require.ErrorIs(t, err, cursor.ErrInvalidCursor)
-	require.Nil(t, got)
+	for _, raw := range []string{
+		`{"kind":"struct","payload":{"value":1},"extra":true}`,
+		`{"kind":"struct","payload":{"value":1,"unknown":2}}`,
+	} {
+		decoded, err := codec.Decode(base64.RawURLEncoding.EncodeToString([]byte(raw)))
+		require.NoError(t, err, raw)
+		require.Equal(t, got, decoded, raw)
+	}
 }
 
 func TestCodec_EncodeMarshalPayloadError(t *testing.T) {

@@ -1016,6 +1016,80 @@ func (_c *MockContentUsecase_GetMyPopularPosts_Call) RunAndReturn(run func(ctx c
 	return _c
 }
 
+// GetNewCommentReplies provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) GetNewCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error) {
+	ret := _mock.Called(ctx, params, cursor)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetNewCommentReplies")
+	}
+
+	var r0 *dto.CommentPage[dto.CommentBranchCursor]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)); ok {
+		return returnFunc(ctx, params, cursor)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) *dto.CommentPage[dto.CommentBranchCursor]); ok {
+		r0 = returnFunc(ctx, params, cursor)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CommentPage[dto.CommentBranchCursor])
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) error); ok {
+		r1 = returnFunc(ctx, params, cursor)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_GetNewCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNewCommentReplies'
+type MockContentUsecase_GetNewCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetNewCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+func (_e *MockContentUsecase_Expecter) GetNewCommentReplies(ctx any, params any, cursor any) *MockContentUsecase_GetNewCommentReplies_Call {
+	return &MockContentUsecase_GetNewCommentReplies_Call{Call: _e.mock.On("GetNewCommentReplies", ctx, params, cursor)}
+}
+
+func (_c *MockContentUsecase_GetNewCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor)) *MockContentUsecase_GetNewCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_GetNewCommentReplies_Call) Return(commentPage *dto.CommentPage[dto.CommentBranchCursor], err error) *MockContentUsecase_GetNewCommentReplies_Call {
+	_c.Call.Return(commentPage, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_GetNewCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)) *MockContentUsecase_GetNewCommentReplies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetNewComments provides a mock function for the type MockContentUsecase
 func (_mock *MockContentUsecase) GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error) {
 	ret := _mock.Called(ctx, params, cursor)
@@ -1176,6 +1250,80 @@ func (_c *MockContentUsecase_GetNewPosts_Call) RunAndReturn(run func(ctx context
 	return _c
 }
 
+// GetOldCommentReplies provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) GetOldCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error) {
+	ret := _mock.Called(ctx, params, cursor)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetOldCommentReplies")
+	}
+
+	var r0 *dto.CommentPage[dto.CommentBranchCursor]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)); ok {
+		return returnFunc(ctx, params, cursor)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) *dto.CommentPage[dto.CommentBranchCursor]); ok {
+		r0 = returnFunc(ctx, params, cursor)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CommentPage[dto.CommentBranchCursor])
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) error); ok {
+		r1 = returnFunc(ctx, params, cursor)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_GetOldCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetOldCommentReplies'
+type MockContentUsecase_GetOldCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetOldCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+func (_e *MockContentUsecase_Expecter) GetOldCommentReplies(ctx any, params any, cursor any) *MockContentUsecase_GetOldCommentReplies_Call {
+	return &MockContentUsecase_GetOldCommentReplies_Call{Call: _e.mock.On("GetOldCommentReplies", ctx, params, cursor)}
+}
+
+func (_c *MockContentUsecase_GetOldCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor)) *MockContentUsecase_GetOldCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_GetOldCommentReplies_Call) Return(commentPage *dto.CommentPage[dto.CommentBranchCursor], err error) *MockContentUsecase_GetOldCommentReplies_Call {
+	_c.Call.Return(commentPage, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_GetOldCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)) *MockContentUsecase_GetOldCommentReplies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetOldComments provides a mock function for the type MockContentUsecase
 func (_mock *MockContentUsecase) GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error) {
 	ret := _mock.Called(ctx, params, cursor)
@@ -1332,6 +1480,80 @@ func (_c *MockContentUsecase_GetOldPosts_Call) Return(timedPostsPage *dto.TimedP
 }
 
 func (_c *MockContentUsecase_GetOldPosts_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int, filters dto.FeedFilters) (*dto.TimedPostsPage, error)) *MockContentUsecase_GetOldPosts_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPopularCommentReplies provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) GetPopularCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error) {
+	ret := _mock.Called(ctx, params, cursor)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPopularCommentReplies")
+	}
+
+	var r0 *dto.CommentPage[dto.CommentBranchCursor]
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)); ok {
+		return returnFunc(ctx, params, cursor)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) *dto.CommentPage[dto.CommentBranchCursor]); ok {
+		r0 = returnFunc(ctx, params, cursor)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.CommentPage[dto.CommentBranchCursor])
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor) error); ok {
+		r1 = returnFunc(ctx, params, cursor)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_GetPopularCommentReplies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPopularCommentReplies'
+type MockContentUsecase_GetPopularCommentReplies_Call struct {
+	*mock.Call
+}
+
+// GetPopularCommentReplies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - params dto.CommentListParams
+//   - cursor *dto.CommentBranchCursor
+func (_e *MockContentUsecase_Expecter) GetPopularCommentReplies(ctx any, params any, cursor any) *MockContentUsecase_GetPopularCommentReplies_Call {
+	return &MockContentUsecase_GetPopularCommentReplies_Call{Call: _e.mock.On("GetPopularCommentReplies", ctx, params, cursor)}
+}
+
+func (_c *MockContentUsecase_GetPopularCommentReplies_Call) Run(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor)) *MockContentUsecase_GetPopularCommentReplies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.CommentListParams
+		if args[1] != nil {
+			arg1 = args[1].(dto.CommentListParams)
+		}
+		var arg2 *dto.CommentBranchCursor
+		if args[2] != nil {
+			arg2 = args[2].(*dto.CommentBranchCursor)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_GetPopularCommentReplies_Call) Return(commentPage *dto.CommentPage[dto.CommentBranchCursor], err error) *MockContentUsecase_GetPopularCommentReplies_Call {
+	_c.Call.Return(commentPage, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_GetPopularCommentReplies_Call) RunAndReturn(run func(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)) *MockContentUsecase_GetPopularCommentReplies_Call {
 	_c.Call.Return(run)
 	return _c
 }

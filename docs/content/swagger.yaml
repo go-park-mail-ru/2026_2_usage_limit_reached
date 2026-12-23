@@ -115,6 +115,8 @@ components:
           type: integer
         text:
           type: string
+        thread_replies_count:
+          type: integer
         updated_at:
           type: string
       type: object
@@ -279,6 +281,9 @@ components:
         body_preview:
           example: Первые 200 символов текста поста
           type: string
+        comments_count:
+          example: 3
+          type: integer
         cover_url:
           example: /api/attachments/00000000-0000-4000-8000-000000000301
           type: string
@@ -1177,7 +1182,8 @@ paths:
     get:
       description: Для следующей порции передайте next_cursor в cursor. Значение null
         означает конец списка. Ответ всегда содержит total_count с числом живых комментариев
-        всех уровней. Каждая строка содержит replies_count, can_edit и can_delete.
+        всех уровней. Каждая строка содержит replies_count, can_edit и can_delete,
+        а корневые строки — thread_replies_count с числом живых ответов всей ветки.
       parameters:
       - description: ID поста
         in: path
@@ -1441,9 +1447,11 @@ paths:
       - posts
   /posts/{id}/comments/{comment_id}/replies:
     get:
-      description: У каждого родительского комментария свой курсор. Для следующей
+      description: 'Возвращает все ответы ветки на любых уровнях в порядке обхода
+        в глубину: родитель идёт раньше потомков, сортировка применяется к ответам
+        одного родителя. Сам комментарий comment_id в items не входит. Для следующей
         порции передайте next_cursor в cursor. Значение null означает конец списка.
-        Каждая строка содержит replies_count, can_edit и can_delete.
+        Каждая строка содержит replies_count, can_edit и can_delete.'
       parameters:
       - description: ID поста
         in: path
@@ -1452,7 +1460,7 @@ paths:
         schema:
           format: uuid
           type: string
-      - description: ID родительского комментария
+      - description: ID корневого комментария ветки
         in: path
         name: comment_id
         required: true
@@ -1502,7 +1510,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пост или родительский комментарий не найден
+          description: Пост или комментарий не найден
         "409":
           content:
             application/json:
@@ -1521,7 +1529,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/response.ErrorResponse'
           description: Проверка доступа временно недоступна
-      summary: Получить ответы на комментарий
+      summary: Получить ветку ответов на комментарий
       tags:
       - posts
   /posts/{id}/like:

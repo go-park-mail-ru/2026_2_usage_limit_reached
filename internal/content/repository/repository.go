@@ -189,7 +189,8 @@ func (r *Repository) GetMyNewPosts(ctx context.Context, userID *uuid.UUID, curso
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-			p.cover_media_id
+			p.cover_media_id,
+			(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM post p
 		WHERE p.author_id = $1
 			AND p.status = 'published'
@@ -222,7 +223,8 @@ func (r *Repository) GetMyOldPosts(ctx context.Context, userID *uuid.UUID, curso
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-			p.cover_media_id
+			p.cover_media_id,
+			(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM post p
 		WHERE p.author_id = $1
 			AND p.status = 'published'
@@ -255,7 +257,8 @@ func (r *Repository) GetMyPopularPosts(ctx context.Context, userID *uuid.UUID, c
 			p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count,
 			FALSE,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-			p.cover_media_id
+			p.cover_media_id,
+			(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM post p
 		WHERE p.author_id = $1
 			AND p.status = 'published'
@@ -287,7 +290,8 @@ func (r *Repository) GetMyNewDrafts(ctx context.Context, userID *uuid.UUID, curs
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
 			FALSE, FALSE,
-			p.cover_media_id
+			p.cover_media_id,
+			(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM post p
 		WHERE p.author_id = $1
 			AND (
@@ -322,7 +326,8 @@ func (r *Repository) GetMyOldDrafts(ctx context.Context, userID *uuid.UUID, curs
 		SELECT
 			p.id, p.author_id, p.title, p.body, p.updated_at, p.likes_count,
 			FALSE, FALSE,
-			p.cover_media_id
+			p.cover_media_id,
+			(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM post p
 		WHERE p.author_id = $1
 			AND (
@@ -371,7 +376,8 @@ func (r *Repository) GetUserNewPosts(ctx context.Context, userID *uuid.UUID, aut
 		       CASE WHEN ` + visible + ` THEN p.body ELSE '' END AS body_preview,
 		       p.published_at, p.likes_count, NOT ` + visible + ` AS locked,
 		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-		       p.cover_media_id
+		       p.cover_media_id,
+		       (SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
@@ -432,7 +438,8 @@ func (r *Repository) GetUserOldPosts(ctx context.Context, userID *uuid.UUID, aut
 		       CASE WHEN ` + visible + ` THEN p.body ELSE '' END AS body_preview,
 		       p.published_at, p.likes_count, NOT ` + visible + ` AS locked,
 		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-		       p.cover_media_id
+		       p.cover_media_id,
+		       (SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
@@ -493,7 +500,8 @@ func (r *Repository) GetUserPopularPosts(ctx context.Context, userID *uuid.UUID,
 		       CASE WHEN ` + visible + ` THEN p.body ELSE '' END AS body_preview,
 		       p.published_at, p.likes_count, NOT ` + visible + ` AS locked,
 		       EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-		       p.cover_media_id
+		       p.cover_media_id,
+		       (SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM page p
 		LEFT JOIN post_access pa ON pa.post_id = p.id
 		LEFT JOIN LATERAL (
@@ -694,7 +702,8 @@ func buildFeedQuery(userID *uuid.UUID, cursor feedCursor, orderBy string, filter
 			CASE WHEN p.locked THEN '' ELSE p.body END AS body_preview,
 			p.published_at, p.likes_count, p.locked,
 			EXISTS (SELECT 1 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
-			p.cover_media_id
+			p.cover_media_id,
+			(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count
 		FROM page p
 		ORDER BY ` + orderBy + `
 	`
@@ -801,6 +810,7 @@ func scanPosts(rows pgx.Rows) ([]*dto.PostPreview, error) {
 			&post.Locked,
 			&post.LikedByUser,
 			&post.CoverMediaID,
+			&post.CommentsCount,
 		)
 		if err != nil {
 			return nil, err

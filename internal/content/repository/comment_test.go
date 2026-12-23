@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
@@ -84,4 +85,52 @@ func TestCreateCommentOutbox(t *testing.T) {
 			require.Equal(t, id, got.ID)
 		})
 	}
+}
+
+func TestRepository_GetCommentContext_ThreadRepliesCount(t *testing.T) {
+	t.Parallel()
+
+	rootID, replyID := uuid.New(), uuid.New()
+	threadCount := int64(2)
+	access := models.CommentPostAccess{AuthorID: postAuthorID}
+
+	repo, pool := newRepository(t)
+	pool.ExpectBeginTx(pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	pool.ExpectQuery(testutils.SQLInOrder("SELECT p.author_id", "FROM post p", "WHERE p.id = $1")).
+		WithArgs(postID).
+		WillReturnRows(pgxmock.NewRows([]string{"author_id", "subscription_type_id"}).AddRow(postAuthorID, nil))
+
+	rows := pgxmock.NewRows([]string{
+		"id", "post_id", "user_id", "parent_id", "text", "created_at", "updated_at",
+		"deleted", "likes_count", "liked_by_me", "replies_count", "depth", "thread_replies_count",
+	}).
+		AddRow(rootID, postID, postAuthorID, nil, "root", postTime, postTime,
+			false, int64(1), false, int64(1), 1, &threadCount).
+		AddRow(replyID, postID, postUserID, &rootID, "reply", postTime, postTime,
+			false, int64(0), true, int64(0), 1, nil)
+
+	pool.ExpectQuery(testutils.SQLInOrder(
+		"WITH RECURSIVE ancestors",
+		"thread_replies AS",
+		"thread_replies_count",
+		"CASE WHEN chain.distance = chain.depth",
+		"LEFT JOIN thread_replies",
+	)).
+		WithArgs(postID, replyID, &postUserID, 50).
+		WillReturnRows(rows)
+	testutils.ExpectTxCommitted(pool)
+
+	got, err := repo.GetCommentContext(t.Context(), dto.CommentContextParams{
+		PostID:         postID,
+		CommentID:      replyID,
+		ViewerID:       &postUserID,
+		AncestorsLimit: 50,
+	}, access)
+
+	require.NoError(t, err)
+	require.Len(t, got.Items, 2)
+	require.Equal(t, 1, got.Depth)
+	require.NotNil(t, got.Items[0].ThreadRepliesCount)
+	require.Equal(t, threadCount, *got.Items[0].ThreadRepliesCount)
+	require.Nil(t, got.Items[1].ThreadRepliesCount)
 }

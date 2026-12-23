@@ -42,6 +42,9 @@ type ContentUsecase interface {
 	GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error)
 	GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error)
 	GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor) (*dto.CommentPage[dto.PopularCommentsCursor], error)
+	GetNewCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)
+	GetOldCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)
+	GetPopularCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)
 	LikeComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
 	DeleteCommentLike(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
 	UpdateComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID, req dto.UpdateCommentRequest) (*dto.CommentResponse, error)
@@ -88,6 +91,12 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	switch {
 	case errors.Is(err, contentusecase.ErrInvalidCursor):
 		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_cursor"})
+	case errors.Is(err, contentusecase.ErrCommentParentDeleted):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "parent_deleted"})
+	case errors.Is(err, contentusecase.ErrCommentVersionConflict):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "version_conflict"})
+	case errors.Is(err, contentusecase.ErrCommentAccessChanged):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "access_changed"})
 	case errors.Is(err, contentusecase.ErrConflict):
 		response.ErrorConflict(w)
 	case errors.Is(err, contentusecase.ErrForbidden):

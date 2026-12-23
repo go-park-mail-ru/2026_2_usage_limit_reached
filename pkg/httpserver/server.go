@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gorilla/mux"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -60,7 +59,7 @@ func New(cfg HTTPConfig, logger *slog.Logger) (*Server, error) {
 	}, nil
 }
 
-func (s *Server) Run(ctx context.Context, r *mux.Router) error {
+func (s *Server) Run(ctx context.Context, r http.Handler) error {
 	srv := &http.Server{
 		Addr:              s.port,
 		Handler:           r,

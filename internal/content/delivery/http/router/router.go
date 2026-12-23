@@ -3,6 +3,7 @@ package router
 import (
 	"net/http"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/middleware"
 	"github.com/gorilla/mux"
 )
 
@@ -15,9 +16,12 @@ type PostHandler interface {
 	NewPost(w http.ResponseWriter, r *http.Request)
 	EditPost(w http.ResponseWriter, r *http.Request)
 	DeletePost(w http.ResponseWriter, r *http.Request)
+	PostLikes(w http.ResponseWriter, r *http.Request)
+	CommentLikes(w http.ResponseWriter, r *http.Request)
 	LikePost(w http.ResponseWriter, r *http.Request)
 	UnlikePost(w http.ResponseWriter, r *http.Request)
 	Comments(w http.ResponseWriter, r *http.Request)
+	CommentContext(w http.ResponseWriter, r *http.Request)
 	CommentReplies(w http.ResponseWriter, r *http.Request)
 	LikeComment(w http.ResponseWriter, r *http.Request)
 	UnlikeComment(w http.ResponseWriter, r *http.Request)
@@ -49,8 +53,11 @@ const (
 )
 
 func RegisterRoutes(public *mux.Router, private *mux.Router, deps Router) {
+	public.Handle("/posts/{id}/likes", middleware.PrivateNoStoreMiddleware(http.HandlerFunc(deps.Post.PostLikes))).Methods(http.MethodGet, http.MethodOptions)
+	public.Handle(postCommentsPath+"/{comment_id}/likes", middleware.PrivateNoStoreMiddleware(http.HandlerFunc(deps.Post.CommentLikes))).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc(postCommentsPath, deps.Post.Comments).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc(postCommentsPath+"/{comment_id}/replies", deps.Post.CommentReplies).Methods(http.MethodGet, http.MethodOptions)
+	public.HandleFunc(postCommentsPath+"/{comment_id}/context", deps.Post.CommentContext).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/feed", deps.Post.Feed).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/posts/{id}", deps.Post.ViewPost).Methods(http.MethodGet, http.MethodOptions)
 	public.HandleFunc("/users/{username}/posts", deps.Post.UserPosts).Methods(http.MethodGet, http.MethodOptions)

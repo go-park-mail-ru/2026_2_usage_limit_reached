@@ -2,12 +2,14 @@ syntax = "proto3";
 
 package monetization.v1;
 
+import "google/protobuf/timestamp.proto";
 import "google/protobuf/empty.proto";
 import "monetization/v1/statistics.proto";
 
 option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/monetization/v1;monetizationpb";
 
 service MonetizationService {
+  rpc ResolvePublicationAudience(ResolvePublicationAudienceRequest) returns (stream ResolvePublicationAudienceResponse);
   rpc UpdateSubscriberNickname(UpdateSubscriberNicknameRequest) returns (google.protobuf.Empty);
   rpc RegisterAuthorPost(RegisterAuthorPostRequest) returns (google.protobuf.Empty);
   rpc GetPostStatistics(GetPostStatisticsRequest) returns (GetPostStatisticsResponse);
@@ -86,6 +88,21 @@ message TierValidation {
   // false — уровня нет или он принадлежит другому автору (status не заполнен).
   bool belongs_to_author = 2;
   string status = 3;
+}
+
+message ResolvePublicationAudienceRequest {
+  string author_id = 1;
+  google.protobuf.Timestamp published_at = 2;
+  string required_tier_id = 3;
+}
+
+message PublicationRecipient {
+  string recipient_id = 1;
+  bool accessible = 2;
+}
+
+message ResolvePublicationAudienceResponse {
+  repeated PublicationRecipient recipients = 1;
 }
 
 message UpdateSubscriberNicknameRequest {

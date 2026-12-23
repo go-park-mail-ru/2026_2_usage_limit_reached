@@ -440,7 +440,11 @@ func (r *MonetizationRepository) completeSuccessfulPayment(ctx context.Context, 
 		return requireRefund, err
 	}
 	if order.Purpose == models.PurposeDonation {
-		return requireRefund, creditAuthorIncome(ctx, tx, payment.OrderID)
+		if err := creditAuthorIncome(ctx, tx, payment.OrderID); err != nil {
+			return requireRefund, err
+		}
+
+		return requireRefund, r.enqueueDonationReceived(ctx, tx, order)
 	}
 	return requireRefund, nil
 }

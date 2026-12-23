@@ -75,9 +75,25 @@ type CommentPage[Cursor any] struct {
 	TotalCount *int64
 }
 
+type CommentContextResponse struct {
+	Root               CommentItem   `json:"root"`
+	Ancestors          []CommentItem `json:"ancestors"`
+	Comment            CommentItem   `json:"comment"`
+	Depth              int           `json:"depth"`
+	ReplyTo            *CommentItem  `json:"reply_to"`
+	AncestorsTruncated bool          `json:"ancestors_truncated"`
+}
+
 type CommentLikeResponse struct {
 	LikesCount int64 `json:"likes_count"`
 	LikedByMe  bool  `json:"liked_by_me"`
+}
+
+type CommentContextParams struct {
+	PostID         uuid.UUID
+	CommentID      uuid.UUID
+	ViewerID       *uuid.UUID
+	AncestorsLimit int
 }
 
 type CommentListParams struct {

@@ -1251,6 +1251,7 @@ func TestMonetizationRepository_ActivateSubscription(t *testing.T) {
 	pool.ExpectExec("UPDATE subscription").WithArgs(subscriptionID, planID, &methodID).
 		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	expectAuthorIncome(pool, repoTestOrderID, 50000)
+	expectSubscriberNotificationFact(pool)
 	repoExpectCommit(pool)
 
 	got, err := repo.ActivateSubscription(context.Background(), repoTestOrderID)

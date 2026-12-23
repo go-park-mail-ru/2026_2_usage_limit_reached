@@ -49,6 +49,9 @@ type ContentUsecase interface {
 	UpdateComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID, req dto.UpdateCommentRequest) (*dto.CommentResponse, error)
 	DeleteComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) error
 	CreateComment(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, req dto.CreateCommentRequest) (*dto.CommentResponse, error)
+
+	GetPostStatistics(ctx context.Context, userID *uuid.UUID, params dto.PostStatisticsParams) (*dto.PostStatisticsPage, error)
+	CreatePostView(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error
 }
 
 func attachmentURL(base string, id uuid.UUID) string {

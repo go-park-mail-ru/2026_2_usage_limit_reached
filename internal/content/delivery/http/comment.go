@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,6 +9,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
@@ -38,8 +38,9 @@ func (h *PostHandler) NewComment(w http.ResponseWriter, r *http.Request) {
 	const action = "create comment"
 
 	ctx := r.Context()
-	userID := h.requireCommentUserID(ctx, w, action)
-	if userID == nil {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
+		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
 		return
 	}
 
@@ -187,7 +188,7 @@ func (h *PostHandler) commentListParams(ctx context.Context, r *http.Request, po
 	}
 
 	return dto.CommentListParams{
-		ViewerID: h.getUserIDFromContext(ctx),
+		ViewerID: util.GetUserIDFromContext(ctx),
 		PostID:   postID,
 		ParentID: parentID,
 		Sort:     sort,
@@ -206,16 +207,6 @@ func commentPathID(r *http.Request, key string) (uuid.UUID, error) {
 	}
 
 	return id, nil
-}
-
-func (h *PostHandler) requireCommentUserID(ctx context.Context, w http.ResponseWriter, action string) *uuid.UUID {
-	userID := userIDFromContext(ctx)
-	if userID == nil || *userID == uuid.Nil {
-		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
-		return nil
-	}
-
-	return userID
 }
 
 // EditComment изменяет текст своего комментария.
@@ -240,8 +231,9 @@ func (h *PostHandler) EditComment(w http.ResponseWriter, r *http.Request) {
 	const action = "edit comment"
 
 	ctx := r.Context()
-	userID := h.requireCommentUserID(ctx, w, action)
-	if userID == nil {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
+		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
 		return
 	}
 
@@ -285,8 +277,9 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	const action = "delete comment"
 
 	ctx := r.Context()
-	userID := h.requireCommentUserID(ctx, w, action)
-	if userID == nil {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
+		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
 		return
 	}
 
@@ -324,8 +317,9 @@ func (h *PostHandler) LikeComment(w http.ResponseWriter, r *http.Request) {
 	const action = "like comment"
 
 	ctx := r.Context()
-	userID := h.requireCommentUserID(ctx, w, action)
-	if userID == nil {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
+		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
 		return
 	}
 
@@ -366,8 +360,9 @@ func (h *PostHandler) UnlikeComment(w http.ResponseWriter, r *http.Request) {
 	const action = "unlike comment"
 
 	ctx := r.Context()
-	userID := h.requireCommentUserID(ctx, w, action)
-	if userID == nil {
+	userID := util.GetUserIDFromContext(ctx)
+	if userID == nil || *userID == uuid.Nil {
+		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
 		return
 	}
 

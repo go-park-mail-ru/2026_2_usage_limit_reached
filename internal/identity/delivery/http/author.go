@@ -10,6 +10,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/identity/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/util"
 	"github.com/google/uuid"
 )
 
@@ -112,8 +113,8 @@ func normalizeCategories(categories []string) []string {
 func (h *AuthorHandler) BecomeAuthor(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	userID, ok := userIDFromContext(r)
-	if !ok {
+	userID := util.GetUserIDFromContext(r.Context())
+	if userID == nil || *userID == uuid.Nil {
 		response.ErrorUnauthorized(w)
 		return
 	}
@@ -128,7 +129,7 @@ func (h *AuthorHandler) BecomeAuthor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	author, err := h.authors.CreateAuthor(ctx, userID, req)
+	author, err := h.authors.CreateAuthor(ctx, *userID, req)
 	if err != nil {
 		handleError(ctx, h.logger, w, "become author", err)
 		return

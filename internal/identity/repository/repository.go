@@ -163,7 +163,8 @@ func (r *Repository) GetUserByID(ctx context.Context, id uuid.UUID) (*models.Use
 
 func (r *Repository) GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]models.User, error) {
 	const query = `
-		SELECT id, username, nickname, email, password_hash, avatar_key, status, created_at, updated_at
+		SELECT id, username, nickname, email, password_hash, avatar_key, status, created_at, updated_at,
+			(SELECT a.created_at FROM author a WHERE a.id = "user".id) AS author_created_at
 		FROM "user"
 		WHERE id = ANY($1)
 	`
@@ -193,6 +194,7 @@ func (r *Repository) GetUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]mode
 			&user.Status,
 			&user.CreatedAt,
 			&user.UpdatedAt,
+			&user.AuthorCreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("get users by ids scan error: %w", err)
 		}
@@ -281,7 +283,8 @@ func scanProfile(row pgx.Row) (*models.Profile, error) {
 
 func (r *Repository) getUser(ctx context.Context, field string, v any) (*models.User, error) {
 	const getQuery = `
-		SELECT id, username, nickname, email, password_hash, avatar_key, status, created_at, updated_at
+		SELECT id, username, nickname, email, password_hash, avatar_key, status, created_at, updated_at,
+			(SELECT a.created_at FROM author a WHERE a.id = "user".id) AS author_created_at
 		FROM "user"
 		WHERE %s = $1
 	`
@@ -314,6 +317,7 @@ func (r *Repository) getUser(ctx context.Context, field string, v any) (*models.
 		&user.Status,
 		&user.CreatedAt,
 		&user.UpdatedAt,
+		&user.AuthorCreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

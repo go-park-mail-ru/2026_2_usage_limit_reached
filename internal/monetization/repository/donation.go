@@ -60,13 +60,13 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 		donation.PaymentOrderID = order.ID
 		const insertDonation = `
 			INSERT INTO donation (
-				payment_order_id, donor_id, author_id, message, is_anonymous
+				payment_order_id, donor_id, author_id, message, is_anonymous, post_id
 			)
-			VALUES ($1, $2, $3, $4, $5)
+			VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT (payment_order_id) DO NOTHING
 			RETURNING created_at, updated_at
 		`
-		err = tx.QueryRow(ctx, insertDonation, order.ID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous).
+		err = tx.QueryRow(ctx, insertDonation, order.ID, req.DonorID, req.AuthorID, req.Message, req.IsAnonymous, req.PostID).
 			Scan(&donation.CreatedAt, &donation.UpdatedAt)
 		if err == nil {
 			return nil
@@ -81,13 +81,14 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 			return fmt.Errorf("insert donation: %w", err)
 		}
 
+		var existingPostID *uuid.UUID
 		const getExistingDonation = `
-			SELECT donor_id, author_id, message, is_anonymous, created_at, updated_at
+			SELECT donor_id, author_id, message, is_anonymous, post_id, created_at, updated_at
 			FROM donation
 			WHERE payment_order_id = $1
 		`
 		err = tx.QueryRow(ctx, getExistingDonation, order.ID).Scan(
-			&donation.DonorID, &donation.AuthorID, &donation.Message, &donation.IsAnonymous,
+			&donation.DonorID, &donation.AuthorID, &donation.Message, &donation.IsAnonymous, &existingPostID,
 			&donation.CreatedAt, &donation.UpdatedAt,
 		)
 		if err != nil {
@@ -98,6 +99,7 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 		}
 		if donation.DonorID != req.DonorID ||
 			donation.AuthorID != req.AuthorID ||
+			!equalOptionalPtr(existingPostID, req.PostID) ||
 			!equalOptionalPtr(donation.Message, req.Message) ||
 			donation.IsAnonymous != req.IsAnonymous {
 			return models.ErrIdempotencyKeyReused

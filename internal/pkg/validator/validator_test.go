@@ -3,6 +3,7 @@ package validator_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
@@ -242,4 +243,30 @@ func TestValidationConfig_WebhookRules(t *testing.T) {
 			require.Error(t, err)
 		})
 	}
+}
+
+func TestValidator_StatisticsRules(t *testing.T) {
+	cfg := validator.DefaultConfig()
+	cfg.Statistics.AllowedPeriods = map[string]bool{"7d": true}
+	cfg.Statistics.AllowedPostSorts = map[string]bool{"views_asc": true}
+
+	v, err := validator.NewValidator(cfg)
+	require.NoError(t, err)
+	now := time.Date(2026, 12, 21, 22, 0, 0, 0, time.UTC)
+	require.True(t, v.IsValidStatisticsPeriod("7d", "", "", "UTC", now))
+	require.False(t, v.IsValidStatisticsPeriod("30d", "", "", "UTC", now))
+	require.True(t, v.IsValidPostStatisticsSort("views_asc"))
+	require.False(t, v.IsValidPostStatisticsSort("new"))
+
+	require.True(t, v.IsValidStatisticsPeriod("", "2026-12-22", "2026-12-22", "Europe/Moscow", now))
+	require.False(t, v.IsValidStatisticsPeriod("", "2026-12-22", "2026-12-22", "UTC", now))
+	require.False(t, v.IsValidStatisticsPeriod("7d", "2026-12-20", "2026-12-21", "UTC", now))
+}
+
+func TestValidationConfig_EmptyStatisticsRules(t *testing.T) {
+	cfg := validator.DefaultConfig()
+	cfg.Statistics = validator.StatisticsRules{}
+	err := cfg.Validate()
+	require.ErrorContains(t, err, "statistics.allowed_periods")
+	require.ErrorContains(t, err, "statistics.allowed_post_sorts")
 }

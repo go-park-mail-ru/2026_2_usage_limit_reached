@@ -47,6 +47,7 @@ type PaymentMethodInfo struct {
 type CreateDonationWithPayment struct {
 	SavePaymentMethod bool
 	DonorID           uuid.UUID
+	PostID            *uuid.UUID
 	AuthorID          uuid.UUID
 	RequestKey        string
 	Message           *string
@@ -59,6 +60,8 @@ type CreateDonationWithPayment struct {
 }
 
 type CreateSubscriptionWithPayment struct {
+	ReaderUsername         string
+	ReaderNickname         string
 	ReaderID               uuid.UUID
 	AuthorID               uuid.UUID
 	Action                 string

@@ -89,6 +89,10 @@ type Repository interface {
 	GetEditableCommentPostID(ctx context.Context, commentID, userID uuid.UUID) (uuid.UUID, error)
 	UpdateComment(ctx context.Context, comment models.Comment, lastUpdatedAt time.Time, access models.CommentPostAccess) (*models.Comment, error)
 	DeleteComment(ctx context.Context, commentID, userID uuid.UUID) error
+
+	GetStatisticsPosts(ctx context.Context, query dto.PostStatisticsQuery, after *dto.PostStatisticsCursor, limit int) ([]dto.PostStatisticsItem, error)
+	GetStatisticsPostsByIDs(ctx context.Context, query dto.PostStatisticsQuery, ids []uuid.UUID) ([]dto.PostStatisticsItem, error)
+	CreatePostView(ctx context.Context, userID, postID uuid.UUID) error
 }
 
 type IdentityClient interface {
@@ -97,6 +101,8 @@ type IdentityClient interface {
 }
 
 type MonetizationClient interface {
+	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
+	GetPostStatistics(ctx context.Context, params monetizationcontracts.PostStatisticsRequest) (*monetizationcontracts.PostStatisticsPage, error)
 	CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []monetizationcontracts.AccessQuery, includeRestriction bool) (map[uuid.UUID]monetizationcontracts.AccessDecision, error)
 	ValidateTiers(ctx context.Context, authorID uuid.UUID, tierIDs []uuid.UUID) ([]monetizationcontracts.TierValidation, error)
 	ListAccessibleTiers(ctx context.Context, viewerID *uuid.UUID) ([]uuid.UUID, error)

@@ -10,7 +10,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	paymentsusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase"
-	mock_payments_usecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase/mock_monetization_usecase"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/usecase/mock_monetization_usecase"
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider/mock_pkg_payment_provider"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
@@ -21,14 +21,14 @@ import (
 
 func newPaymentUsecase(
 	t *testing.T,
-	repo *mock_payments_usecase.MockPaymentRepository,
+	repo *mock_monetization_usecase.MockPaymentRepository,
 	provider paymentprovider.Provider,
 ) *paymentsusecase.MonetizationUsecase {
 	return paymentsusecase.New(
-		mock_payments_usecase.NewMockMonetizationRepository(t),
+		mock_monetization_usecase.NewMockMonetizationRepository(t),
 		repo,
 		provider,
-		mock_payments_usecase.NewMockIdentityClient(t),
+		mock_monetization_usecase.NewMockIdentityClient(t),
 		testutils.SetupValidator(),
 	)
 }
@@ -60,7 +60,7 @@ func chargeRequest(savePaymentMethod bool) paymentprovider.ChargeRequest {
 	}
 }
 
-func expectPendingOrder(repo *mock_payments_usecase.MockPaymentRepository, status models.PaymentOrderStatus) {
+func expectPendingOrder(repo *mock_monetization_usecase.MockPaymentRepository, status models.PaymentOrderStatus) {
 	repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(order(status), nil).Once()
 }
 
@@ -72,13 +72,13 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 	tests := []struct {
 		name           string
 		saveMethod     bool
-		mockBehavior   func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider)
+		mockBehavior   func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider)
 		expectedStatus models.PaymentOrderStatus
 		expectedErr    error
 	}{
 		{
 			name: "Non-pending order is returned without charge",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(order(models.StatusPaid), nil).Once()
 			},
@@ -86,7 +86,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Order lookup error is mapped",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, _ *mock_pkg_payment_provider.MockProvider) {
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).
 					Return(nil, models.ErrPaymentOrderNotFound).Once()
 			},
@@ -94,7 +94,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Unsupported provider is rejected",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				current := order(models.StatusPending)
 				current.Provider = "other"
 				repo.EXPECT().GetOrderByID(mock.Anything, orderID).Return(current, nil).Once()
@@ -104,7 +104,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Payment start error is mapped",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).Return(nil, false, repoErr).Once()
@@ -113,7 +113,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Expired pending order is not charged",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				repo.EXPECT().StartPayment(mock.Anything, orderID).
@@ -123,7 +123,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Provider charge error leaves order processing",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
@@ -137,7 +137,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		{
 			name:       "Explicit save method choice reaches provider",
 			saveMethod: true,
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(true)).
@@ -160,7 +160,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		{
 			name:       "Successful charge completes payment and returns final order state",
 			saveMethod: true,
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
@@ -194,7 +194,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Failed charge fails order and returns final status",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).Return(&paymentprovider.ChargeResult{
@@ -213,7 +213,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Provider failure reason defaults when missing",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
@@ -230,7 +230,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 		},
 		{
 			name: "Unknown provider status is returned as error",
-			mockBehavior: func(repo *mock_payments_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
+			mockBehavior: func(repo *mock_monetization_usecase.MockPaymentRepository, provider *mock_pkg_payment_provider.MockProvider) {
 				expectPendingOrder(repo, models.StatusPending)
 				provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 				provider.EXPECT().Charge(mock.Anything, chargeRequest(false)).
@@ -246,7 +246,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 			provider := mock_pkg_payment_provider.NewMockProvider(t)
 			tt.mockBehavior(repo, provider)
 
@@ -273,7 +273,7 @@ func TestPaymentUsecase_Pay(t *testing.T) {
 }
 
 func TestPaymentUsecase_ReconcileProcessingOrders(t *testing.T) {
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, provider)
 
@@ -302,7 +302,7 @@ func TestPaymentUsecase_ReconcileProcessingOrders(t *testing.T) {
 func TestPaymentUsecase_CancelExpiredOrders(t *testing.T) {
 	const limit = 25
 
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	repo.EXPECT().CancelExpiredOrders(mock.Anything, limit).Return(3, nil).Once()
 	uc := newPaymentUsecase(t, repo, provider)
@@ -314,7 +314,7 @@ func TestPaymentUsecase_CancelExpiredOrders(t *testing.T) {
 }
 
 func TestPaymentUsecase_Pay_RejectsEmptyOrderID(t *testing.T) {
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, provider)
 
@@ -344,7 +344,7 @@ func TestPaymentUsecase_Pay_Retry(t *testing.T) {
 		{name: "failed never charges", status: models.StatusFailed},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 			provider := mock_pkg_payment_provider.NewMockProvider(t)
 			current := order(tt.status)
 			current.CreatedAt = time.Now()
@@ -416,7 +416,7 @@ func TestPaymentUsecase_Pay_ConcurrentCompletion(t *testing.T) {
 		{name: "database error is not hidden", recordErr: errors.New("database unavailable"), latestStatus: models.StatusProcessing, wantErr: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 			provider := mock_pkg_payment_provider.NewMockProvider(t)
 			expectPendingOrder(repo, models.StatusPending)
 			provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
@@ -453,7 +453,7 @@ func TestPaymentUsecase_Pay_ConcurrentCompletion(t *testing.T) {
 }
 
 func TestPaymentUsecase_Pay_RejectedPaymentKeepsExternalID(t *testing.T) {
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	expectPendingOrder(repo, models.StatusPending)
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
@@ -470,7 +470,7 @@ func TestPaymentUsecase_Pay_RejectedPaymentKeepsExternalID(t *testing.T) {
 }
 
 func TestPaymentUsecase_Pay_ConcurrentRequests(t *testing.T) {
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, provider)
 	var mu sync.Mutex
@@ -525,7 +525,7 @@ func TestPaymentUsecase_Pay_ConcurrentRequests(t *testing.T) {
 }
 
 func TestPaymentUsecase_Pay_RetryAfterTransportError(t *testing.T) {
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	provider := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, provider)
 	initial, processing := order(models.StatusPending), order(models.StatusProcessing)
@@ -573,7 +573,7 @@ func TestPaymentUsecase_GetPayment(t *testing.T) {
 		{name: "empty repository result", emptyOrder: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 			provider := mock_pkg_payment_provider.NewMockProvider(t)
 			current := order(tt.status)
 			current.PayerID = payerID
@@ -611,7 +611,7 @@ func TestPaymentUsecase_GetPayment(t *testing.T) {
 
 func TestPaymentUsecase_GetPayment_EmptyIDs(t *testing.T) {
 	for _, ids := range [][2]uuid.UUID{{uuid.Nil, orderID}, {uuid.New(), uuid.Nil}} {
-		repo := mock_payments_usecase.NewMockPaymentRepository(t)
+		repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 		provider := mock_pkg_payment_provider.NewMockProvider(t)
 		got, err := newPaymentUsecase(t, repo, provider).GetPayment(context.Background(), ids[0], ids[1])
 		require.ErrorIs(t, err, paymentsusecase.ErrValidation)
@@ -861,7 +861,7 @@ func TestPaymentUsecase_ReconcileUnknownPaymentAfterRetention(t *testing.T) {
 		{name: "read-only search restores payment ID"}, {name: "absent result does not permit a new charge", missing: true}, {name: "search error leaves processing", apiError: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := mock_payments_usecase.NewMockPaymentRepository(t)
+			repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 			p := mock_pkg_payment_provider.NewMockProvider(t)
 			finder := mock_pkg_payment_provider.NewMockPaymentFinder(t)
 			uc := newPaymentUsecase(t, repo, searchableProvider{Provider: p, PaymentFinder: finder})
@@ -894,7 +894,7 @@ func TestPaymentUsecase_ReconcileUnknownPaymentAfterRetention(t *testing.T) {
 }
 
 func TestPaymentUsecase_ReconcileCreationTimeoutKeepsIdempotence(t *testing.T) {
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	p := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, p)
 	current := order(models.StatusProcessing)
@@ -914,7 +914,7 @@ func TestPaymentUsecase_ReconcileCreationTimeoutKeepsIdempotence(t *testing.T) {
 }
 
 func TestPaymentUsecase_ReconcileCreationRetryRestoresRedirect(t *testing.T) {
-	repo := mock_payments_usecase.NewMockPaymentRepository(t)
+	repo := mock_monetization_usecase.NewMockPaymentRepository(t)
 	p := mock_pkg_payment_provider.NewMockProvider(t)
 	uc := newPaymentUsecase(t, repo, p)
 	current := order(models.StatusProcessing)

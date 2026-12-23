@@ -203,6 +203,69 @@ func (_c *MockContentUsecase_CreatePost_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// CreatePostView provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) CreatePostView(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, postID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreatePostView")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, postID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockContentUsecase_CreatePostView_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreatePostView'
+type MockContentUsecase_CreatePostView_Call struct {
+	*mock.Call
+}
+
+// CreatePostView is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID *uuid.UUID
+//   - postID uuid.UUID
+func (_e *MockContentUsecase_Expecter) CreatePostView(ctx any, userID any, postID any) *MockContentUsecase_CreatePostView_Call {
+	return &MockContentUsecase_CreatePostView_Call{Call: _e.mock.On("CreatePostView", ctx, userID, postID)}
+}
+
+func (_c *MockContentUsecase_CreatePostView_Call) Run(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID)) *MockContentUsecase_CreatePostView_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_CreatePostView_Call) Return(err error) *MockContentUsecase_CreatePostView_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockContentUsecase_CreatePostView_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) error) *MockContentUsecase_CreatePostView_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteComment provides a mock function for the type MockContentUsecase
 func (_mock *MockContentUsecase) DeleteComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) error {
 	ret := _mock.Called(ctx, userID, commentID)
@@ -1645,6 +1708,80 @@ func (_c *MockContentUsecase_GetPost_Call) Return(postInfo *dto.PostInfo, err er
 }
 
 func (_c *MockContentUsecase_GetPost_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error)) *MockContentUsecase_GetPost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetPostStatistics provides a mock function for the type MockContentUsecase
+func (_mock *MockContentUsecase) GetPostStatistics(ctx context.Context, userID *uuid.UUID, params dto.PostStatisticsParams) (*dto.PostStatisticsPage, error) {
+	ret := _mock.Called(ctx, userID, params)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPostStatistics")
+	}
+
+	var r0 *dto.PostStatisticsPage
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.PostStatisticsParams) (*dto.PostStatisticsPage, error)); ok {
+		return returnFunc(ctx, userID, params)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *uuid.UUID, dto.PostStatisticsParams) *dto.PostStatisticsPage); ok {
+		r0 = returnFunc(ctx, userID, params)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*dto.PostStatisticsPage)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *uuid.UUID, dto.PostStatisticsParams) error); ok {
+		r1 = returnFunc(ctx, userID, params)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockContentUsecase_GetPostStatistics_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPostStatistics'
+type MockContentUsecase_GetPostStatistics_Call struct {
+	*mock.Call
+}
+
+// GetPostStatistics is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID *uuid.UUID
+//   - params dto.PostStatisticsParams
+func (_e *MockContentUsecase_Expecter) GetPostStatistics(ctx any, userID any, params any) *MockContentUsecase_GetPostStatistics_Call {
+	return &MockContentUsecase_GetPostStatistics_Call{Call: _e.mock.On("GetPostStatistics", ctx, userID, params)}
+}
+
+func (_c *MockContentUsecase_GetPostStatistics_Call) Run(run func(ctx context.Context, userID *uuid.UUID, params dto.PostStatisticsParams)) *MockContentUsecase_GetPostStatistics_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 *uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(*uuid.UUID)
+		}
+		var arg2 dto.PostStatisticsParams
+		if args[2] != nil {
+			arg2 = args[2].(dto.PostStatisticsParams)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockContentUsecase_GetPostStatistics_Call) Return(postStatisticsPage *dto.PostStatisticsPage, err error) *MockContentUsecase_GetPostStatistics_Call {
+	_c.Call.Return(postStatisticsPage, err)
+	return _c
+}
+
+func (_c *MockContentUsecase_GetPostStatistics_Call) RunAndReturn(run func(ctx context.Context, userID *uuid.UUID, params dto.PostStatisticsParams) (*dto.PostStatisticsPage, error)) *MockContentUsecase_GetPostStatistics_Call {
 	_c.Call.Return(run)
 	return _c
 }

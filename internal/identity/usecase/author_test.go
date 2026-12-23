@@ -16,7 +16,7 @@ import (
 )
 
 func newAuthorUsecase(repo *mock_identity_usecase.MockRepository) *identityuc.Usecase {
-	return identityuc.New(repo, nil, nil, "/media", nil)
+	return identityuc.New(repo, nil, nil, "/media", nil, nil)
 }
 
 func newSearchAuthor(i int) *models.AuthorCard {

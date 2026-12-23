@@ -15,14 +15,15 @@ type CreateUserRequest struct {
 }
 
 type UserInfo struct {
-	ID        uuid.UUID
-	Email     string
-	Username  string
-	Nickname  string
-	AvatarURL *string
-	Status    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID              uuid.UUID
+	Email           string
+	Username        string
+	Nickname        string
+	AvatarURL       *string
+	Status          string
+	AuthorCreatedAt *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 func IsActiveStatus(status string) bool {
@@ -44,14 +45,15 @@ func ToUserInfo(user *models.User, avatarURL *string) *UserInfo {
 	}
 
 	return &UserInfo{
-		ID:        user.ID,
-		Email:     user.Email,
-		Username:  user.Username,
-		Nickname:  user.Nickname,
-		AvatarURL: avatarURL,
-		Status:    user.Status,
-		CreatedAt: user.CreatedAt,
-		UpdatedAt: user.UpdatedAt,
+		AuthorCreatedAt: user.AuthorCreatedAt,
+		ID:              user.ID,
+		Email:           user.Email,
+		Username:        user.Username,
+		Nickname:        user.Nickname,
+		AvatarURL:       avatarURL,
+		Status:          user.Status,
+		CreatedAt:       user.CreatedAt,
+		UpdatedAt:       user.UpdatedAt,
 	}
 }
 

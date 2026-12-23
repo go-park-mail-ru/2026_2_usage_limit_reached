@@ -885,16 +885,18 @@ func TestMonetizationUsecase_GetReceivedDonations_AnonymousDonor(t *testing.T) {
 	require.Nil(t, got.Items[0].User)
 }
 
-func TestMonetizationUsecase_Donate_SaveConsent(t *testing.T) {
+func TestMonetizationUsecase_Donate_FromPostWithSaveConsent(t *testing.T) {
 	uc, repo, payments, provider, identity := newUsecase(t)
 	req := donationReq
+	postID := uuid.New()
+	req.PostID = &postID
 	req.SavePaymentMethod = true
 	provider.EXPECT().Name().Return(models.PaymentProviderMock).Once()
 	identity.EXPECT().GetUsers(mock.Anything, []uuid.UUID{donationAuthorID}).Return(map[uuid.UUID]*identitycontracts.UserInfo{donationAuthorID: authorInfo()}, nil).Once()
 	paid := paymentOrder(models.StatusPaid)
 	paid.SavePaymentMethod = true
 	repo.EXPECT().CreateDonationWithPayment(mock.Anything, mock.MatchedBy(func(got dto.CreateDonationWithPayment) bool {
-		return got.SavePaymentMethod && got.DonorID == donationPayerID && got.PaymentMethodID == nil
+		return got.PostID != nil && *got.PostID == postID && got.SavePaymentMethod && got.DonorID == donationPayerID && got.PaymentMethodID == nil
 	})).Return(donationRecord(), paid, nil).Once()
 	payments.EXPECT().GetOrderByID(mock.Anything, donationOrderID).Return(paid, nil).Once()
 	result, err := uc.Donate(context.Background(), donationPayerID, req)

@@ -703,6 +703,23 @@ func (r *Repository) GetCommentContext(ctx context.Context, params dto.CommentCo
             JOIN comments parent ON parent.id = child.parent_id AND parent.post_id = $1
         ), chain AS (
             SELECT *, max(distance) OVER () AS depth FROM ancestors
+        ), thread_root AS (
+            SELECT id FROM ancestors ORDER BY distance DESC LIMIT 1
+        ), thread_descendants AS (
+            SELECT thread_root.id AS root_id, child.id, child.deleted_at,
+                ARRAY[thread_root.id, child.id] AS visited
+            FROM thread_root
+            JOIN comments child ON child.post_id = $1 AND child.parent_id = thread_root.id
+            UNION ALL
+            SELECT d.root_id, child.id, child.deleted_at,
+                d.visited || child.id
+            FROM thread_descendants d
+            JOIN comments child ON child.post_id = $1 AND child.parent_id = d.id
+            WHERE NOT child.id = ANY(d.visited)
+        ), thread_replies AS (
+            SELECT root_id, count(*) FILTER (WHERE deleted_at IS NULL) AS thread_replies_count
+            FROM thread_descendants
+            GROUP BY root_id
         )
         SELECT candidate.id, candidate.post_id, candidate.user_id, candidate.parent_id,
             CASE WHEN candidate.deleted_at IS NULL THEN candidate.text ELSE '' END,
@@ -714,9 +731,12 @@ func (r *Repository) GetCommentContext(ctx context.Context, params dto.CommentCo
             (SELECT count(*) FROM comments reply
                 WHERE reply.post_id = candidate.post_id AND reply.parent_id = candidate.id
                     AND ` + visibleComment("reply") + `),
-            chain.depth
+            chain.depth,
+            CASE WHEN chain.distance = chain.depth
+                THEN COALESCE(thread_replies.thread_replies_count, 0) END
         FROM chain
         JOIN comments candidate ON candidate.id = chain.id
+        LEFT JOIN thread_replies ON thread_replies.root_id = candidate.id
         WHERE chain.distance <= $4 OR chain.distance = chain.depth
         ORDER BY chain.distance DESC`
 
@@ -734,13 +754,17 @@ func (r *Repository) GetCommentContext(ctx context.Context, params dto.CommentCo
 		defer rows.Close()
 
 		for rows.Next() {
-			var item models.CommentListItem
+			var (
+				item               models.CommentListItem
+				threadRepliesCount *int64
+			)
 			if err := rows.Scan(&item.ID, &item.PostID, &item.UserID, &item.ParentID, &item.Text,
 				&item.CreatedAt, &item.UpdatedAt, &item.Deleted, &item.LikesCount, &item.LikedByMe,
-				&item.RepliesCount, &result.Depth); err != nil {
+				&item.RepliesCount, &result.Depth, &threadRepliesCount); err != nil {
 				return fmt.Errorf("scan comment context: %w", err)
 			}
 
+			item.ThreadRepliesCount = threadRepliesCount
 			result.Items = append(result.Items, &item)
 		}
 

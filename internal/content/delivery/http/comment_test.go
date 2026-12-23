@@ -5,9 +5,12 @@ import (
 	"testing"
 
 	handlers "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/delivery/http/mock_delivery_http"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
+	contentusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/testutils"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -126,6 +129,82 @@ func TestPostHandler_CommentReplies_RejectsForeignCursor(t *testing.T) {
 				"", anonymous))
 
 			require.Equal(t, http.StatusBadRequest, rec.Code)
+		})
+	}
+}
+
+func TestPostHandler_CommentConflictCodes(t *testing.T) {
+	t.Parallel()
+
+	parentID := uuid.New()
+	commentID := uuid.New()
+
+	tests := []struct {
+		name     string
+		method   string
+		target   string
+		body     string
+		userID   *uuid.UUID
+		expect   func(uc *mock_delivery_http.MockContentUsecase)
+		wantCode string
+	}{
+		{
+			name:   "parent deleted",
+			method: http.MethodPost,
+			target: "/posts/" + postID.String() + "/comments",
+			body:   `{"text":"Ответ","parent_id":"` + parentID.String() + `"}`,
+			userID: &postUserID,
+			expect: func(uc *mock_delivery_http.MockContentUsecase) {
+				uc.EXPECT().
+					CreateComment(mock.Anything, &postUserID, postID, dto.CreateCommentRequest{
+						Text:     "Ответ",
+						ParentID: &parentID,
+					}).
+					Return(nil, wrapped(contentusecase.ErrCommentParentDeleted))
+			},
+			wantCode: "parent_deleted",
+		},
+		{
+			name:   "version conflict",
+			method: http.MethodPut,
+			target: "/comments/" + commentID.String(),
+			body:   `{"text":"Исправленный","last_updated_at":"2026-09-01T12:00:00Z"}`,
+			userID: &postUserID,
+			expect: func(uc *mock_delivery_http.MockContentUsecase) {
+				uc.EXPECT().
+					UpdateComment(mock.Anything, &postUserID, commentID, dto.UpdateCommentRequest{
+						Text:          "Исправленный",
+						LastUpdatedAt: postTime,
+					}).
+					Return(nil, wrapped(contentusecase.ErrCommentVersionConflict))
+			},
+			wantCode: "version_conflict",
+		},
+		{
+			name:   "access changed",
+			method: http.MethodGet,
+			target: "/posts/" + postID.String() + "/comments/" + commentID.String() + "/context",
+			userID: &postUserID,
+			expect: func(uc *mock_delivery_http.MockContentUsecase) {
+				uc.EXPECT().
+					GetCommentContext(mock.Anything, &postUserID, postID, commentID).
+					Return(nil, wrapped(contentusecase.ErrCommentAccessChanged))
+			},
+			wantCode: "access_changed",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			router, uc := newRouter(t)
+			tt.expect(uc)
+
+			rec := serve(router, newRequest(tt.method, tt.target, tt.body, tt.userID))
+
+			require.Equal(t, http.StatusConflict, rec.Code)
+			got := testutils.DecodeJSON[response.ErrorResponse](t, rec)
+			require.Equal(t, tt.wantCode, got.Error)
 		})
 	}
 }

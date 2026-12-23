@@ -91,6 +91,12 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 	switch {
 	case errors.Is(err, contentusecase.ErrInvalidCursor):
 		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_cursor"})
+	case errors.Is(err, contentusecase.ErrCommentParentDeleted):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "parent_deleted"})
+	case errors.Is(err, contentusecase.ErrCommentVersionConflict):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "version_conflict"})
+	case errors.Is(err, contentusecase.ErrCommentAccessChanged):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "access_changed"})
 	case errors.Is(err, contentusecase.ErrConflict):
 		response.ErrorConflict(w)
 	case errors.Is(err, contentusecase.ErrForbidden):

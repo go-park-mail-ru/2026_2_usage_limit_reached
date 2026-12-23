@@ -24,6 +24,9 @@ var (
 	ErrValidation                     = errors.New("validation error")
 	ErrNotFound                       = errors.New("not found")
 	ErrConflict                       = errors.New("post update conflict")
+	ErrCommentParentDeleted           = errors.New("comment parent deleted")
+	ErrCommentVersionConflict         = errors.New("comment version conflict")
+	ErrCommentAccessChanged           = errors.New("comment post access changed")
 	ErrInvalidCursor                  = errors.New("invalid cursor")
 	ErrPublicationAudienceUnavailable = errors.New("publication audience unavailable")
 )
@@ -36,10 +39,10 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrPostConflict, ErrConflict},
 	{models.ErrMediaNotFound, ErrNotFound},
 	{models.ErrCommentNotFound, ErrNotFound},
-	{models.ErrCommentConflict, ErrConflict},
+	{models.ErrCommentConflict, ErrCommentVersionConflict},
 	{models.ErrCommentParentMissing, ErrNotFound},
-	{models.ErrCommentParentDeleted, ErrConflict},
-	{models.ErrCommentAccessChanged, ErrConflict},
+	{models.ErrCommentParentDeleted, ErrCommentParentDeleted},
+	{models.ErrCommentAccessChanged, ErrCommentAccessChanged},
 }
 
 func mapRepoError(op string, err error) error {

@@ -26,6 +26,10 @@ type FeedHandler struct {
 }
 
 func NewFeedHandler(feed FeedUsecase, logger *slog.Logger) *FeedHandler {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	return &FeedHandler{feed: feed, logger: logger}
 }
 

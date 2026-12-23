@@ -66,6 +66,10 @@ type PublishWorker struct {
 }
 
 func NewPublishWorker(repo EventRepository, source string, publisher Publisher, cfg Config, logger *slog.Logger) *PublishWorker {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	return &PublishWorker{
 		repo:      repo,
 		source:    source,

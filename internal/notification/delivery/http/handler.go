@@ -29,10 +29,6 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 }
 
 func logError(ctx context.Context, logger *slog.Logger, action string, err error) {
-	if logger == nil {
-		return
-	}
-
 	logger.ErrorContext(ctx, "notification http error",
 		slog.String("handler", action),
 		slog.String("error", err.Error()),

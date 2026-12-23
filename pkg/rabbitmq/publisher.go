@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/messaging"
@@ -51,7 +52,9 @@ func (p *Publisher) connect(ctx context.Context) error {
 
 func (p *Publisher) Close() {
 	if p.client != nil {
-		p.client.Close()
+		if err := p.client.Close(); err != nil {
+			slog.Warn("close rabbitmq publisher", "error", err)
+		}
 		p.client = nil
 	}
 }

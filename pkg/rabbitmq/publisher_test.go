@@ -44,8 +44,8 @@ func TestWaitConfirm(t *testing.T) {
 
 func TestPublishDeadlineInterruptsBlockedSocketWrite(t *testing.T) {
 	socket, peer := net.Pipe()
-	defer socket.Close()
-	defer peer.Close()
+	defer func() { _ = socket.Close() }()
+	defer func() { _ = peer.Close() }()
 	require.NoError(t, socket.SetDeadline(time.Now().Add(10*time.Second)))
 	require.NoError(t, peer.SetDeadline(time.Now().Add(10*time.Second)))
 

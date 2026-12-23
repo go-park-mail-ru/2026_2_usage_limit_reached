@@ -85,7 +85,7 @@ func (c *Consumer) Run(ctx context.Context) {
 
 	failures := 0
 	for ctx.Err() == nil {
-		err, connectedFor := c.consume(ctx)
+		connectedFor, err := c.consume(ctx)
 		if ctx.Err() != nil {
 			if err != nil {
 				c.logger.WarnContext(ctx, "notification consumer stopped with unfinished work", "error", err)
@@ -111,7 +111,7 @@ func reconnectBackoff(failures int, connectedFor time.Duration) (time.Duration, 
 	if connectedFor >= reconnectStable {
 		failures = 0
 	}
-	
+
 	delay := backoff.Exponential(failures, reconnectInitial, reconnectMax)
 	if delay < reconnectMax {
 		failures++
@@ -120,10 +120,10 @@ func reconnectBackoff(failures int, connectedFor time.Duration) (time.Duration, 
 	return delay, failures
 }
 
-func (c *Consumer) consume(ctx context.Context) (error, time.Duration) {
+func (c *Consumer) consume(ctx context.Context) (time.Duration, error) {
 	broker, err := rabbitmq.NewClient(c.cfg)
 	if err != nil {
-		return err, 0
+		return 0, err
 	}
 
 	intakeCtx, stopIntake := context.WithCancel(ctx)
@@ -138,11 +138,11 @@ func (c *Consumer) consume(ctx context.Context) (error, time.Duration) {
 	deliveries, disconnected, err := broker.Consume(intakeCtx, eventsQueue, c.workers)
 	if !stopSetupClose() {
 		<-setupClosed
-		return nil, 0
+		return 0, nil
 	}
 	if err != nil {
 		_ = broker.Close()
-		return err, 0
+		return 0, err
 	}
 
 	session := consumerSession{deliveries: deliveries, disconnected: disconnected, close: broker.Close}
@@ -155,7 +155,7 @@ type consumerSession struct {
 	close        func() error
 }
 
-func (c *Consumer) runWorkers(intakeCtx context.Context, stopIntake context.CancelFunc, session consumerSession, grace time.Duration) (error, time.Duration) {
+func (c *Consumer) runWorkers(intakeCtx context.Context, stopIntake context.CancelFunc, session consumerSession, grace time.Duration) (time.Duration, error) {
 	started := time.Now()
 	workCtx, cancelWork := context.WithCancel(context.WithoutCancel(intakeCtx))
 	defer cancelWork()
@@ -207,7 +207,7 @@ func (c *Consumer) runWorkers(intakeCtx context.Context, stopIntake context.Canc
 	cancelWork()
 	_ = session.close()
 	<-done
-	return err, connectedFor
+	return connectedFor, err
 }
 
 func (c *Consumer) runWorker(intakeCtx, workCtx context.Context, deliveries <-chan amqp.Delivery, failed chan<- error) {

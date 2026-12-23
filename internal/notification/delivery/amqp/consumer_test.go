@@ -101,7 +101,7 @@ func TestWorkersDrainActiveDeliveries(t *testing.T) {
 	c := Consumer{workers: 4, usecase: uc}
 	done := make(chan error, 1)
 	go func() {
-		err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
+		_, err := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
 		done <- err
 	}()
 	active := make([]context.Context, 0, 4)
@@ -151,7 +151,7 @@ func TestWorkersLeaveRetryUnackedOnShutdownOrDisconnect(t *testing.T) {
 			done := make(chan error, 1)
 			brokerClosed := make(chan struct{})
 			go func() {
-				err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, disconnected: disconnected, close: func() error {
+				_, err := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, disconnected: disconnected, close: func() error {
 					close(brokerClosed)
 					return nil
 				}}, 0)
@@ -209,7 +209,7 @@ func TestWorkersDrainAfterRetryPublishFails(t *testing.T) {
 	c := Consumer{workers: 2, usecase: uc, retryPublisher: pub, maxRetries: 100, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	done := make(chan error, 1)
 	go func() {
-		err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
+		_, err := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error { return nil }}, time.Second)
 		done <- err
 	}()
 	deliveries <- amqp.Delivery{Acknowledger: ack, DeliveryTag: 1, Body: []byte(testMessage)}
@@ -247,7 +247,7 @@ func TestWorkersCloseBrokerBeforeWaitingForCancelledHandler(t *testing.T) {
 	done := make(chan error, 1)
 	c := Consumer{workers: 1, usecase: uc}
 	go func() {
-		err, _ := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error {
+		_, err := c.runWorkers(intake, stop, consumerSession{deliveries: deliveries, close: func() error {
 			close(brokerClosed)
 			return nil
 		}}, 0)
@@ -265,8 +265,8 @@ func TestWorkersCloseBrokerBeforeWaitingForCancelledHandler(t *testing.T) {
 		}
 	}
 	select {
-	case <-done:
-		t.Fatal("consumer returned before the handler exited")
+	case err := <-done:
+		t.Fatalf("consumer returned before the handler exited: %v", err)
 	default:
 	}
 	release <- struct{}{}
@@ -297,8 +297,8 @@ func TestConsumerStopsDuringReconnectWait(t *testing.T) {
 	pub := mock_delivery_amqp.NewMockRetryPublisher(t)
 	pub.EXPECT().Close().Once()
 	reader, writer := io.Pipe()
-	defer reader.Close()
-	defer writer.Close()
+	defer func() { _ = reader.Close() }()
+	defer func() { _ = writer.Close() }()
 	c := Consumer{retryPublisher: pub, logger: slog.New(slog.NewTextHandler(writer, nil))}
 	done := make(chan struct{})
 	go func() {

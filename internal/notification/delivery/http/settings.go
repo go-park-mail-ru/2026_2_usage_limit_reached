@@ -78,7 +78,6 @@ func (h *SettingsHandler) PutSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var request dto.SettingsRequest
-	defer r.Body.Close()
 	if err := response.DecodeJSON(w, r, &request); err != nil {
 		handleError(r.Context(), h.logger, w, "put settings",
 			fmt.Errorf("decode settings: %w: %w", dto.ErrInvalidSettingsRequest, err))

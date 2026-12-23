@@ -58,7 +58,11 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("identity client initialization error: %w", err)
 	}
-	defer identityConn.Close()
+	defer func() {
+		if err := identityConn.Close(); err != nil {
+			appLogger.Warn("close identity connection", "error", err)
+		}
+	}()
 
 	identityClient := identityclient.New(identityConn, cfg.Identity.Timeout, appLogger)
 
@@ -69,7 +73,11 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("content client initialization error: %w", err)
 	}
-	defer contentConn.Close()
+	defer func() {
+		if err := contentConn.Close(); err != nil {
+			appLogger.Warn("close content connection", "error", err)
+		}
+	}()
 
 	contentClient := contentclient.New(contentConn, cfg.Content.Timeout, appLogger)
 	hub := stream.New(cfg.Notification.Stream)

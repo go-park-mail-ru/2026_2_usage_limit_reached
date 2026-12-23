@@ -20,7 +20,7 @@ PROTO_FILES := $(shell find $(PROTO_ROOT) -name '*.proto' | sed 's|^$(PROTO_ROOT
 
 .PHONY: help check-env build up migrate down stop logs ps config
 .PHONY: lint test test-total check
-.PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content swagger-monetization backfill-search-text
+.PHONY: proto proto-clean proto-check tools swagger swagger-identity swagger-content swagger-monetization swagger-notification backfill-search-text
 
 help:
 	@printf '%s\n' \
@@ -104,7 +104,7 @@ tools:
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
 
 # Каждый сервис пишет свою спецификацию в свою папку.
-swagger: swagger-identity swagger-content swagger-monetization
+swagger: swagger-identity swagger-content swagger-monetization swagger-notification
 
 swagger-identity:
 	@mkdir -p docs/identity
@@ -121,3 +121,7 @@ backfill-search-text:
 swagger-monetization:
 	@mkdir -p docs/monetization
 	$(SWAG) init -g cmd/monetization/main.go -o docs/monetization $(SWAG_FLAGS) --tags donations,subscriptions,payments,payouts,statistics --exclude internal/content
+
+swagger-notification:
+	@mkdir -p docs/notification
+	$(SWAG) init -g cmd/notification/main.go -o docs/notification $(SWAG_FLAGS) --tags notifications

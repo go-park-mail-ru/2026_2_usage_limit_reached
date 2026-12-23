@@ -69,6 +69,24 @@ components:
       - MediaTypeVideo
       - MediaTypeAudio
       - MediaTypeFile
+    dto.CommentContextResponse:
+      properties:
+        ancestors:
+          items:
+            $ref: '#/components/schemas/dto.CommentItem'
+          type: array
+          uniqueItems: false
+        ancestors_truncated:
+          type: boolean
+        comment:
+          $ref: '#/components/schemas/dto.CommentItem'
+        depth:
+          type: integer
+        reply_to:
+          $ref: '#/components/schemas/dto.CommentItem'
+        root:
+          $ref: '#/components/schemas/dto.CommentItem'
+      type: object
     dto.CommentItem:
       properties:
         author:
@@ -147,6 +165,27 @@ components:
       properties:
         id:
           example: 00000000-0000-4000-8000-000000000101
+          type: string
+      type: object
+    dto.Liker:
+      properties:
+        avatar_url:
+          type: string
+        id:
+          type: string
+        nickname:
+          type: string
+        username:
+          type: string
+      type: object
+    dto.LikesResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/dto.Liker'
+          type: array
+          uniqueItems: false
+        next_cursor:
           type: string
       type: object
     dto.Optional-array_dto_AccessStageRequest:
@@ -1296,6 +1335,116 @@ paths:
       summary: Создать комментарий
       tags:
       - posts
+  /posts/{id}/comments/{comment_id}/context:
+    get:
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: ID комментария
+        in: path
+        name: comment_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentContextResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост или комментарий не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Изменился доступ к посту
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка доступа временно недоступна
+      summary: Получить контекст комментария
+      tags:
+      - posts
+  /posts/{id}/comments/{comment_id}/likes:
+    get:
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - description: ID комментария
+        in: path
+        name: comment_id
+        required: true
+        schema:
+          type: string
+      - description: Курсор следующей порции
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.LikesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID или курсор
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост или комментарий не найден
+      tags:
+      - posts
   /posts/{id}/comments/{comment_id}/replies:
     get:
       description: 'Возвращает все ответы ветки на любых уровнях в порядке обхода
@@ -1501,6 +1650,47 @@ paths:
       security:
       - CookieAuth: []
       summary: Лайк поста
+      tags:
+      - posts
+  /posts/{id}/likes:
+    get:
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - description: Курсор следующей порции
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.LikesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID или курсор
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост не найден
       tags:
       - posts
   /profile/me/drafts:

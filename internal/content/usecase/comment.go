@@ -321,3 +321,48 @@ func (uc *ContentUsecase) DeleteCommentLike(ctx context.Context, userID *uuid.UU
 
 	return count, nil
 }
+
+const commentAncestorsLimit = 50
+
+func (uc *ContentUsecase) GetCommentContext(ctx context.Context, userID *uuid.UUID, postID, commentID uuid.UUID) (*dto.CommentContextResponse, error) {
+	if postID == uuid.Nil || commentID == uuid.Nil {
+		return nil, fmt.Errorf("invalid comment target: %w", ErrValidation)
+	}
+
+	access, err := uc.commentPostAccess(ctx, userID, postID)
+	if err != nil {
+		return nil, err
+	}
+
+	params := dto.CommentContextParams{
+		PostID:         postID,
+		CommentID:      commentID,
+		ViewerID:       userID,
+		AncestorsLimit: commentAncestorsLimit,
+	}
+
+	result, err := uc.repo.GetCommentContext(ctx, params, *access)
+	if err != nil {
+		return nil, mapRepoError("get comment context", err)
+	}
+
+	items, err := uc.prepareCommentItems(ctx, result.Items, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	response := &dto.CommentContextResponse{
+		Root:               items[0],
+		Ancestors:          make([]dto.CommentItem, 0),
+		Comment:            items[len(items)-1],
+		Depth:              result.Depth,
+		AncestorsTruncated: result.Depth > commentAncestorsLimit+1,
+	}
+
+	if result.Depth > 0 {
+		response.ReplyTo = &items[len(items)-2]
+		response.Ancestors = items[1 : len(items)-1]
+	}
+
+	return response, nil
+}

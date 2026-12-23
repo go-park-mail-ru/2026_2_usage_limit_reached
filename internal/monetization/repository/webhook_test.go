@@ -95,6 +95,7 @@ func TestRepository_ApplyPaymentWebhook_Success(t *testing.T) {
 						} else {
 							pool.ExpectExec("UPDATE payment_order SET status = 'paid'").WithArgs(repoTestOrderID, event.Payment.ChargedAmountMinor, event.Payment.ChargedCurrency).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 							expectAuthorIncome(pool, repoTestOrderID, 15000)
+							expectDonationNotification(pool)
 						}
 						if tt.markError {
 							pool.ExpectExec("UPDATE provider_webhook_event").WithArgs("yookassa", event.EventKind+":"+repoTestExternalID).WillReturnError(errRepoTestDB)
@@ -285,6 +286,7 @@ func TestRepository_ApplyPaymentWebhook_Subscription(t *testing.T) {
 					pool.ExpectExec("UPDATE subscription_period").WithArgs(repoTestOrderID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 					pool.ExpectExec("UPDATE subscription").WithArgs(subID, planID, &methodID).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 					expectAuthorIncome(pool, repoTestOrderID, 15000)
+					expectSubscriberNotificationFact(pool)
 				}
 			}
 			if tt.activationError {

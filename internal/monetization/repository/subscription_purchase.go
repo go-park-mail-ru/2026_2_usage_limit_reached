@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"time"
 
+	monetizationcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -627,7 +629,58 @@ func (r *MonetizationRepository) activateSubscription(ctx context.Context, tx pg
 		return current, models.ErrSubscriptionChanged
 	}
 
-	return current, creditAuthorIncome(ctx, tx, paymentOrderID)
+	if err := creditAuthorIncome(ctx, tx, paymentOrderID); err != nil {
+		return current, err
+	}
+
+	if subscriptionStatus == models.SubscriptionStatusPending {
+		if err := r.enqueueSubscriberJoined(ctx, tx, paymentOrderID, current.TierName); err != nil {
+			return current, err
+		}
+	}
+
+	return current, nil
+}
+
+func (r *MonetizationRepository) enqueueSubscriberJoined(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, tierName string) error {
+	const query = `
+		WITH purchase AS (
+			SELECT s.user_id AS reader_id, st.author_id, sp.activation_processed_at
+			FROM subscription_period sp
+			JOIN subscription s ON s.id = sp.subscription_id
+			JOIN billing_plan bp ON bp.id = sp.billing_plan_id
+			JOIN subscription_type st ON st.id = bp.subscription_type_id
+			WHERE sp.payment_order_id = $1 AND sp.request_action = 'subscribe'
+		),
+		fact AS (
+			INSERT INTO subscriber_notification_fact (reader_id, author_id)
+			SELECT reader_id, author_id
+			FROM purchase
+			ON CONFLICT (reader_id, author_id) DO NOTHING
+			RETURNING reader_id, author_id
+		)
+		SELECT fact.reader_id, fact.author_id, purchase.activation_processed_at
+		FROM fact
+		JOIN purchase USING (reader_id, author_id)
+	`
+
+	payload := monetizationcontract.SubscriberJoined{TierName: tierName}
+	var occurredAt time.Time
+	err := tx.QueryRow(ctx, query, orderID).Scan(&payload.ReaderID, &payload.AuthorID, &occurredAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("record subscriber notification fact: %w", err)
+	}
+
+	if _, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
+		Type: payload.EventType(), OccurredAt: occurredAt, Payload: payload,
+	}); err != nil {
+		return fmt.Errorf("enqueue subscriber joined event: %w", err)
+	}
+
+	return nil
 }
 
 func (r *MonetizationRepository) FailSubscriptionPurchase(ctx context.Context, paymentOrderID uuid.UUID) error {

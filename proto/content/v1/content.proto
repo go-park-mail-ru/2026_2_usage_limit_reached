@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package content.v1;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/proto/content/v1;contentpb";
+
+service ContentService {
+  rpc GetPublicationAudience(GetPublicationAudienceRequest) returns (GetPublicationAudienceResponse);
+  rpc CompletePublicationAudience(CompletePublicationAudienceRequest) returns (google.protobuf.Empty);
+  rpc GetNotificationPosts(GetNotificationPostsRequest) returns (GetNotificationPostsResponse);
+}
+
+message GetNotificationPostsRequest {
+  string viewer_id = 1;
+  repeated string post_ids = 2;
+}
+
+message NotificationPost {
+  string id = 1;
+  string title = 2;
+  bool locked = 3;
+  optional string required_tier_name = 4;
+}
+
+message GetNotificationPostsResponse {
+  repeated NotificationPost posts = 1;
+}
+
+message GetPublicationAudienceRequest {
+  string event_id = 1;
+  string cursor = 2;
+  int32 limit = 3;
+}
+
+message PublicationRecipient {
+  string recipient_id = 1;
+  bool accessible = 2;
+}
+
+message GetPublicationAudienceResponse {
+  repeated PublicationRecipient recipients = 1;
+  string next_cursor = 2;
+}
+
+message CompletePublicationAudienceRequest {
+  string event_id = 1;
+}

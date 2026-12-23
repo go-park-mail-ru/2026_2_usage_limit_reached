@@ -8,6 +8,8 @@ import (
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
+	contentcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/content"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -38,7 +40,7 @@ func (r *Repository) GetCommentPostAccess(ctx context.Context, postID uuid.UUID)
 
 func (r *Repository) CreateComment(ctx context.Context, comment models.Comment, access models.CommentPostAccess) (*models.Comment, error) {
 	const lockParent = `
-		SELECT deleted_at IS NOT NULL FROM comments
+		SELECT user_id, deleted_at IS NOT NULL FROM comments
 		WHERE id = $1 AND post_id = $2 FOR SHARE`
 
 	const insertComment = `
@@ -51,9 +53,11 @@ func (r *Repository) CreateComment(ctx context.Context, comment models.Comment, 
 			return err
 		}
 
+		var parentAuthorID uuid.UUID
+
 		if comment.ParentID != nil {
 			var deleted bool
-			err := tx.QueryRow(ctx, lockParent, *comment.ParentID, comment.PostID).Scan(&deleted)
+			err := tx.QueryRow(ctx, lockParent, *comment.ParentID, comment.PostID).Scan(&parentAuthorID, &deleted)
 			if err != nil {
 				return mapCommentQueryError(err, "lock comment parent", models.ErrCommentParentMissing)
 			}
@@ -68,7 +72,33 @@ func (r *Repository) CreateComment(ctx context.Context, comment models.Comment, 
 			return fmt.Errorf("insert comment: %w", err)
 		}
 
-		return nil
+		if comment.ParentID != nil {
+			_, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
+				Type:       contentcontract.CommentRepliedType,
+				OccurredAt: comment.CreatedAt,
+				Payload: contentcontract.CommentReplied{
+					PostID:          comment.PostID,
+					CommentID:       comment.ID,
+					CommentAuthorID: comment.UserID,
+					ParentAuthorID:  parentAuthorID,
+				},
+			})
+
+			return err
+		}
+
+		_, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
+			Type:       contentcontract.CommentCreatedType,
+			OccurredAt: comment.CreatedAt,
+			Payload: contentcontract.CommentCreated{
+				PostID:          comment.PostID,
+				CommentID:       comment.ID,
+				PostAuthorID:    access.AuthorID,
+				CommentAuthorID: comment.UserID,
+			},
+		})
+
+		return err
 	})
 
 	if err != nil {
@@ -534,15 +564,23 @@ func (r *Repository) GetCommentPostID(ctx context.Context, commentID uuid.UUID) 
 }
 
 func (r *Repository) LikeComment(ctx context.Context, commentID, postID, userID uuid.UUID, access models.CommentPostAccess) (int64, error) {
-	const lockComment = `
-		SELECT 1 FROM comments
-		WHERE id = $1 AND post_id = $2 AND deleted_at IS NULL FOR NO KEY UPDATE`
+	const (
+		lockComment = `
+			SELECT user_id FROM comments
+			WHERE id = $1 AND post_id = $2 AND deleted_at IS NULL FOR NO KEY UPDATE`
 
-	const insertLike = `
-		INSERT INTO comment_likes (comment_id, user_id)
-		VALUES ($1, $2) ON CONFLICT (comment_id, user_id) DO NOTHING`
+		insertLike = `
+			INSERT INTO comment_likes (comment_id, user_id, created_at)
+			VALUES ($1, $2, statement_timestamp())
+			ON CONFLICT (comment_id, user_id) DO NOTHING
+			RETURNING id, created_at`
 
-	const getCount = `SELECT likes_count FROM comments WHERE id = $1`
+		insertFact = `
+			INSERT INTO comment_like_notification_fact (comment_id, user_id, like_id)
+			VALUES ($1, $2, $3) ON CONFLICT (comment_id, user_id) DO NOTHING`
+
+		getCount = `SELECT likes_count FROM comments WHERE id = $1`
+	)
 
 	var count int64
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
@@ -550,14 +588,36 @@ func (r *Repository) LikeComment(ctx context.Context, commentID, postID, userID 
 			return err
 		}
 
-		var found int
-		err := tx.QueryRow(ctx, lockComment, commentID, postID).Scan(&found)
+		var authorID uuid.UUID
+		err := tx.QueryRow(ctx, lockComment, commentID, postID).Scan(&authorID)
 		if err != nil {
 			return mapCommentQueryError(err, "lock comment for reaction", models.ErrCommentNotFound)
 		}
 
-		if _, err := tx.Exec(ctx, insertLike, commentID, userID); err != nil {
+		var (
+			likeID     uuid.UUID
+			occurredAt time.Time
+		)
+		err = tx.QueryRow(ctx, insertLike, commentID, userID).Scan(&likeID, &occurredAt)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+		case err != nil:
 			return fmt.Errorf("insert comment like: %w", err)
+		case userID != authorID:
+			fact, err := tx.Exec(ctx, insertFact, commentID, userID, likeID)
+			if err != nil {
+				return fmt.Errorf("insert comment like notification fact: %w", err)
+			}
+
+			if fact.RowsAffected() == 1 {
+				payload := contentcontract.CommentLiked{
+					LikeID: likeID, PostID: postID, CommentID: commentID,
+					CommentAuthorID: authorID, LikerID: userID,
+				}
+				if err := r.enqueueLikeEvent(ctx, tx, occurredAt, payload); err != nil {
+					return err
+				}
+			}
 		}
 
 		if err := tx.QueryRow(ctx, getCount, commentID).Scan(&count); err != nil {
@@ -571,24 +631,42 @@ func (r *Repository) LikeComment(ctx context.Context, commentID, postID, userID 
 }
 
 func (r *Repository) DeleteCommentLike(ctx context.Context, commentID, userID uuid.UUID) (int64, error) {
-	const lockComment = `
-		SELECT 1 FROM comments
-		WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`
+	const (
+		lockComment = `
+			SELECT post_id, user_id FROM comments
+			WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`
 
-	const deleteLike = `DELETE FROM comment_likes WHERE comment_id = $1 AND user_id = $2`
+		deleteLike = `
+			WITH removed AS (
+				DELETE FROM comment_likes
+				WHERE comment_id = $1 AND user_id = $2
+				RETURNING id
+			)
+			SELECT removed.id, statement_timestamp()
+			FROM removed
+			JOIN comment_like_notification_fact f
+			  ON f.comment_id = $1 AND f.user_id = $2 AND f.like_id = removed.id`
 
-	const getCount = `SELECT likes_count FROM comments WHERE id = $1`
+		getCount = `SELECT likes_count FROM comments WHERE id = $1`
+	)
 
 	var count int64
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		var found int
-		err := tx.QueryRow(ctx, lockComment, commentID).Scan(&found)
+		payload := contentcontract.CommentUnliked{CommentID: commentID, LikerID: userID}
+		err := tx.QueryRow(ctx, lockComment, commentID).Scan(&payload.PostID, &payload.CommentAuthorID)
 		if err != nil {
 			return mapCommentQueryError(err, "lock comment for reaction", models.ErrCommentNotFound)
 		}
 
-		if _, err := tx.Exec(ctx, deleteLike, commentID, userID); err != nil {
+		likeID, occurredAt, err := deleteNotifiedLike(ctx, tx, deleteLike, commentID, userID)
+		if err != nil {
 			return fmt.Errorf("delete comment like: %w", err)
+		}
+		if likeID != uuid.Nil {
+			payload.LikeID = likeID
+			if err := r.enqueueLikeEvent(ctx, tx, occurredAt, payload); err != nil {
+				return err
+			}
 		}
 
 		if err := tx.QueryRow(ctx, getCount, commentID).Scan(&count); err != nil {
@@ -611,4 +689,75 @@ func mapCommentQueryError(err error, op string, noRows error) error {
 	}
 
 	return fmt.Errorf("%s: %w", op, err)
+}
+
+func (r *Repository) GetCommentContext(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess) (*models.CommentContext, error) {
+	query := `
+        WITH RECURSIVE ancestors AS (
+            SELECT id, parent_id, 0 AS distance
+            FROM comments
+            WHERE id = $2 AND post_id = $1 AND deleted_at IS NULL
+            UNION ALL
+            SELECT parent.id, parent.parent_id, child.distance + 1
+            FROM ancestors child
+            JOIN comments parent ON parent.id = child.parent_id AND parent.post_id = $1
+        ), chain AS (
+            SELECT *, max(distance) OVER () AS depth FROM ancestors
+        )
+        SELECT candidate.id, candidate.post_id, candidate.user_id, candidate.parent_id,
+            CASE WHEN candidate.deleted_at IS NULL THEN candidate.text ELSE '' END,
+            candidate.created_at, candidate.updated_at, candidate.deleted_at IS NOT NULL,
+            ` + visibleCommentLikes("candidate") + `,
+            candidate.deleted_at IS NULL AND EXISTS (
+                SELECT 1 FROM comment_likes cl WHERE cl.comment_id = candidate.id AND cl.user_id = $3::uuid
+            ),
+            (SELECT count(*) FROM comments reply
+                WHERE reply.post_id = candidate.post_id AND reply.parent_id = candidate.id
+                    AND ` + visibleComment("reply") + `),
+            chain.depth
+        FROM chain
+        JOIN comments candidate ON candidate.id = chain.id
+        WHERE chain.distance <= $4 OR chain.distance = chain.depth
+        ORDER BY chain.distance DESC`
+
+	result := &models.CommentContext{Items: make([]*models.CommentListItem, 0)}
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		if err := checkCommentPostAccess(ctx, tx, params.PostID, access); err != nil {
+			return err
+		}
+
+		rows, err := tx.Query(ctx, query, params.PostID, params.CommentID, params.ViewerID, params.AncestorsLimit)
+		if err != nil {
+			return fmt.Errorf("query comment context: %w", err)
+		}
+
+		defer rows.Close()
+
+		for rows.Next() {
+			var item models.CommentListItem
+			if err := rows.Scan(&item.ID, &item.PostID, &item.UserID, &item.ParentID, &item.Text,
+				&item.CreatedAt, &item.UpdatedAt, &item.Deleted, &item.LikesCount, &item.LikedByMe,
+				&item.RepliesCount, &result.Depth); err != nil {
+				return fmt.Errorf("scan comment context: %w", err)
+			}
+
+			result.Items = append(result.Items, &item)
+		}
+
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("read comment context: %w", err)
+		}
+
+		if len(result.Items) == 0 {
+			return models.ErrCommentNotFound
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }

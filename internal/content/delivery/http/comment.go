@@ -2,11 +2,11 @@ package handlers
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/dto"
+	contentusecase "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/usecase"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/feed"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/response"
@@ -41,7 +41,7 @@ func (h *PostHandler) NewComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := util.GetUserIDFromContext(ctx)
 	if userID == nil || *userID == uuid.Nil {
-		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
+		handleError(ctx, h.logger, w, action, contentusecase.ErrUnauthorized)
 		return
 	}
 
@@ -234,7 +234,7 @@ func (h *PostHandler) EditComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := util.GetUserIDFromContext(ctx)
 	if userID == nil || *userID == uuid.Nil {
-		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
+		handleError(ctx, h.logger, w, action, contentusecase.ErrUnauthorized)
 		return
 	}
 
@@ -280,7 +280,7 @@ func (h *PostHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := util.GetUserIDFromContext(ctx)
 	if userID == nil || *userID == uuid.Nil {
-		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
+		handleError(ctx, h.logger, w, action, contentusecase.ErrUnauthorized)
 		return
 	}
 
@@ -320,7 +320,7 @@ func (h *PostHandler) LikeComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := util.GetUserIDFromContext(ctx)
 	if userID == nil || *userID == uuid.Nil {
-		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
+		handleError(ctx, h.logger, w, action, contentusecase.ErrUnauthorized)
 		return
 	}
 
@@ -363,7 +363,7 @@ func (h *PostHandler) UnlikeComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := util.GetUserIDFromContext(ctx)
 	if userID == nil || *userID == uuid.Nil {
-		handleError(ctx, h.logger, w, action, errors.New("missing or invalid user id in context"))
+		handleError(ctx, h.logger, w, action, contentusecase.ErrUnauthorized)
 		return
 	}
 

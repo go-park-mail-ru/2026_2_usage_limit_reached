@@ -35,16 +35,21 @@ type ContentUsecase interface {
 	UploadAttachment(ctx context.Context, userID *uuid.UUID, upload dto.AttachmentUpload) (*dto.Attachment, error)
 	OpenAttachment(ctx context.Context, userID *uuid.UUID, id uuid.UUID, rng *dto.AttachmentRange) (*dto.AttachmentStream, error)
 
+	ListLikes(context.Context, *uuid.UUID, dto.LikeTarget, *dto.LikeCursor) (*dto.LikesPage, error)
 	LikePost(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 
 	GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error)
 	GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor) (*dto.CommentPage[dto.TimedCommentsCursor], error)
 	GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor) (*dto.CommentPage[dto.PopularCommentsCursor], error)
+	GetNewCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)
+	GetOldCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)
+	GetPopularCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error)
 	LikeComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
 	DeleteCommentLike(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) (int64, error)
 	UpdateComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID, req dto.UpdateCommentRequest) (*dto.CommentResponse, error)
 	DeleteComment(ctx context.Context, userID *uuid.UUID, commentID uuid.UUID) error
+	GetCommentContext(ctx context.Context, userID *uuid.UUID, postID, commentID uuid.UUID) (*dto.CommentContextResponse, error)
 	CreateComment(ctx context.Context, userID *uuid.UUID, postID uuid.UUID, req dto.CreateCommentRequest) (*dto.CommentResponse, error)
 
 	GetPostStatistics(ctx context.Context, userID *uuid.UUID, params dto.PostStatisticsParams) (*dto.PostStatisticsPage, error)
@@ -84,6 +89,14 @@ func applyPreviewCoverURLs(base string, posts []*dto.PostPreview) {
 func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter, action string, err error) {
 	logError(ctx, logger, action, err)
 	switch {
+	case errors.Is(err, contentusecase.ErrInvalidCursor):
+		response.WriteJSON(w, http.StatusBadRequest, response.ErrorResponse{Error: "invalid_cursor"})
+	case errors.Is(err, contentusecase.ErrCommentParentDeleted):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "parent_deleted"})
+	case errors.Is(err, contentusecase.ErrCommentVersionConflict):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "version_conflict"})
+	case errors.Is(err, contentusecase.ErrCommentAccessChanged):
+		response.WriteJSON(w, http.StatusConflict, response.ErrorResponse{Error: "access_changed"})
 	case errors.Is(err, contentusecase.ErrConflict):
 		response.ErrorConflict(w)
 	case errors.Is(err, contentusecase.ErrForbidden):
@@ -100,7 +113,7 @@ func handleError(ctx context.Context, logger *slog.Logger, w http.ResponseWriter
 		response.ErrorRequestedRangeNotSatisfiable(w)
 	case errors.Is(err, contentusecase.ErrTooManyPendingMedia):
 		response.ErrorTooManyRequests(w)
-	case errors.Is(err, contentusecase.ErrCommentAccessUnavailable):
+	case errors.Is(err, contentusecase.ErrCommentAccessUnavailable), errors.Is(err, contentusecase.ErrPublicationAudienceUnavailable):
 		response.ErrorServiceUnavailable(w)
 	case errors.Is(err, validator.ErrValidation), errors.Is(err, contentusecase.ErrValidation):
 		response.ErrorBadRequest(w)

@@ -6,7 +6,9 @@ package mock_monetization_usecase
 
 import (
 	"context"
+	"time"
 
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
 	"github.com/google/uuid"
@@ -1826,6 +1828,81 @@ func (_c *MockMonetizationRepository_RegisterAuthorPost_Call) Return(err error) 
 }
 
 func (_c *MockMonetizationRepository_RegisterAuthorPost_Call) RunAndReturn(run func(ctx context.Context, authorID uuid.UUID, postID uuid.UUID) error) *MockMonetizationRepository_RegisterAuthorPost_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ResolvePublicationAudience provides a mock function for the type MockMonetizationRepository
+func (_mock *MockMonetizationRepository) ResolvePublicationAudience(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID, fn func([]publication.AudienceRecipient) error) error {
+	ret := _mock.Called(context1, uUID, time1, uUID1, fn)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ResolvePublicationAudience")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, *uuid.UUID, func([]publication.AudienceRecipient) error) error); ok {
+		r0 = returnFunc(context1, uUID, time1, uUID1, fn)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockMonetizationRepository_ResolvePublicationAudience_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ResolvePublicationAudience'
+type MockMonetizationRepository_ResolvePublicationAudience_Call struct {
+	*mock.Call
+}
+
+// ResolvePublicationAudience is a helper method to define mock.On call
+//   - context1 context.Context
+//   - uUID uuid.UUID
+//   - time1 time.Time
+//   - uUID1 *uuid.UUID
+//   - fn func([]publication.AudienceRecipient) error
+func (_e *MockMonetizationRepository_Expecter) ResolvePublicationAudience(context1 any, uUID any, time1 any, uUID1 any, fn any) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+	return &MockMonetizationRepository_ResolvePublicationAudience_Call{Call: _e.mock.On("ResolvePublicationAudience", context1, uUID, time1, uUID1, fn)}
+}
+
+func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Run(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID, fn func([]publication.AudienceRecipient) error)) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 func([]publication.AudienceRecipient) error
+		if args[4] != nil {
+			arg4 = args[4].(func([]publication.AudienceRecipient) error)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) Return(err error) *MockMonetizationRepository_ResolvePublicationAudience_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockMonetizationRepository_ResolvePublicationAudience_Call) RunAndReturn(run func(context1 context.Context, uUID uuid.UUID, time1 time.Time, uUID1 *uuid.UUID, fn func([]publication.AudienceRecipient) error) error) *MockMonetizationRepository_ResolvePublicationAudience_Call {
 	_c.Call.Return(run)
 	return _c
 }

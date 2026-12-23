@@ -27,7 +27,7 @@ func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
 }
 
 // Проверяет, что все медиа существуют и принадлежат автору
-func (r *Repository) checkMediaOwnership(ctx context.Context, tx pgx.Tx, userID uuid.UUID, mediaIDs []uuid.UUID) error {
+func checkMediaOwnership(ctx context.Context, tx pgx.Tx, userID uuid.UUID, mediaIDs []uuid.UUID) error {
 	const query = `
 		SELECT count(DISTINCT id) FROM media WHERE id = ANY($1::uuid[]) AND author_id = $2
 	`
@@ -45,7 +45,7 @@ func (r *Repository) checkMediaOwnership(ctx context.Context, tx pgx.Tx, userID 
 	return nil
 }
 
-func (r *Repository) checkCoverMedia(ctx context.Context, tx pgx.Tx, authorID, mediaID uuid.UUID) error {
+func checkCoverMedia(ctx context.Context, tx pgx.Tx, authorID, mediaID uuid.UUID) error {
 	const query = `SELECT media_type FROM media WHERE id = $1 AND author_id = $2`
 
 	var mediaType string
@@ -64,7 +64,7 @@ func (r *Repository) checkCoverMedia(ctx context.Context, tx pgx.Tx, authorID, m
 	return nil
 }
 
-func (r *Repository) insertPostBlocks(ctx context.Context, tx pgx.Tx, postID uuid.UUID, mediaIDs []uuid.UUID) error {
+func insertPostBlocks(ctx context.Context, tx pgx.Tx, postID uuid.UUID, mediaIDs []uuid.UUID) error {
 	const query = `
 		INSERT INTO post_block (post_id, media_id, position)
 		SELECT $1, t.id, t.ord - 1
@@ -82,7 +82,7 @@ func (r *Repository) insertPostBlocks(ctx context.Context, tx pgx.Tx, postID uui
 	return nil
 }
 
-func (r *Repository) selectPostMediaIDs(ctx context.Context, tx pgx.Tx, postID uuid.UUID) ([]uuid.UUID, error) {
+func selectPostMediaIDs(ctx context.Context, tx pgx.Tx, postID uuid.UUID) ([]uuid.UUID, error) {
 	const query = `SELECT DISTINCT media_id FROM post_block WHERE post_id = $1`
 
 	rows, err := tx.Query(ctx, query, postID)
@@ -106,7 +106,7 @@ func (r *Repository) selectPostMediaIDs(ctx context.Context, tx pgx.Tx, postID u
 	return ids, nil
 }
 
-func (r *Repository) deleteDetachedMedia(ctx context.Context, tx pgx.Tx, userID uuid.UUID, mediaIDs []uuid.UUID) ([]string, error) {
+func deleteDetachedMedia(ctx context.Context, tx pgx.Tx, userID uuid.UUID, mediaIDs []uuid.UUID) ([]string, error) {
 	const query = `
 		DELETE FROM media m
 		WHERE m.id = ANY($1::uuid[]) AND m.author_id = $2

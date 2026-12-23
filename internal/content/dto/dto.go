@@ -144,6 +144,7 @@ type PostPreview struct {
 	BodyPreview          string         `json:"body_preview" example:"Первые 200 символов текста поста"`
 	PublishedOrUpdatedAt *time.Time     `json:"published_or_updated_at" example:"2026-09-01T12:00:00Z"`
 	Locked               bool           `json:"locked" example:"false"`
+	CommentsCount        int64          `json:"comments_count" example:"3"`
 	LikesCount           int64          `json:"likes_count" example:"12"`
 	LikedByUser          bool           `json:"liked_by_user" example:"true"`
 	CoverURL             *string        `json:"cover_url" example:"/api/attachments/00000000-0000-4000-8000-000000000301"`

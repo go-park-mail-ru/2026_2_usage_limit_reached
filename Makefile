@@ -20,7 +20,7 @@ PROTO_FILES := $(shell find $(PROTO_ROOT) -name '*.proto' | sed 's|^$(PROTO_ROOT
 
 .PHONY: help check-env build up migrate down stop logs ps config
 .PHONY: lint test test-total check
-.PHONY: easyjson proto proto-clean proto-check tools swagger swagger-identity swagger-content swagger-monetization backfill-search-text
+.PHONY: easyjson proto proto-clean proto-check tools swagger swagger-identity swagger-content swagger-monetization swagger-notification backfill-search-text
 
 help:
 	@printf '%s\n' \
@@ -104,7 +104,7 @@ tools:
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
 
 # Каждый сервис пишет свою спецификацию в свою папку.
-swagger: swagger-identity swagger-content swagger-monetization
+swagger: swagger-identity swagger-content swagger-monetization swagger-notification
 
 swagger-identity:
 	@mkdir -p docs/identity
@@ -126,7 +126,15 @@ easyjson:
 	easyjson ./internal/identity/dto \
 	./internal/content/dto \
 	./internal/monetization/dto \
+	./internal/notification/dto \
+	./internal/contracts/content \
+	./internal/contracts/events \
+	./internal/contracts/monetization \
 	./internal/identity/delivery/http \
 	./internal/pkg/payment_provider/yookassa \
 	./pkg/cursor \
 	./pkg/response
+
+swagger-notification:
+	@mkdir -p docs/notification
+	$(SWAG) init -g cmd/notification/main.go -o docs/notification $(SWAG_FLAGS) --tags notifications

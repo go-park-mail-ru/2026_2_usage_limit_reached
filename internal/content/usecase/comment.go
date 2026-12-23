@@ -99,7 +99,7 @@ func (uc *ContentUsecase) getTimedComments(ctx context.Context, params dto.Comme
 	}
 
 	page := feed.Paginate(list.Items, params.Limit, func(row *models.CommentListItem) dto.TimedCommentsCursor {
-		return dto.TimedCommentsCursor{PostID: params.PostID, ParentID: params.ParentID, CreatedAt: row.CreatedAt, ID: row.ID}
+		return dto.TimedCommentsCursor{PostID: params.PostID, Sort: params.Sort, CreatedAt: row.CreatedAt, ID: row.ID}
 	})
 
 	items, err := uc.prepareCommentItems(ctx, page.Items, params.ViewerID)
@@ -133,7 +133,7 @@ func (uc *ContentUsecase) GetPopularComments(ctx context.Context, params dto.Com
 	}
 
 	page := feed.Paginate(list.Items, params.Limit, func(row *models.CommentListItem) dto.PopularCommentsCursor {
-		return dto.PopularCommentsCursor{PostID: params.PostID, ParentID: params.ParentID, CreatedAt: row.CreatedAt, ID: row.ID, LikesCount: &row.LikesCount}
+		return dto.PopularCommentsCursor{PostID: params.PostID, Sort: params.Sort, CreatedAt: row.CreatedAt, ID: row.ID, LikesCount: &row.LikesCount}
 	})
 
 	items, err := uc.prepareCommentItems(ctx, page.Items, params.ViewerID)
@@ -144,6 +144,58 @@ func (uc *ContentUsecase) GetPopularComments(ctx context.Context, params dto.Com
 	return &dto.CommentPage[dto.PopularCommentsCursor]{
 		Page:       feed.Page[dto.CommentItem, dto.PopularCommentsCursor]{Items: items, Next: page.Next},
 		TotalCount: list.TotalCount,
+	}, nil
+}
+
+type commentRepliesFetcher func(context.Context, dto.CommentListParams, *dto.CommentBranchCursor, models.CommentPostAccess) (*models.CommentList, error)
+
+func (uc *ContentUsecase) GetNewCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error) {
+	return uc.getCommentReplies(ctx, params, cursor, uc.repo.GetNewCommentReplies)
+}
+
+func (uc *ContentUsecase) GetOldCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error) {
+	return uc.getCommentReplies(ctx, params, cursor, uc.repo.GetOldCommentReplies)
+}
+
+func (uc *ContentUsecase) GetPopularCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor) (*dto.CommentPage[dto.CommentBranchCursor], error) {
+	return uc.getCommentReplies(ctx, params, cursor, uc.repo.GetPopularCommentReplies)
+}
+
+func (uc *ContentUsecase) getCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, fetch commentRepliesFetcher) (*dto.CommentPage[dto.CommentBranchCursor], error) {
+	if params.Limit <= 0 {
+		return nil, fmt.Errorf("invalid comment limit: %w", ErrValidation)
+	}
+
+	if params.ParentID == nil || *params.ParentID == uuid.Nil {
+		return nil, fmt.Errorf("invalid comment branch root: %w", ErrValidation)
+	}
+
+	access, err := uc.commentPostAccess(ctx, params.ViewerID, params.PostID)
+	if err != nil {
+		return nil, err
+	}
+
+	list, err := fetch(ctx, params, cursor, *access)
+	if err != nil {
+		return nil, mapRepoError("list comment replies", err)
+	}
+
+	page := feed.Paginate(list.Items, params.Limit, func(row *models.CommentListItem) dto.CommentBranchCursor {
+		return dto.CommentBranchCursor{
+			PostID: params.PostID,
+			RootID: *params.ParentID,
+			Sort:   params.Sort,
+			Path:   row.BranchPath,
+		}
+	})
+
+	items, err := uc.prepareCommentItems(ctx, page.Items, params.ViewerID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &dto.CommentPage[dto.CommentBranchCursor]{
+		Page: feed.Page[dto.CommentItem, dto.CommentBranchCursor]{Items: items, Next: page.Next},
 	}, nil
 }
 
@@ -268,4 +320,49 @@ func (uc *ContentUsecase) DeleteCommentLike(ctx context.Context, userID *uuid.UU
 	}
 
 	return count, nil
+}
+
+const commentAncestorsLimit = 50
+
+func (uc *ContentUsecase) GetCommentContext(ctx context.Context, userID *uuid.UUID, postID, commentID uuid.UUID) (*dto.CommentContextResponse, error) {
+	if postID == uuid.Nil || commentID == uuid.Nil {
+		return nil, fmt.Errorf("invalid comment target: %w", ErrValidation)
+	}
+
+	access, err := uc.commentPostAccess(ctx, userID, postID)
+	if err != nil {
+		return nil, err
+	}
+
+	params := dto.CommentContextParams{
+		PostID:         postID,
+		CommentID:      commentID,
+		ViewerID:       userID,
+		AncestorsLimit: commentAncestorsLimit,
+	}
+
+	result, err := uc.repo.GetCommentContext(ctx, params, *access)
+	if err != nil {
+		return nil, mapRepoError("get comment context", err)
+	}
+
+	items, err := uc.prepareCommentItems(ctx, result.Items, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	response := &dto.CommentContextResponse{
+		Root:               items[0],
+		Ancestors:          make([]dto.CommentItem, 0),
+		Comment:            items[len(items)-1],
+		Depth:              result.Depth,
+		AncestorsTruncated: result.Depth > commentAncestorsLimit+1,
+	}
+
+	if result.Depth > 0 {
+		response.ReplyTo = &items[len(items)-2]
+		response.Ancestors = items[1 : len(items)-1]
+	}
+
+	return response, nil
 }

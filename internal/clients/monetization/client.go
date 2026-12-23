@@ -44,18 +44,39 @@ func (c Config) Validate() error {
 	return errors.Join(errs...)
 }
 
-type Client struct {
-	client  monetizationpb.MonetizationServiceClient
-	timeout time.Duration
-	logger  *slog.Logger
+type Counter interface {
+	Inc()
 }
 
-func New(conn grpc.ClientConnInterface, timeout time.Duration, logger *slog.Logger) *Client {
-	return &Client{
+type Client struct {
+	client                  monetizationpb.MonetizationServiceClient
+	timeout                 time.Duration
+	logger                  *slog.Logger
+	invalidRecipientsMetric Counter
+}
+
+type Option func(*Client)
+
+func WithInvalidRecipientsMetric(metric Counter) Option {
+	return func(c *Client) {
+		c.invalidRecipientsMetric = metric
+	}
+}
+
+func New(conn grpc.ClientConnInterface, timeout time.Duration, logger *slog.Logger, opts ...Option) *Client {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	client := &Client{
 		client:  monetizationpb.NewMonetizationServiceClient(conn),
 		timeout: timeout,
 		logger:  logger,
 	}
+	for _, opt := range opts {
+		opt(client)
+	}
+	return client
 }
 
 func (c *Client) CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []contracts.AccessQuery, includeRestriction bool) (map[uuid.UUID]contracts.AccessDecision, error) {

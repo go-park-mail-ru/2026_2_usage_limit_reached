@@ -33,37 +33,44 @@ type CommentResponse struct {
 
 //easyjson:json
 type TimedCommentsCursor struct {
-	PostID    uuid.UUID  `json:"post_id"`
-	ParentID  *uuid.UUID `json:"parent_id"`
-	CreatedAt time.Time  `json:"created_at"`
-	ID        uuid.UUID  `json:"id"`
+	PostID    uuid.UUID `json:"post_id"`
+	Sort      string    `json:"sort"`
+	CreatedAt time.Time `json:"created_at"`
+	ID        uuid.UUID `json:"id"`
 }
 
 //easyjson:json
 type PopularCommentsCursor struct {
-	PostID     uuid.UUID  `json:"post_id"`
-	ParentID   *uuid.UUID `json:"parent_id"`
-	CreatedAt  time.Time  `json:"created_at"`
-	ID         uuid.UUID  `json:"id"`
-	LikesCount *int64     `json:"likes_count"`
+	PostID     uuid.UUID `json:"post_id"`
+	Sort       string    `json:"sort"`
+	CreatedAt  time.Time `json:"created_at"`
+	ID         uuid.UUID `json:"id"`
+	LikesCount *int64    `json:"likes_count"`
 }
 
-//easyjson:json
+type CommentBranchCursor struct {
+	PostID uuid.UUID `json:"post_id"`
+	RootID uuid.UUID `json:"root_id"`
+	Sort   string    `json:"sort"`
+	Path   string    `json:"path"`
+}
+
 type CommentItem struct {
-	ID           uuid.UUID       `json:"id"`
-	PostID       uuid.UUID       `json:"post_id"`
-	ParentID     *uuid.UUID      `json:"parent_id"`
-	Text         string          `json:"text"`
-	Author       *AuthorResponse `json:"author"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
-	LikesCount   int64           `json:"likes_count"`
-	LikedByMe    bool            `json:"liked_by_me"`
-	HasReplies   bool            `json:"has_replies"`
-	Deleted      bool            `json:"deleted"`
-	RepliesCount int64           `json:"replies_count"`
-	CanEdit      bool            `json:"can_edit"`
-	CanDelete    bool            `json:"can_delete"`
+	ID                 uuid.UUID       `json:"id"`
+	PostID             uuid.UUID       `json:"post_id"`
+	ParentID           *uuid.UUID      `json:"parent_id"`
+	Text               string          `json:"text"`
+	Author             *AuthorResponse `json:"author"`
+	CreatedAt          time.Time       `json:"created_at"`
+	UpdatedAt          time.Time       `json:"updated_at"`
+	LikesCount         int64           `json:"likes_count"`
+	LikedByMe          bool            `json:"liked_by_me"`
+	HasReplies         bool            `json:"has_replies"`
+	Deleted            bool            `json:"deleted"`
+	RepliesCount       int64           `json:"replies_count"`
+	ThreadRepliesCount *int64          `json:"thread_replies_count,omitempty"`
+	CanEdit            bool            `json:"can_edit"`
+	CanDelete          bool            `json:"can_delete"`
 }
 
 //easyjson:json
@@ -83,16 +90,32 @@ type CommentPage[Cursor any] struct {
 	TotalCount *int64
 }
 
-//easyjson:json
+type CommentContextResponse struct {
+	Root               CommentItem   `json:"root"`
+	Ancestors          []CommentItem `json:"ancestors"`
+	Comment            CommentItem   `json:"comment"`
+	Depth              int           `json:"depth"`
+	ReplyTo            *CommentItem  `json:"reply_to"`
+	AncestorsTruncated bool          `json:"ancestors_truncated"`
+}
+
 type CommentLikeResponse struct {
 	LikesCount int64 `json:"likes_count"`
 	LikedByMe  bool  `json:"liked_by_me"`
+}
+
+type CommentContextParams struct {
+	PostID         uuid.UUID
+	CommentID      uuid.UUID
+	ViewerID       *uuid.UUID
+	AncestorsLimit int
 }
 
 type CommentListParams struct {
 	ViewerID *uuid.UUID
 	PostID   uuid.UUID
 	ParentID *uuid.UUID
+	Sort     string
 	Limit    int
 }
 
@@ -110,17 +133,18 @@ func ToCommentResponse(comment *models.Comment) *CommentResponse {
 
 func ToCommentItem(comment *models.CommentListItem, author *AuthorResponse) CommentItem {
 	return CommentItem{
-		ID:           comment.ID,
-		PostID:       comment.PostID,
-		ParentID:     comment.ParentID,
-		Text:         comment.Text,
-		Author:       author,
-		CreatedAt:    comment.CreatedAt,
-		UpdatedAt:    comment.UpdatedAt,
-		LikesCount:   comment.LikesCount,
-		LikedByMe:    comment.LikedByMe,
-		HasReplies:   comment.RepliesCount > 0,
-		Deleted:      comment.Deleted,
-		RepliesCount: comment.RepliesCount,
+		ID:                 comment.ID,
+		PostID:             comment.PostID,
+		ParentID:           comment.ParentID,
+		Text:               comment.Text,
+		Author:             author,
+		CreatedAt:          comment.CreatedAt,
+		UpdatedAt:          comment.UpdatedAt,
+		LikesCount:         comment.LikesCount,
+		LikedByMe:          comment.LikedByMe,
+		HasReplies:         comment.RepliesCount > 0,
+		Deleted:            comment.Deleted,
+		RepliesCount:       comment.RepliesCount,
+		ThreadRepliesCount: comment.ThreadRepliesCount,
 	}
 }

@@ -69,6 +69,24 @@ components:
       - MediaTypeVideo
       - MediaTypeAudio
       - MediaTypeFile
+    dto.CommentContextResponse:
+      properties:
+        ancestors:
+          items:
+            $ref: '#/components/schemas/dto.CommentItem'
+          type: array
+          uniqueItems: false
+        ancestors_truncated:
+          type: boolean
+        comment:
+          $ref: '#/components/schemas/dto.CommentItem'
+        depth:
+          type: integer
+        reply_to:
+          $ref: '#/components/schemas/dto.CommentItem'
+        root:
+          $ref: '#/components/schemas/dto.CommentItem'
+      type: object
     dto.CommentItem:
       properties:
         author:
@@ -97,6 +115,8 @@ components:
           type: integer
         text:
           type: string
+        thread_replies_count:
+          type: integer
         updated_at:
           type: string
       type: object
@@ -145,6 +165,27 @@ components:
       properties:
         id:
           example: 00000000-0000-4000-8000-000000000101
+          type: string
+      type: object
+    dto.Liker:
+      properties:
+        avatar_url:
+          type: string
+        id:
+          type: string
+        nickname:
+          type: string
+        username:
+          type: string
+      type: object
+    dto.LikesResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/dto.Liker'
+          type: array
+          uniqueItems: false
+        next_cursor:
           type: string
       type: object
     dto.Optional-array_dto_AccessStageRequest:
@@ -245,6 +286,9 @@ components:
         body_preview:
           example: Первые 200 символов текста поста
           type: string
+        comments_count:
+          example: 3
+          type: integer
         cover_url:
           example: /api/attachments/00000000-0000-4000-8000-000000000301
           type: string
@@ -1143,7 +1187,8 @@ paths:
     get:
       description: Для следующей порции передайте next_cursor в cursor. Значение null
         означает конец списка. Ответ всегда содержит total_count с числом живых комментариев
-        всех уровней. Каждая строка содержит replies_count, can_edit и can_delete.
+        всех уровней. Каждая строка содержит replies_count, can_edit и can_delete,
+        а корневые строки — thread_replies_count с числом живых ответов всей ветки.
       parameters:
       - description: ID поста
         in: path
@@ -1295,11 +1340,8 @@ paths:
       summary: Создать комментарий
       tags:
       - posts
-  /posts/{id}/comments/{comment_id}/replies:
+  /posts/{id}/comments/{comment_id}/context:
     get:
-      description: У каждого родительского комментария свой курсор. Для следующей
-        порции передайте next_cursor в cursor. Значение null означает конец списка.
-        Каждая строка содержит replies_count, can_edit и can_delete.
       parameters:
       - description: ID поста
         in: path
@@ -1308,7 +1350,122 @@ paths:
         schema:
           format: uuid
           type: string
-      - description: ID родительского комментария
+      - description: ID комментария
+        in: path
+        name: comment_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.CommentContextResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост или комментарий не найден
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Изменился доступ к посту
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Внутренняя ошибка сервера
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Проверка доступа временно недоступна
+      summary: Получить контекст комментария
+      tags:
+      - posts
+  /posts/{id}/comments/{comment_id}/likes:
+    get:
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - description: ID комментария
+        in: path
+        name: comment_id
+        required: true
+        schema:
+          type: string
+      - description: Курсор следующей порции
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.LikesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID или курсор
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост или комментарий не найден
+      tags:
+      - posts
+  /posts/{id}/comments/{comment_id}/replies:
+    get:
+      description: 'Возвращает все ответы ветки на любых уровнях в порядке обхода
+        в глубину: родитель идёт раньше потомков, сортировка применяется к ответам
+        одного родителя. Сам комментарий comment_id в items не входит. Для следующей
+        порции передайте next_cursor в cursor. Значение null означает конец списка.
+        Каждая строка содержит replies_count, can_edit и can_delete.'
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      - description: ID корневого комментария ветки
         in: path
         name: comment_id
         required: true
@@ -1358,7 +1515,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/response.ErrorResponse'
-          description: Пост или родительский комментарий не найден
+          description: Пост или комментарий не найден
         "409":
           content:
             application/json:
@@ -1377,7 +1534,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/response.ErrorResponse'
           description: Проверка доступа временно недоступна
-      summary: Получить ответы на комментарий
+      summary: Получить ветку ответов на комментарий
       tags:
       - posts
   /posts/{id}/like:
@@ -1498,6 +1655,47 @@ paths:
       security:
       - CookieAuth: []
       summary: Лайк поста
+      tags:
+      - posts
+  /posts/{id}/likes:
+    get:
+      parameters:
+      - description: ID поста
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - description: Курсор следующей порции
+        in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.LikesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Некорректный ID или курсор
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Нет доступа к посту
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorResponse'
+          description: Пост не найден
       tags:
       - posts
   /profile/me/drafts:

@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"time"
 
+	monetizationcontract "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/dto"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/monetization/models"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/outbox/postgres"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,7 +27,6 @@ func (r *MonetizationRepository) CreateDonationWithPayment(ctx context.Context, 
 
 	r.logger.DebugContext(ctx, "executing donation and payment transaction",
 		slog.String("op", "create donation with payment"),
-		slog.String("donor_id", req.DonorID.String()),
 		slog.String("author_id", req.AuthorID.String()),
 		slog.String("request_key", req.RequestKey),
 	)
@@ -257,4 +258,32 @@ func scanDonations(rows pgx.Rows) ([]*models.Donation, error) {
 	}
 
 	return donations, nil
+}
+
+func (r *MonetizationRepository) enqueueDonationReceived(ctx context.Context, tx pgx.Tx, order models.PaymentOrder) error {
+	const query = `
+		SELECT author_id, is_anonymous, statement_timestamp()
+		FROM donation
+		WHERE payment_order_id = $1`
+
+	payload := monetizationcontract.DonationReceived{
+		AmountMinor: order.ExpectedAmountMinor,
+		Currency:    order.Currency,
+	}
+
+	var occurredAt time.Time
+	if err := tx.QueryRow(ctx, query, order.ID).Scan(&payload.AuthorID, &payload.IsAnonymous, &occurredAt); err != nil {
+		return fmt.Errorf("get donation notification details: %w", err)
+	}
+	if !payload.IsAnonymous {
+		payload.DonorID = &order.PayerID
+	}
+
+	if _, err := r.outbox.Enqueue(ctx, tx, outbox.EventToEnqueue{
+		Type: payload.EventType(), OccurredAt: occurredAt, Payload: payload,
+	}); err != nil {
+		return fmt.Errorf("enqueue donation received event: %w", err)
+	}
+
+	return nil
 }

@@ -13,16 +13,22 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/content/models"
 	identitycontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/identity"
 	monetizationcontracts "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/monetization"
+	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/contracts/publication"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/pkg/sanitizer"
 )
 
 var (
-	ErrForbidden    = errors.New("forbidden")
-	ErrUnauthorized = errors.New("unauthorized")
-	ErrValidation   = errors.New("validation error")
-	ErrNotFound     = errors.New("not found")
-	ErrConflict     = errors.New("post update conflict")
+	ErrForbidden                      = errors.New("forbidden")
+	ErrUnauthorized                   = errors.New("unauthorized")
+	ErrValidation                     = errors.New("validation error")
+	ErrNotFound                       = errors.New("not found")
+	ErrConflict                       = errors.New("post update conflict")
+	ErrCommentParentDeleted           = errors.New("comment parent deleted")
+	ErrCommentVersionConflict         = errors.New("comment version conflict")
+	ErrCommentAccessChanged           = errors.New("comment post access changed")
+	ErrInvalidCursor                  = errors.New("invalid cursor")
+	ErrPublicationAudienceUnavailable = errors.New("publication audience unavailable")
 )
 
 var repoErrors = []struct{ from, to error }{
@@ -33,10 +39,10 @@ var repoErrors = []struct{ from, to error }{
 	{models.ErrPostConflict, ErrConflict},
 	{models.ErrMediaNotFound, ErrNotFound},
 	{models.ErrCommentNotFound, ErrNotFound},
-	{models.ErrCommentConflict, ErrConflict},
+	{models.ErrCommentConflict, ErrCommentVersionConflict},
 	{models.ErrCommentParentMissing, ErrNotFound},
-	{models.ErrCommentParentDeleted, ErrConflict},
-	{models.ErrCommentAccessChanged, ErrConflict},
+	{models.ErrCommentParentDeleted, ErrCommentParentDeleted},
+	{models.ErrCommentAccessChanged, ErrCommentAccessChanged},
 }
 
 func mapRepoError(op string, err error) error {
@@ -49,6 +55,10 @@ func mapRepoError(op string, err error) error {
 }
 
 type Repository interface {
+	WithinPostTx(context.Context, func(PostTx) error) error
+	GetPublicationAudience(context.Context, uuid.UUID, *uuid.UUID, int) ([]publication.AudienceRecipient, error)
+	CompletePublicationAudience(context.Context, uuid.UUID) error
+
 	CreatePost(ctx context.Context, userID *uuid.UUID, p models.Post) (uuid.UUID, error)
 	GetPost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (*dto.PostInfo, error)
 	GetMyNewPosts(ctx context.Context, userID *uuid.UUID, cursor *dto.TimedPostsCursor, limit int) ([]*dto.PostPreview, error)
@@ -69,15 +79,21 @@ type Repository interface {
 	CountPendingMedia(ctx context.Context, authorID uuid.UUID) (int64, error)
 	GetMediaForAccess(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, mediaID uuid.UUID) (models.Media, error)
 
+	ListLikes(context.Context, dto.LikeTarget, models.CommentPostAccess, *dto.LikeCursor, int) ([]dto.LikeRow, error)
 	LikePost(ctx context.Context, userID *uuid.UUID, tiers []uuid.UUID, postID uuid.UUID) (int64, error)
 	DeletePostLike(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (int64, error)
 
 	GetPostAccessRequirements(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)
+	GetNotificationPostCandidates(ctx context.Context, postIDs []uuid.UUID) ([]*models.NotificationPostCandidate, error)
 	GetPostAccess(ctx context.Context, userID *uuid.UUID, postID uuid.UUID) (*models.PostAccess, error)
 
 	GetNewComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)
 	GetOldComments(ctx context.Context, params dto.CommentListParams, cursor *dto.TimedCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)
 	GetPopularComments(ctx context.Context, params dto.CommentListParams, cursor *dto.PopularCommentsCursor, access models.CommentPostAccess) (*models.CommentList, error)
+	GetNewCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)
+	GetOldCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)
+	GetPopularCommentReplies(ctx context.Context, params dto.CommentListParams, cursor *dto.CommentBranchCursor, access models.CommentPostAccess) (*models.CommentList, error)
+	GetCommentContext(ctx context.Context, params dto.CommentContextParams, access models.CommentPostAccess) (*models.CommentContext, error)
 	GetCommentPostAccess(ctx context.Context, postID uuid.UUID) (*models.CommentPostAccess, error)
 	CreateComment(ctx context.Context, comment models.Comment, access models.CommentPostAccess) (*models.Comment, error)
 	GetCommentPostID(ctx context.Context, commentID uuid.UUID) (uuid.UUID, error)
@@ -98,6 +114,8 @@ type IdentityClient interface {
 }
 
 type MonetizationClient interface {
+	ResolvePublicationAudience(context.Context, publication.ResolvePublicationAudienceRequest, func([]publication.AudienceRecipient) error) error
+
 	RegisterAuthorPost(ctx context.Context, authorID, postID uuid.UUID) error
 	GetPostStatistics(ctx context.Context, params monetizationcontracts.PostStatisticsRequest) (*monetizationcontracts.PostStatisticsPage, error)
 	CheckAccess(ctx context.Context, viewerID *uuid.UUID, queries []monetizationcontracts.AccessQuery, includeRestriction bool) (map[uuid.UUID]monetizationcontracts.AccessDecision, error)

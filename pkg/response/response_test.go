@@ -43,6 +43,37 @@ func (failingMarshaler) MarshalEasyJSON(w *jwriter.Writer) {
 	w.Error = errors.New("marshal failed")
 }
 
+func TestDecodeStrictJSON(t *testing.T) {
+	type payload struct {
+		Name string `json:"name"`
+	}
+	tests := []struct {
+		name    string
+		body    string
+		wantErr bool
+	}{
+		{name: "one object", body: `{"name":"john"}  `},
+		{name: "unknown field", body: `{"name":"john","other":true}`, wantErr: true},
+		{name: "second object", body: `{"name":"john"}{}`, wantErr: true},
+		{name: "malformed trailing data", body: `{"name":"john"}!`, wantErr: true},
+		{name: "too large", body: `{"name":"` + strings.Repeat("a", 1<<20) + `"}`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(tt.body))
+			w := httptest.NewRecorder()
+			var got payload
+			err := response.DecodeStrictJSON(w, req, &got)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, "john", got.Name)
+		})
+	}
+}
+
 func TestWriteJSON(t *testing.T) {
 	t.Run("Valid payload", func(t *testing.T) {
 		w := httptest.NewRecorder()

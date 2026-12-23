@@ -9,16 +9,19 @@ import (
 	"github.com/google/uuid"
 )
 
+//easyjson:json
 type ProfileUserResponse struct {
 	PublicProfileUserResponse
 	Email string `json:"email" example:"user@example.com"`
 }
 
+//easyjson:json
 type ProfileResponse struct {
 	User   ProfileUserResponse `json:"user"`
 	Author *AuthorResponse     `json:"author,omitempty"`
 }
 
+//easyjson:json
 type PublicProfileUserResponse struct {
 	ID        uuid.UUID `json:"id" example:"00000000-0000-4000-8000-000000000001"`
 	Username  string    `json:"username" example:"username123"`
@@ -27,11 +30,13 @@ type PublicProfileUserResponse struct {
 	CreatedAt time.Time `json:"created_at" example:"2026-08-01T12:00:00Z"`
 }
 
+//easyjson:json
 type PublicProfileResponse struct {
 	User   PublicProfileUserResponse `json:"user"`
 	Author *AuthorResponse           `json:"author,omitempty"`
 }
 
+//easyjson:json
 type UpdateProfileRequest struct {
 	Nickname string               `json:"nickname" example:"nickname_123"`
 	Author   *AuthorCreateRequest `json:"author,omitempty"`
@@ -49,6 +54,7 @@ func (r UpdateProfileRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type AvatarResponse struct {
 	AvatarURL string `json:"avatar_url" example:"/media/avatars/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000201.png"`
 }

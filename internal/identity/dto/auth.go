@@ -6,6 +6,7 @@ import (
 	"github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/validator"
 )
 
+//easyjson:json
 type UserResponse struct {
 	Username  string  `json:"username" example:"username123"`
 	Nickname  string  `json:"nickname" example:"nickname_123"`
@@ -24,6 +25,7 @@ func ToUserResponse(user *UserInfo) *UserResponse {
 	}
 }
 
+//easyjson:json
 type RegistrationRequest struct {
 	Email    string `json:"email" example:"user@example.com"`
 	Username string `json:"username" example:"username123"`
@@ -42,6 +44,7 @@ func (r RegistrationRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type LoginRequest struct {
 	Login    string `json:"login" example:"username123"`
 	Password string `json:"password" example:"secret_password_123"`

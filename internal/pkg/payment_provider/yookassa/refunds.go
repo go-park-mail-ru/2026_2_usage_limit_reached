@@ -3,7 +3,6 @@ package yookassa
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,8 +12,10 @@ import (
 
 	paymentprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payment_provider"
 	"github.com/google/uuid"
+	"github.com/mailru/easyjson"
 )
 
+//easyjson:json
 type CreateRefundRequest struct {
 	PaymentID   string            `json:"payment_id"`
 	Amount      Amount            `json:"amount"`
@@ -22,6 +23,7 @@ type CreateRefundRequest struct {
 	Metadata    map[string]string `json:"metadata"`
 }
 
+//easyjson:json
 type Refund struct {
 	ID                  string               `json:"id"`
 	PaymentID           string               `json:"payment_id"`
@@ -31,6 +33,7 @@ type Refund struct {
 	CancellationDetails *CancellationDetails `json:"cancellation_details,omitempty"`
 }
 
+//easyjson:json
 type RefundList struct {
 	Items      []Refund `json:"items"`
 	NextCursor string   `json:"next_cursor"`
@@ -40,7 +43,7 @@ func (c *Client) CreateRefund(ctx context.Context, idempotenceKey string, refund
 	if idempotenceKey == "" {
 		return nil, errors.New("yookassa client: missing refund idempotence key")
 	}
-	body, err := json.Marshal(refund)
+	body, err := easyjson.Marshal(refund)
 	if err != nil {
 		return nil, fmt.Errorf("encode refund: %w", err)
 	}

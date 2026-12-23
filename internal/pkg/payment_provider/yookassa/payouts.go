@@ -3,15 +3,14 @@ package yookassa
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
-
 	"strings"
 	"time"
 
 	payoutprovider "github.com/go-park-mail-ru/2026_2_usage_limit_reached/internal/pkg/payout_provider"
 	"github.com/google/uuid"
+	"github.com/mailru/easyjson"
 )
 
 type PayoutProvider struct{ client *Client }
@@ -19,14 +18,27 @@ type PayoutProvider struct{ client *Client }
 func NewPayoutProvider(client *Client) *PayoutProvider {
 	return &PayoutProvider{client: client}
 }
+
 func (p *PayoutProvider) Name() string {
 	return "yookassa"
 }
 
+//easyjson:json
+type CreatePayoutRequest struct {
+	Amount      Amount            `json:"amount"`
+	PayoutToken string            `json:"payout_token"`
+	Description string            `json:"description"`
+	Metadata    map[string]string `json:"metadata"`
+}
+
+//easyjson:json
+type PayoutDestination struct {
+	Type string `json:"type"`
+}
+
+//easyjson:json
 type Payout struct {
-	Destination struct {
-		Type string `json:"type"`
-	} `json:"payout_destination"`
+	Destination         PayoutDestination    `json:"payout_destination"`
 	ID                  string               `json:"id"`
 	Amount              Amount               `json:"amount"`
 	Status              string               `json:"status"`
@@ -36,6 +48,7 @@ type Payout struct {
 	CancellationDetails *CancellationDetails `json:"cancellation_details"`
 }
 
+//easyjson:json
 type payoutList struct {
 	Items      []Payout `json:"items"`
 	NextCursor string   `json:"next_cursor"`
@@ -59,12 +72,7 @@ func (p *PayoutProvider) CreatePayout(ctx context.Context, data payoutprovider.R
 	if err := p.CheckGateway(ctx); err != nil {
 		return nil, err
 	}
-	body, err := json.Marshal(struct {
-		Amount      Amount            `json:"amount"`
-		PayoutToken string            `json:"payout_token"`
-		Description string            `json:"description"`
-		Metadata    map[string]string `json:"metadata"`
-	}{
+	body, err := easyjson.Marshal(CreatePayoutRequest{
 		Amount:      amount,
 		PayoutToken: data.PayoutToken,
 		Description: "Posty payout " + data.OrderID.String(),

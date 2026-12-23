@@ -16,27 +16,32 @@ type AuthorStatisticsRequest struct {
 	Timezone        string
 }
 
+//easyjson:json
 type StatisticsPeriod struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
 
+//easyjson:json
 type IncomeAmounts struct {
 	SubscriptionsMinor *int64 `json:"subscriptions_minor"`
 	DonationsMinor     *int64 `json:"donations_minor"`
 }
 
+//easyjson:json
 type DonationSources struct {
 	PostsMinor   int64 `json:"posts_minor"`
 	ProfileMinor int64 `json:"profile_minor"`
 }
 
+//easyjson:json
 type IncomePoint struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 	IncomeAmounts
 }
 
+//easyjson:json
 type AuthorIncome struct {
 	Period          StatisticsPeriod `json:"period"`
 	GroupBy         string           `json:"group_by"`
@@ -96,6 +101,7 @@ type PostStatisticsCursor struct {
 	Value  int64
 }
 
+//easyjson:json
 type AuthorSubscribersStatistics struct {
 	Period                StatisticsPeriod  `json:"period"`
 	GroupBy               string            `json:"group_by"`
@@ -106,6 +112,7 @@ type AuthorSubscribersStatistics struct {
 	Points                []SubscriberPoint `json:"points"`
 }
 
+//easyjson:json
 type SubscriberTier struct {
 	ID           uuid.UUID `json:"id"`
 	Name         string    `json:"name"`
@@ -114,6 +121,7 @@ type SubscriberTier struct {
 	ActiveChange int64     `json:"active_change"`
 }
 
+//easyjson:json
 type SubscriberPoint struct {
 	From        string           `json:"from"`
 	To          string           `json:"to"`
@@ -155,12 +163,14 @@ func (p ActiveSubscribersParams) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type SubscriberUser struct {
 	ID       uuid.UUID `json:"id"`
 	Username string    `json:"username"`
 	Nickname string    `json:"nickname"`
 }
 
+//easyjson:json
 type ActiveSubscriber struct {
 	User         SubscriberUser            `json:"user"`
 	Tier         SubscriptionTierReference `json:"tier"`
@@ -168,11 +178,13 @@ type ActiveSubscriber struct {
 	PriceMinor   int64                     `json:"-"`
 }
 
+//easyjson:json
 type ActiveSubscribersPage struct {
 	Items      []ActiveSubscriber `json:"items"`
 	NextCursor *string            `json:"next_cursor"`
 }
 
+//easyjson:json
 type ActiveSubscribersCursor struct {
 	AuthorID     uuid.UUID `json:"author_id"`
 	Sort         string    `json:"sort"`

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
+//easyjson:json
 type CreateDonationRequest struct {
 	SavePaymentMethod bool       `json:"save_payment_method"`
 	AuthorID          uuid.UUID  `json:"-"`
@@ -42,12 +43,14 @@ func (r CreateDonationRequest) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type CreateDonationResponse struct {
 	PaymentOrderID  uuid.UUID `json:"id"`
 	Status          string    `json:"status"`
 	ConfirmationURL *string   `json:"confirmation_url,omitempty"`
 }
 
+//easyjson:json
 type GetDonationResponse struct {
 	PaymentOrderID uuid.UUID         `json:"id"`
 	Message        *string           `json:"message"`
@@ -59,12 +62,14 @@ type GetDonationResponse struct {
 	User           *DonationUserInfo `json:"user"`
 }
 
+//easyjson:json
 type DonationUserInfo struct {
 	Username  string  `json:"username"`
 	Nickname  string  `json:"nickname"`
 	AvatarUrl *string `json:"avatar_url"`
 }
 
+//easyjson:json
 type DonationCursor struct {
 	CreatedAt  time.Time `json:"created_at"`
 	DonationID uuid.UUID `json:"donation_id"`
@@ -72,6 +77,7 @@ type DonationCursor struct {
 
 type DonationPage feed.Page[*GetDonationResponse, DonationCursor]
 
+//easyjson:json
 type DonationPageResponse struct {
 	Items      []*GetDonationResponse `json:"items"`
 	NextCursor *string                `json:"next_cursor"`

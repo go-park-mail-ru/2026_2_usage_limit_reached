@@ -26,6 +26,7 @@ const (
 	ReasonNoEligibleTier       = "no_eligible_tier"
 )
 
+//easyjson:json
 type SubscriptionTier struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
@@ -35,16 +36,19 @@ type SubscriptionTier struct {
 	Status      string    `json:"status,omitempty"`
 }
 
+//easyjson:json
 type SubscriptionTierListResponse struct {
 	Items      []*SubscriptionTier `json:"items"`
 	NextCursor *string             `json:"next_cursor"`
 }
 
+//easyjson:json
 type SubscriptionTierCursor struct {
 	PriceMinor int64     `json:"price_minor"`
 	TierID     uuid.UUID `json:"tier_id"`
 }
 
+//easyjson:json
 type CreateSubscriptionTierRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -69,6 +73,7 @@ func (r CreateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	return errors.Join(errs...)
 }
 
+//easyjson:json
 type UpdateSubscriptionTierRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -99,12 +104,14 @@ func (r UpdateSubscriptionTierRequest) Validate(v *validator.Validator) error {
 	return errors.Join(errs...)
 }
 
+//easyjson:json
 type SubscriptionTierReference struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
 	Status string    `json:"status"`
 }
 
+//easyjson:json
 type CurrentSubscription struct {
 	ID           uuid.UUID                 `json:"id"`
 	Tier         SubscriptionTierReference `json:"tier"`
@@ -113,6 +120,7 @@ type CurrentSubscription struct {
 	PeriodEndsAt time.Time                 `json:"period_ends_at"`
 }
 
+//easyjson:json
 type SubscriptionOptionsResponse struct {
 	CurrentSubscription *CurrentSubscription `json:"current_subscription"`
 	Items               []*SubscriptionTier  `json:"items"`
@@ -125,6 +133,7 @@ type SubscriptionTierPage struct {
 	Next                *SubscriptionTierCursor
 }
 
+//easyjson:json
 type CreateSubscriptionRequest struct {
 	AuthorID               uuid.UUID  `json:"-"`
 	Action                 string     `json:"action"`
@@ -182,6 +191,7 @@ func (r UpdateSubscriptionTierRequest) Normalize() UpdateSubscriptionTierRequest
 	return r
 }
 
+//easyjson:json
 type CreateSubscriptionResponse struct {
 	PaymentOrderID      uuid.UUID            `json:"payment_order_id"`
 	Status              string               `json:"status"`

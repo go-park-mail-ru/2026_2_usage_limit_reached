@@ -3,18 +3,26 @@ package response
 import (
 	"encoding/json"
 	"net/http"
+
+	easyjson "github.com/mailru/easyjson"
 )
 
+//easyjson:json
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
 
-func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+func DecodeStdJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	return json.NewDecoder(r.Body).Decode(dst)
 }
 
-func WriteJSON(w http.ResponseWriter, code int, payload any) {
+func DecodeJSON(w http.ResponseWriter, r *http.Request, dst easyjson.Unmarshaler) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return easyjson.UnmarshalFromReader(r.Body, dst)
+}
+
+func WriteJSON(w http.ResponseWriter, code int, payload easyjson.Marshaler) {
 	write(w, code, payload)
 }
 
@@ -66,8 +74,8 @@ func ErrorServiceUnavailable(w http.ResponseWriter) {
 	write(w, http.StatusServiceUnavailable, ErrorResponse{Error: "service unavailable"})
 }
 
-func write(w http.ResponseWriter, code int, v any) {
-	data, err := json.Marshal(v)
+func write(w http.ResponseWriter, code int, v easyjson.Marshaler) {
+	data, err := easyjson.Marshal(v)
 	if err != nil {
 		ErrorInternal(w)
 		return

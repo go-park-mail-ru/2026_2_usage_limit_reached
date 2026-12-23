@@ -48,11 +48,13 @@ func (p PostStatisticsParams) Validate(v *validator.Validator) error {
 	return nil
 }
 
+//easyjson:json
 type StatisticsPeriod struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
 
+//easyjson:json
 type PostStatisticsItem struct {
 	ID                  uuid.UUID  `json:"id"`
 	Title               string     `json:"title"`
@@ -65,6 +67,7 @@ type PostStatisticsItem struct {
 	LikesCount          *int64     `json:"likes_count"`
 }
 
+//easyjson:json
 type PostStatisticsPage struct {
 	Period     StatisticsPeriod     `json:"period"`
 	Currency   string               `json:"currency"`
@@ -83,6 +86,7 @@ type StatisticsScope struct {
 	To       time.Time `json:"to"`
 }
 
+//easyjson:json
 type PostStatisticsCursor struct {
 	StatisticsScope
 	Value       int64      `json:"value"`                  // Значение показателя у последнего поста, для сортировки по дате не используется

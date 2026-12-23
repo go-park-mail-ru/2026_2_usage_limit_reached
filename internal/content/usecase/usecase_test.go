@@ -409,7 +409,7 @@ func TestContentUsecase_ListPosts_Anonymous(t *testing.T) {
 func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	tests := []struct {
 		name    string
@@ -417,7 +417,7 @@ func TestContentUsecase_ListPosts_Errors(t *testing.T) {
 		wantErr error
 	}{
 		{name: "unknown author", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, m := range listMethods() {
@@ -507,7 +507,7 @@ func TestContentUsecase_CreatePost_Anonymous(t *testing.T) {
 func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	tests := []struct {
 		name    string
@@ -517,7 +517,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 		{name: "reader is not an author", repoErr: models.ErrInvalidAuthorID, wantErr: postusecase.ErrForbidden},
 		{name: "invalid fields", repoErr: models.ErrPostValidation, wantErr: postusecase.ErrValidation},
 		{name: "unauthorized in storage", repoErr: models.ErrUnauthorized, wantErr: postusecase.ErrUnauthorized},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -540,7 +540,7 @@ func TestContentUsecase_CreatePost_Errors(t *testing.T) {
 func TestContentUsecase_GetPost(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	post := &dto.PostInfo{
 		ID:     postID,
@@ -558,7 +558,7 @@ func TestContentUsecase_GetPost(t *testing.T) {
 		{name: "authorized viewer", userID: &postUserID, post: post},
 		{name: "anonymous viewer", userID: anonymous, post: post},
 		{name: "hidden or unknown post", userID: &postUserID, repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", userID: &postUserID, repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", userID: &postUserID, repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -746,7 +746,7 @@ func TestContentUsecase_GetUserPosts_UnknownUsername(t *testing.T) {
 func TestContentUsecase_UpdatePost(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 	updated := models.Post{
 		ID:         postID,
 		Title:      postModel.Title,
@@ -765,7 +765,7 @@ func TestContentUsecase_UpdatePost(t *testing.T) {
 		{name: "stale version", repoErr: models.ErrPostConflict, wantErr: postusecase.ErrConflict},
 		{name: "foreign or unknown post", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
 		{name: "invalid fields", repoErr: models.ErrPostValidation, wantErr: postusecase.ErrValidation},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -811,7 +811,7 @@ func TestContentUsecase_UpdatePost_Anonymous(t *testing.T) {
 func TestContentUsecase_DeletePost(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 
 	tests := []struct {
 		name    string
@@ -820,7 +820,7 @@ func TestContentUsecase_DeletePost(t *testing.T) {
 	}{
 		{name: "own post"},
 		{name: "foreign or unknown post", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 
 	for _, tt := range tests {
@@ -888,7 +888,7 @@ func likeMethods() []likeMethod {
 func TestContentUsecase_Likes(t *testing.T) {
 	t.Parallel()
 
-	technicalErr := errors.New("post storage unavailable")
+	errTechnical := errors.New("post storage unavailable")
 	tests := []struct {
 		name      string
 		repoLikes int64
@@ -898,7 +898,7 @@ func TestContentUsecase_Likes(t *testing.T) {
 	}{
 		{name: "returns actual likes count", repoLikes: 13, wantLikes: 13},
 		{name: "unavailable post", repoErr: models.ErrPostNotFound, wantErr: postusecase.ErrNotFound},
-		{name: "storage failure", repoErr: technicalErr, wantErr: technicalErr},
+		{name: "storage failure", repoErr: errTechnical, wantErr: errTechnical},
 	}
 	for _, m := range likeMethods() {
 		for _, tt := range tests {

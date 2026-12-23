@@ -818,7 +818,7 @@ func TestRepository_DeletePost(t *testing.T) {
 			if tt.dbErr != nil {
 				exec.WillReturnError(tt.dbErr)
 			} else {
-				exec.WillReturnResult(pgxmock.NewResult("DELETE", tt.deleted))
+				exec.WillReturnResult(pgxmock.NewResult("UPDATE", tt.deleted))
 			}
 
 			if tt.wantErr != nil {
@@ -854,7 +854,7 @@ func TestRepository_DeletePost_DetachedMedia(t *testing.T) {
 	pool.ExpectQuery(selectPostMediaQuery).WithArgs(postID).
 		WillReturnRows(pgxmock.NewRows(mediaIDColumn).AddRow(mediaID))
 	pool.ExpectExec(deletePostQuery).WithArgs(postID, &postUserID).
-		WillReturnResult(pgxmock.NewResult("DELETE", 1))
+		WillReturnResult(pgxmock.NewResult("UPDATE", 1))
 	pool.ExpectQuery(deleteDetachedQuery).WithArgs([]uuid.UUID{mediaID}, postUserID).
 		WillReturnRows(pgxmock.NewRows(mediaKeyColumn).AddRow(key))
 	testutils.ExpectTxCommitted(pool)

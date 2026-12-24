@@ -18,3 +18,4 @@ coverage.*
 seed/
 *.coverprofile
 profile.cov
+perf_test/

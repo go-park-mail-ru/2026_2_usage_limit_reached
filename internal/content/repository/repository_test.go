@@ -472,7 +472,10 @@ func TestRepository_GetNewPosts_AccessibleOnly(t *testing.T) {
 	repo, pool := newRepository(t)
 	pool.ExpectQuery(testutils.SQLInOrder(
 		"WITH page AS",
-		"active_stage",
+		"CASE WHEN active_stage.starts_at IS NOT NULL",
+		"THEN active_stage.subscription_type_id",
+		"ELSE pa.subscription_type_id END IS NULL",
+		"SELECT pas.starts_at, pas.subscription_type_id",
 		"ANY($4::uuid[])",
 		"ORDER BY p.published_at DESC, p.id DESC",
 	)).WithArgs(&postUserID, noTime, noID, ([]uuid.UUID)(nil), pageLimit).
@@ -490,7 +493,8 @@ func TestVisibleExprHandlesAnonymousViewer(t *testing.T) {
 	expr := visibleExpr(1, 3)
 
 	require.Contains(t, expr, "COALESCE(p.author_id = $1, false)")
-	require.Contains(t, expr, "COALESCE(COALESCE(active_stage.subscription_type_id, pa.subscription_type_id) = ANY($3::uuid[]), false)")
+	require.Contains(t, expr, activeTierExpr+" IS NULL")
+	require.Contains(t, expr, "COALESCE("+activeTierExpr+" = ANY($3::uuid[]), false)")
 }
 
 func TestRepository_ListPosts_Success(t *testing.T) {

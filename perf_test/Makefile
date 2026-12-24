@@ -28,7 +28,7 @@ ARGS = $(if $(CONFIG),--config "$(CONFIG)") \
 
 COMMANDS := tools config prepare ps stop generate test-generators test-integration start write read reset benchmark doctor compare test-benchmark
 
-.PHONY: help $(COMMANDS)
+.PHONY: help $(COMMANDS) report test-report
 
 help:
 	@printf '%s\n' \
@@ -41,11 +41,18 @@ help:
 	  'make write      Нагрузить создание постов' \
 	  'make read       Нагрузить ленту или поиск' \
 	  'make compare    Сопоставить два прогона' \
+	  'make report     Построить отчёт из RUN (опционально OUT)' \
 	  'make reset      Удалить тестовые тома (CONFIRM=ulr-perf)' \
 	  'make stop       Остановить тестовые контейнеры' \
 	  'make config     Проверить Compose' \
 	  'make ps         Показать тестовые контейнеры' \
-	  'make test-generators / test-integration / test-benchmark'
+	  'make test-generators / test-integration / test-benchmark / test-report'
 
 $(COMMANDS):
 	@$(BENCH) $@ $(ARGS)
+
+report:
+	@cd .. && go run ./perf_test/cmd/report -run "$(RUN)" -out "$(OUT)"
+
+test-report:
+	@cd .. && go test -count=1 ./perf_test/cmd/report

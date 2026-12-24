@@ -1,0 +1,150 @@
+[
+  {
+    "id": 1,
+    "title": "API: запросы/с",
+    "targets": [
+      {
+        "expr": "sum by (method,path,status) (rate(http_requests_total{service=\"content\",path=~\"/posts|/feed\"}[20s]))",
+        "legendFormat": "{{method}} {{path}} {{status}}"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "title": "API: задержка (гистограмма)",
+    "targets": [
+      {
+        "expr": "histogram_quantile(0.5, sum by (le,method,path) (rate(http_request_duration_seconds_bucket{service=\"content\",path=~\"/posts|/feed\"}[20s])))",
+        "legendFormat": "p50 {{method}} {{path}}"
+      },
+      {
+        "expr": "histogram_quantile(0.95, sum by (le,method,path) (rate(http_request_duration_seconds_bucket{service=\"content\",path=~\"/posts|/feed\"}[20s])))",
+        "legendFormat": "p95 {{method}} {{path}}"
+      },
+      {
+        "expr": "histogram_quantile(0.99, sum by (le,method,path) (rate(http_request_duration_seconds_bucket{service=\"content\",path=~\"/posts|/feed\"}[20s])))",
+        "legendFormat": "p99 {{method}} {{path}}"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "title": "CPU ВМ",
+    "targets": [
+      {
+        "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node-exporter\",mode=\"idle\"}[20s])))",
+        "legendFormat": "ВМ"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "title": "RAM ВМ",
+    "targets": [
+      {
+        "expr": "node_memory_MemTotal_bytes{job=\"node-exporter\"} - node_memory_MemAvailable_bytes{job=\"node-exporter\"}",
+        "legendFormat": "ВМ"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "title": "Утилизация диска",
+    "targets": [
+      {
+        "expr": "100 * rate(node_disk_io_time_seconds_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s])",
+        "legendFormat": "{{device}}"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "title": "Диск: IOPS",
+    "targets": [
+      {
+        "expr": "rate(node_disk_reads_completed_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s])",
+        "legendFormat": "{{device}} read"
+      },
+      {
+        "expr": "rate(node_disk_writes_completed_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s])",
+        "legendFormat": "{{device}} write"
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "title": "Диск: пропускная способность",
+    "targets": [
+      {
+        "expr": "rate(node_disk_read_bytes_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s])",
+        "legendFormat": "{{device}} read"
+      },
+      {
+        "expr": "rate(node_disk_written_bytes_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s])",
+        "legendFormat": "{{device}} write"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "title": "Диск: средняя задержка I/O",
+    "targets": [
+      {
+        "expr": "1000 * rate(node_disk_read_time_seconds_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s]) / rate(node_disk_reads_completed_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s])",
+        "legendFormat": "{{device}} read"
+      },
+      {
+        "expr": "1000 * rate(node_disk_write_time_seconds_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s]) / rate(node_disk_writes_completed_total{job=\"node-exporter\",device!~\"loop.*|ram.*\"}[20s])",
+        "legendFormat": "{{device}} write"
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "title": "PostgreSQL: соединения",
+    "targets": [
+      {
+        "expr": "sum by (state) (pg_stat_activity_count{datname=\"ulr_perf\"})",
+        "legendFormat": "{{state}}"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "title": "PostgreSQL: ожидание блокировки",
+    "targets": [
+      {
+        "expr": "sum(pg_stat_activity_count{datname=\"ulr_perf\",wait_event_type=\"Lock\"}) or vector(0)",
+        "legendFormat": "Lock"
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "title": "PostgreSQL: откаты и deadlocks/с",
+    "targets": [
+      {
+        "expr": "rate(pg_stat_database_xact_rollback{datname=\"ulr_perf\"}[20s])",
+        "legendFormat": "rollback"
+      },
+      {
+        "expr": "rate(pg_stat_database_deadlocks{datname=\"ulr_perf\"}[20s])",
+        "legendFormat": "deadlock"
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "title": "Доступность мониторинга",
+    "targets": [
+      {
+        "expr": "up{job=~\"node-exporter|postgres|identity|content|monetization|notification|prometheus\"}",
+        "legendFormat": "{{job}}"
+      },
+      {
+        "expr": "pg_up{job=\"postgres\"}",
+        "legendFormat": "PostgreSQL"
+      }
+    ]
+  }
+]

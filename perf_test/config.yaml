@@ -1,0 +1,11 @@
+data:
+  authors: 100
+  posts: 100000
+  seed: 42
+
+load:
+  mode: both
+  rate: 100
+  read_duration: 60s
+  max_workers: 256
+  settle: 15s

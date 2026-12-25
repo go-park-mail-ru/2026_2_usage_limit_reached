@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -59,7 +60,7 @@ func (r *runner) queryPrometheus(ctx context.Context, kind string, p url.Values)
 	}
 
 	if res.Status != "success" {
-		return nil, fmt.Errorf("Prometheus query failed: %s", p.Get("query"))
+		return nil, fmt.Errorf("query to Prometheus failed: %s", p.Get("query"))
 	}
 
 	return res.Data.Result, nil
@@ -72,24 +73,6 @@ func (r *runner) instant(ctx context.Context, q string) ([]metricSeries, error) 
 func valueIsOne(s metricSeries) bool { return len(s.Value) == 2 && string(s.Value[1]) == `"1"` }
 
 var monitoringJobs = []string{"identity", "content", "monetization", "notification", "node-exporter", "postgres", "prometheus"}
-
-func hasLabels(rows []metricSeries, key string, wanted []string, keep func(metricSeries) bool) bool {
-	seen := map[string]bool{}
-
-	for _, r := range rows {
-		if keep == nil || keep(r) {
-			seen[r.Metric[key]] = true
-		}
-	}
-
-	for _, v := range wanted {
-		if !seen[v] {
-			return false
-		}
-	}
-
-	return true
-}
 
 type scrapeTarget struct {
 	Labels    map[string]string `json:"labels"`
@@ -129,7 +112,7 @@ func (r *runner) waitMonitoring(ctx context.Context) error {
 			return err
 		}
 		if res.Status != "success" {
-			return fmt.Errorf("Prometheus targets request failed")
+			return fmt.Errorf("request for Prometheus targets failed")
 		}
 
 		problems := targetProblems(res.Data.Active)
@@ -602,7 +585,7 @@ func snapshotDelta(before, after snapshot) (row, error) {
 	return row{"database": db[0], "queries": active, "tables": tables, "indexes": indexes}, nil
 }
 
-func (r *runner) saveLogs(ctx context.Context, folder string, start, end float64) error {
+func (r *runner) saveLogs(ctx context.Context, folder string, start, end float64) (err error) {
 	stamp := func(v float64) string { return time.Unix(0, int64(v*1e9)).UTC().Format(time.RFC3339Nano) }
 	args := []string{"logs", "--no-color", "--timestamps", "--since", stamp(start), "--until", stamp(end)}
 
@@ -628,7 +611,7 @@ func (r *runner) saveLogs(ctx context.Context, folder string, start, end float64
 		return err
 	}
 
-	defer f.Close()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	re := regexp.MustCompile(`\b([A-Z0-9]{5})\s+(ERROR|FATAL|PANIC):`)
 	counts := map[string]int{}
 	s := bufio.NewScanner(f)

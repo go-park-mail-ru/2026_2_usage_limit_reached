@@ -158,7 +158,7 @@ func readJSON[T any](path string) (T, error) {
 	return decode[T](string(b), nil)
 }
 
-func (r *runner) get(ctx context.Context, raw string, dst any) error {
+func (r *runner) get(ctx context.Context, raw string, dst any) (err error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", raw, nil)
 	if err != nil {
 		return err
@@ -169,7 +169,7 @@ func (r *runner) get(ctx context.Context, raw string, dst any) error {
 		return err
 	}
 
-	defer res.Body.Close()
+	defer func() { err = errors.Join(err, res.Body.Close()) }()
 	if res.StatusCode != 200 {
 		return fmt.Errorf("GET %s: HTTP %d", raw, res.StatusCode)
 	}
@@ -251,8 +251,7 @@ func (r *runner) lock() (func(), error) {
 	}
 
 	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
-		return nil, fmt.Errorf("another benchmark or reset is running: %w", err)
+		return nil, errors.Join(fmt.Errorf("another benchmark or reset is running: %w", err), f.Close())
 	}
 
 	return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); _ = f.Close() }, nil

@@ -47,7 +47,7 @@ func (r *runner) resolveVegeta(ctx context.Context, name string, install bool) (
 	}
 
 	if !install {
-		return "", fmt.Errorf("Vegeta %s not found; run make -C perf_test tools (benchmark installs it automatically)", vegetaVersion)
+		return "", fmt.Errorf("required Vegeta %s not found; run make -C perf_test tools (benchmark installs it automatically)", vegetaVersion)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(local), 0700); err != nil {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,7 +32,7 @@ type session struct {
 }
 
 // Secure-cookie передаём вручную только локальному API.
-func (s *session) request(ctx context.Context, method, path string, body any) (int, []byte, error) {
+func (s *session) request(ctx context.Context, method, path string, body any) (_ int, _ []byte, err error) {
 	var data []byte
 	if body != nil {
 		var err error
@@ -60,7 +61,7 @@ func (s *session) request(ctx context.Context, method, path string, body any) (i
 		return 0, nil, err
 	}
 
-	defer res.Body.Close()
+	defer func() { err = errors.Join(err, res.Body.Close()) }()
 
 	for _, c := range res.Cookies() {
 		if c.Name != jwt.CookieName && c.Name != csrf.ContextCookieName {

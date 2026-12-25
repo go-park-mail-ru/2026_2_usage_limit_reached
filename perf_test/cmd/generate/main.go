@@ -95,7 +95,7 @@ func run(ctx context.Context, o options) error {
 }
 
 // Targets содержат токены, поэтому файл создаём атомарно с mode 0600.
-func saveTargets(path string, write func(io.Writer) error) error {
+func saveTargets(path string, write func(io.Writer) error) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
@@ -105,10 +105,14 @@ func saveTargets(path string, write func(io.Writer) error) error {
 		return err
 	}
 
-	defer os.Remove(f.Name())
-	defer f.Close()
+	defer func() {
+		if removeErr := os.Remove(f.Name()); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			err = errors.Join(err, removeErr)
+		}
+	}()
+
 	if err := write(f); err != nil {
-		return err
+		return errors.Join(err, f.Close())
 	}
 
 	if err := f.Close(); err != nil {

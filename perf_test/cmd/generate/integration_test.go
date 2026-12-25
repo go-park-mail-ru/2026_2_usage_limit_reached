@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -163,7 +164,7 @@ func testPostgreSQLIntegration(t *testing.T, attack func(*testing.T, []byte)) {
 			}
 
 			b, err := io.ReadAll(res.Body)
-			res.Body.Close()
+			err = errors.Join(err, res.Body.Close())
 			if err != nil || res.StatusCode != 200 {
 				t.Fatalf("post %d HTTP %d: %s (%v)", i, res.StatusCode, b, err)
 			}

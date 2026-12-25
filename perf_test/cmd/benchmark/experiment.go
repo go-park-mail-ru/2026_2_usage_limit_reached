@@ -217,7 +217,11 @@ func (r *runner) saveStartup(ctx context.Context, path string) {
 		return
 	}
 
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "Could not close startup log:", err)
+		}
+	}()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	_ = r.compose(ctx, nil, f, "logs", "--no-color", "--timestamps")

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -37,13 +38,13 @@ var harness = []string{
 	"internal/loadtest/vegeta.go",
 }
 
-func sha(path string) (string, error) {
+func sha(path string) (_ string, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
 
-	defer f.Close()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	h := sha256.New()
 	if _, err = io.Copy(h, f); err != nil {
 		return "", err

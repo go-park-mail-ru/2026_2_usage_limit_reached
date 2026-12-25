@@ -3,18 +3,19 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"time"
 )
 
-func targetCookie(path string) (string, error) {
+func targetCookie(path string) (_ string, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer func() { err = errors.Join(err, f.Close()) }()
 
 	var target struct {
 		Method string
@@ -61,17 +62,19 @@ func (r *runner) warmContentDependencies(ctx context.Context, targets string) er
 				var page struct {
 					Items []json.RawMessage `json:"items"`
 				}
-				err = json.NewDecoder(res.Body).Decode(&page)
-				res.Body.Close()
-				if err != nil || page.Items == nil {
-					return fmt.Errorf("Content readiness: invalid statistics response")
+				err = errors.Join(json.NewDecoder(res.Body).Decode(&page), res.Body.Close())
+				if err != nil {
+					return fmt.Errorf("invalid statistics response from Content: %w", err)
+				}
+
+				if page.Items == nil {
+					return fmt.Errorf("invalid statistics response from Content: missing items")
 				}
 				fmt.Println("Content connections ready")
 				return nil
 			}
 
-			res.Body.Close()
-			err = fmt.Errorf("Content readiness: HTTP %d", status)
+			err = errors.Join(fmt.Errorf("readiness of Content: HTTP %d", status), res.Body.Close())
 			if status != http.StatusServiceUnavailable && status != http.StatusInternalServerError {
 				return err
 			}
@@ -83,7 +86,7 @@ func (r *runner) warmContentDependencies(ctx context.Context, targets string) er
 		}
 
 		if sleep(wait, 2*time.Second) != nil {
-			return fmt.Errorf("Content connections not ready: %w", err)
+			return fmt.Errorf("connections from Content to dependencies not ready: %w", err)
 		}
 	}
 }

@@ -175,13 +175,13 @@ func (r *runner) generate(ctx context.Context, o options, target string) error {
 	)
 }
 
-func expectedTitles(path string, want int) (map[string]bool, error) {
+func expectedTitles(path string, want int) (_ map[string]bool, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 
-	defer f.Close()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	titles := map[string]bool{}
 	scan := bufio.NewScanner(f)
 	scan.Buffer(make([]byte, 64*1024), 4*1024*1024)
@@ -244,13 +244,13 @@ func nextTargets(scan *bufio.Scanner, path string, n int) (err error) {
 	return writer.Flush()
 }
 
-func (r *runner) environmentText(ctx context.Context, folder string, o options) error {
+func (r *runner) environmentText(ctx context.Context, folder string, o options) (err error) {
 	f, err := os.Create(filepath.Join(folder, "environment.txt"))
 	if err != nil {
 		return err
 	}
 
-	defer f.Close()
+	defer func() { err = errors.Join(err, f.Close()) }()
 
 	for _, cmd := range [][]string{{"uname", "-a"}, {"cat", "/proc/cpuinfo"}, {"free", "-b"}, {"git", "rev-parse", "HEAD"}, {"go", "version"}, {o.Vegeta, "-version"}, {"docker", "version"}} {
 		if err = r.exec(ctx, nil, nil, f, cmd[0], cmd[1:]...); err != nil {
@@ -384,7 +384,7 @@ func (r *runner) benchmark(ctx context.Context, o options, scenario, raw, folder
 		return results, err
 	}
 
-	defer os.RemoveAll(temp)
+	defer func() { err = errors.Join(err, os.RemoveAll(temp)) }()
 	targets := filepath.Join(temp, "all.jsonl")
 	if write {
 		if err = r.generate(ctx, o, targets); err != nil {
@@ -419,7 +419,7 @@ func (r *runner) benchmark(ctx context.Context, o options, scenario, raw, folder
 		return results, err
 	}
 
-	defer f.Close()
+	defer func() { err = errors.Join(err, f.Close()) }()
 	scan := bufio.NewScanner(f)
 	scan.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	start = loadtest.Timestamp(time.Now())

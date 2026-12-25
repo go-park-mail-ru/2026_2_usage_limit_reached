@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -306,7 +307,7 @@ func (r *runner) stop(ctx context.Context) error {
 	return r.co(ctx, "stop")
 }
 
-func (r *runner) prepare(ctx context.Context) error {
+func (r *runner) prepare(ctx context.Context) (retErr error) {
 	if err := r.co(ctx, "config", "--quiet"); err != nil {
 		return err
 	}
@@ -335,15 +336,14 @@ func (r *runner) prepare(ctx context.Context) error {
 			return err
 		}
 
-		defer os.Remove(f.Name())
+		defer func() {
+			if removeErr := os.Remove(f.Name()); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				retErr = errors.Join(retErr, removeErr)
+			}
+		}()
 		err = r.compose(ctx, nil, f, "exec", "-T", "db", "pg_dump", "-U", "perf", "-d", "ulr_perf", "--schema-only", "--no-owner", "--no-acl")
-		closeErr := f.Close()
-		if err != nil {
+		if err = errors.Join(err, f.Close()); err != nil {
 			return err
-		}
-
-		if closeErr != nil {
-			return closeErr
 		}
 
 		if err = os.Rename(f.Name(), ddl); err != nil {
@@ -515,7 +515,7 @@ func (r *runner) waitReady(ctx context.Context) error {
 	}
 	defer source.client.CloseIdleConnections()
 	if _, err = source.sample(ctx); err != nil {
-		return fmt.Errorf("Docker Stats readiness: %w", err)
+		return fmt.Errorf("waiting for Docker Stats: %w", err)
 	}
 	return nil
 }

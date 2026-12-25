@@ -60,7 +60,11 @@ func TestTargetsCountAndDistribution(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	dec := json.NewDecoder(f)
 	v, err := validator.NewValidator(validator.DefaultConfig())
 	if err != nil {

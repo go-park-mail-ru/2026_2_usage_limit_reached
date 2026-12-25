@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -106,7 +107,7 @@ func Attack(ctx context.Context, bin, targets, folder string, step Step, write b
 	}
 
 	if s.RequestCount == 0 {
-		return s, nil, fmt.Errorf("Vegeta returned no HTTP results")
+		return s, nil, fmt.Errorf("no HTTP results from Vegeta")
 	}
 
 	cmd := exec.CommandContext(ctx, bin, "report", "-type=json", cleaned)
@@ -142,7 +143,7 @@ func filterResults(decoded, cleaned string, write bool, s *Summary) (ids []strin
 		return nil, err
 	}
 
-	defer in.Close()
+	defer func() { err = errors.Join(err, in.Close()) }()
 	out, err := os.OpenFile(cleaned, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		return nil, err

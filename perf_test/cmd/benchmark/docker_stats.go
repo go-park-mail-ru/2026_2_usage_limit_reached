@@ -89,7 +89,7 @@ func (r *runner) dockerStatsSource(ctx context.Context) (*dockerStatsSource, err
 		endpoint = override
 	}
 	if !strings.HasPrefix(endpoint, "unix://") {
-		return nil, fmt.Errorf("Docker Stats requires a local Unix socket")
+		return nil, fmt.Errorf("cannot use Docker Stats without a local Unix socket")
 	}
 
 	socket := strings.TrimPrefix(endpoint, "unix://")
@@ -130,9 +130,7 @@ func (r *runner) dockerStatsSource(ctx context.Context) (*dockerStatsSource, err
 	}, nil
 }
 
-func (s *dockerStatsSource) read(ctx context.Context, service, id string) (containerSample, error) {
-	var result containerSample
-
+func (s *dockerStatsSource) read(ctx context.Context, service, id string) (result containerSample, err error) {
 	// stream=false gives both current and previous CPU stats.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker/containers/"+id+"/stats?stream=false", nil)
 	if err != nil {
@@ -143,10 +141,10 @@ func (s *dockerStatsSource) read(ctx context.Context, service, id string) (conta
 	if err != nil {
 		return result, err
 	}
-	defer res.Body.Close()
+	defer func() { err = errors.Join(err, res.Body.Close()) }()
 
 	if res.StatusCode != http.StatusOK {
-		return result, fmt.Errorf("Docker Stats HTTP %d for %s", res.StatusCode, service)
+		return result, fmt.Errorf("response from Docker Stats: HTTP %d for %s", res.StatusCode, service)
 	}
 
 	var v engineStats

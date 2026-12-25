@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"math"
@@ -190,12 +191,12 @@ func scaled(v *float64, unit metricUnit) string {
 	return strconv.FormatFloat(*v*unit.Scale, 'g', -1, 64)
 }
 
-func metricReport(src, dst string, span intervals, steps []loadtest.Summary, md *strings.Builder) error {
+func metricReport(src, dst string, span intervals, steps []loadtest.Summary, md *strings.Builder) (err error) {
 	file, err := os.Create(filepath.Join(dst, "metrics-summary.csv"))
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { err = errors.Join(err, file.Close()) }()
 	csvWriter := csv.NewWriter(file)
 	if err = csvWriter.Write([]string{"metric", "series", "unit", "before", "after", "interval", "samples", "mean", "max"}); err != nil {
 		return err

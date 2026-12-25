@@ -1,0 +1,1869 @@
+{
+  "database": {
+    "blks_hit": 1849257,
+    "blks_read": 18914,
+    "deadlocks": 0,
+    "size_bytes": {
+      "after": 208960535,
+      "before": 208960535
+    },
+    "temp_bytes": 3082272768,
+    "temp_files": 251,
+    "xact_commit": 3603,
+    "xact_rollback": 1161
+  },
+  "indexes": [
+    {
+      "idx_scan": 0,
+      "indexrelname": "schema_migrations_pkey",
+      "relname": "schema_migrations",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "user_pkey",
+      "relname": "user",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_user_username",
+      "relname": "user",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_user_email",
+      "relname": "user",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "author_pkey",
+      "relname": "author",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_author_payout_provider_payout_account_id",
+      "relname": "author",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_type_pkey",
+      "relname": "subscription_type",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_subscription_type_active_name",
+      "relname": "subscription_type",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_type_author_id_idx",
+      "relname": "subscription_type",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "billing_plan_pkey",
+      "relname": "billing_plan",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "billing_plan_subscription_type_id_idx",
+      "relname": "billing_plan",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_pkey",
+      "relname": "subscription",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_user_id_idx",
+      "relname": "subscription",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_billing_plan_id_idx",
+      "relname": "subscription",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payment_order_pkey",
+      "relname": "payment_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payment_order_payer_id_idx",
+      "relname": "payment_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "pk_provider_webhook_event",
+      "relname": "provider_webhook_event",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "refund_pkey",
+      "relname": "refund",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "refund_external_refund_id_idx",
+      "relname": "refund",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "donation_pkey",
+      "relname": "donation",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "donation_author_id_idx",
+      "relname": "donation",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_period_pkey",
+      "relname": "subscription_period",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_period_subscription_id_idx",
+      "relname": "subscription_period",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscription_period_billing_plan_id_idx",
+      "relname": "subscription_period",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_pkey",
+      "relname": "post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 4227072,
+        "before": 4227072
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_author_id_idx",
+      "relname": "post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 835584,
+        "before": 835584
+      }
+    },
+    {
+      "idx_scan": 2121,
+      "indexrelname": "post_access_pkey",
+      "relname": "post_access",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_access_subscription_type_id_idx",
+      "relname": "post_access",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_like_pkey",
+      "relname": "post_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_post_like_user_post",
+      "relname": "post_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_like_user_id_idx",
+      "relname": "post_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_pkey",
+      "relname": "comment",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_post_id_idx",
+      "relname": "comment",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_user_id_idx",
+      "relname": "comment",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_like_pkey",
+      "relname": "comment_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_comment_like_user",
+      "relname": "comment_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_like_user_id_idx",
+      "relname": "comment_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_like_post_id_user_id_idx",
+      "relname": "post_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "idx_post_popular_feed",
+      "relname": "post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8888320,
+        "before": 8888320
+      }
+    },
+    {
+      "idx_scan": 2,
+      "indexrelname": "idx_payment_order_expires_at_active",
+      "relname": "payment_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "idx_donation_feed",
+      "relname": "donation",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_payment_order_payer_request_key",
+      "relname": "payment_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 2121,
+      "indexrelname": "pk_post_access_stage",
+      "relname": "post_access_stage",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_access_stage_subscription_type_id_idx",
+      "relname": "post_access_stage",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_billing_plan_active_terms",
+      "relname": "billing_plan",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "author_category_idx",
+      "relname": "author",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_search_text_trgm_idx",
+      "relname": "post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 39428096,
+        "before": 39428096
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_title_trgm_idx",
+      "relname": "post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 19243008,
+        "before": 19243008
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "user_username_trgm_idx",
+      "relname": "user",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 40960,
+        "before": 40960
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "user_nickname_trgm_idx",
+      "relname": "user",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 98304,
+        "before": 98304
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "user_nickname_order_idx",
+      "relname": "user",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "media_pkey",
+      "relname": "media",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_media_key",
+      "relname": "media",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "media_author_id_idx",
+      "relname": "media",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_block_pkey",
+      "relname": "post_block",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_post_block_position",
+      "relname": "post_block",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_block_media_id_idx",
+      "relname": "post_block",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_cover_media_id_idx",
+      "relname": "post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 1212416,
+        "before": 1212416
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comments_pkey",
+      "relname": "comments",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comments_id_post_unique",
+      "relname": "comments",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comments_roots_cursor_idx",
+      "relname": "comments",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comments_replies_cursor_idx",
+      "relname": "comments",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_likes_pkey",
+      "relname": "comment_likes",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_likes_user_id_idx",
+      "relname": "comment_likes",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comments_roots_popular_idx",
+      "relname": "comments",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comments_replies_popular_idx",
+      "relname": "comments",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 2121,
+      "indexrelname": "comments_live_post_idx",
+      "relname": "comments",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_payment_order_id_charged_amount",
+      "relname": "payment_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_payment_order_provider_payment_id",
+      "relname": "payment_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_refund_payment_order",
+      "relname": "refund",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payment_method_pkey",
+      "relname": "payment_method",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "uk_payment_method_provider_id",
+      "relname": "payment_method",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payment_method_user_provider_idx",
+      "relname": "payment_method",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 73,
+      "indexrelname": "monetization_event_outbox_pending_idx",
+      "relname": "monetization_event_outbox",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_event_pkey",
+      "relname": "notification_event",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 4390912,
+        "before": 4390912
+      }
+    },
+    {
+      "idx_scan": 2,
+      "indexrelname": "payment_order_reconcile_after_idx",
+      "relname": "payment_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 2,
+      "indexrelname": "refund_reconcile_after_idx",
+      "relname": "refund",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payout_order_pkey",
+      "relname": "payout_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payout_order_author_id_request_key_key",
+      "relname": "payout_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payout_order_provider_gateway_id_provider_payout_id_key",
+      "relname": "payout_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 2,
+      "indexrelname": "payout_order_reconcile_idx",
+      "relname": "payout_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "payout_order_author_idx",
+      "relname": "payout_order",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "author_balance_entry_pkey",
+      "relname": "author_balance_entry",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "author_balance_entry_payment_order_id_kind_key",
+      "relname": "author_balance_entry",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "author_balance_entry_author_idx",
+      "relname": "author_balance_entry",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "pk_post_view",
+      "relname": "post_view",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "author_post_pkey",
+      "relname": "author_post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 4227072,
+        "before": 4227072
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "idx_author_post_author_id_post_id",
+      "relname": "author_post",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 6291456,
+        "before": 6291456
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscriber_profile_pkey",
+      "relname": "subscriber_profile",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscriber_profile_username_trgm_idx",
+      "relname": "subscriber_profile",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscriber_profile_nickname_trgm_idx",
+      "relname": "subscriber_profile",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "content_event_outbox_pkey",
+      "relname": "content_event_outbox",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 4407296,
+        "before": 4407296
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "monetization_event_outbox_pkey",
+      "relname": "monetization_event_outbox",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 13,
+      "indexrelname": "content_event_outbox_pending_idx",
+      "relname": "content_event_outbox",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_event_event_id_type_occurred_at_key",
+      "relname": "notification_event",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 7987200,
+        "before": 7987200
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_settings_pkey",
+      "relname": "notification_settings",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_pkey",
+      "relname": "notification",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_recipient_id_event_id_key",
+      "relname": "notification",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_recipient_created_idx",
+      "relname": "notification",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_recipient_unread_idx",
+      "relname": "notification",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_like_notification_fact_pkey",
+      "relname": "post_like_notification_fact",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "subscriber_notification_fact_pkey",
+      "relname": "subscriber_notification_fact",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_like_notification_fact_pkey",
+      "relname": "comment_like_notification_fact",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_likes_id_key",
+      "relname": "comment_likes",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_like_page_idx",
+      "relname": "post_like",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "comment_likes_page_idx",
+      "relname": "comment_likes",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_open_post_likes_idx",
+      "relname": "notification",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_open_comment_likes_idx",
+      "relname": "notification",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_like_contribution_pkey",
+      "relname": "notification_like_contribution",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "notification_like_contribution_group_idx",
+      "relname": "notification_like_contribution",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexrelname": "post_publication_audience_pkey",
+      "relname": "post_publication_audience",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 71,
+      "indexrelname": "notification_event_pending_audience_idx",
+      "relname": "notification_event",
+      "schemaname": "public",
+      "size_bytes": {
+        "after": 16384,
+        "before": 16384
+      }
+    }
+  ],
+  "queries": [
+    {
+      "calls": 101,
+      "mean_exec_time_ms": 1764.937386168316,
+      "query": "WITH page AS (\n\t\t\tSELECT p.id, p.author_id, p.title, p.body, p.published_at, p.likes_count, p.cover_media_id,\n\t\t\t\tNOT (COALESCE(p.author_id = $1, $6) OR COALESCE(active_stage.subscription_type_id, pa.subscription_type_id) IS NULL OR COALESCE(COALESCE(active_stage.subscription_type_id, pa.subscription_type_id) = ANY($4::uuid[]), $7)) AS locked\n\t\t\tFROM post p\n\t\t\tLEFT JOIN post_access pa ON pa.post_id = p.id\n\t\t\tLEFT JOIN LATERAL (\n\t\t\t\tSELECT pas.subscription_type_id\n\t\t\t\tFROM post_access_stage pas\n\t\t\t\tWHERE pas.post_id = p.id AND pas.starts_at \u003c= now()\n\t\t\t\tORDER BY pas.starts_at DESC\n\t\t\t\tLIMIT $8\n\t\t\t) active_stage ON $9\n\t\t\tWHERE p.status = $10\n\t\t\t\tAND (p.publication_ends_at IS NULL OR p.publication_ends_at \u003e statement_timestamp())\n\t\t\t\tAND ($2::timestamptz IS NULL OR (p.published_at, p.id) \u003c ($2::timestamptz, $3::uuid))\n\t\t\t\t\n\t\t\tORDER BY p.published_at DESC, p.id DESC\n\t\t\tLIMIT $5\n\t\t)\n\t\tSELECT\n\t\t\tp.id, p.author_id, p.title,\n\t\t\tCASE WHEN p.locked THEN $11 ELSE p.body END AS body_preview,\n\t\t\tp.published_at, p.likes_count, p.locked,\n\t\t\tEXISTS (SELECT $12 FROM post_like pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,\n\t\t\tp.cover_media_id,\n\t\t\t(SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.deleted_at IS NULL) AS comments_count\n\t\tFROM page p\n\t\tORDER BY p.published_at DESC, p.id DESC",
+      "queryid": "-4182226956031886986",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 625529,
+      "shared_blks_read": 18900,
+      "shared_blks_written": 0,
+      "temp_blks_read": 111389,
+      "temp_blks_written": 361418,
+      "toplevel": true,
+      "total_exec_time": 178258.6760029999,
+      "userid": "10"
+    },
+    {
+      "calls": 2,
+      "mean_exec_time_ms": 1439.7469550000014,
+      "query": "WITH expired_posts AS MATERIALIZED (\n\t\t\tSELECT id\n\t\t\tFROM post\n\t\t\tWHERE status = $2\n\t\t\t  AND publication_ends_at IS NOT NULL\n\t\t\t  AND publication_ends_at \u003c= statement_timestamp()\n\t\t\tORDER BY publication_ends_at, id\n\t\t\tLIMIT $1\n\t\t\tFOR UPDATE SKIP LOCKED\n\t\t)\n\t\tUPDATE post AS p\n\t\tSET status = $3,\n\t\t    updated_at = statement_timestamp()\n\t\tFROM expired_posts AS ep\n\t\tWHERE p.id = ep.id\n\t\t  AND p.status = $4",
+      "queryid": "4611742297719209045",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 12398,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 2879.493910000003,
+      "userid": "10"
+    },
+    {
+      "calls": 58,
+      "mean_exec_time_ms": 0.6434516034482758,
+      "query": "SELECT id, username, nickname, email, password_hash, avatar_key, status, created_at, updated_at,\n\t\t\t(SELECT a.created_at FROM author a WHERE a.id = \"user\".id) AS author_created_at\n\t\tFROM \"user\"\n\t\tWHERE id = ANY($1)",
+      "queryid": "-3491576111485498269",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 2610,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 37.320192999999996,
+      "userid": "10"
+    },
+    {
+      "calls": 72,
+      "mean_exec_time_ms": 0.042775430555554154,
+      "query": "SELECT event_id, audience_cleanup_failure_count FROM notification_event\n\t\tWHERE audience_cleanup_pending AND audience_cleanup_retry_at \u003c= now()\n\t\tORDER BY audience_cleanup_retry_at, event_id\n\t\tLIMIT $1",
+      "queryid": "-47150811811806037",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 72,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 3.079830999999899,
+      "userid": "10"
+    },
+    {
+      "calls": 72,
+      "mean_exec_time_ms": 0.04262002777777399,
+      "query": "SELECT event_id, type, occurred_at, payload, attempt_count\n\t\tFROM \"monetization_event_outbox\"\n\t\tWHERE published_at IS NULL AND failed_at IS NULL AND next_attempt_at \u003c= now()\n\t\tORDER BY next_attempt_at, event_id\n\t\tLIMIT $1",
+      "queryid": "5912389648413788035",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 72,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 3.068641999999727,
+      "userid": "10"
+    },
+    {
+      "calls": 11,
+      "mean_exec_time_ms": 0.16190136363636817,
+      "query": "SELECT event_id, type, occurred_at, payload, attempt_count\n\t\tFROM \"content_event_outbox\"\n\t\tWHERE published_at IS NULL AND failed_at IS NULL AND next_attempt_at \u003c= now()\n\t\tORDER BY next_attempt_at, event_id\n\t\tLIMIT $1",
+      "queryid": "-4826947448184981455",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 11,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 1.78091500000005,
+      "userid": "10"
+    },
+    {
+      "calls": 2,
+      "mean_exec_time_ms": 0.03391049999999973,
+      "query": "SELECT po.id, po.purpose\n\t\t\tFROM payment_order po\n\t\t\tWHERE po.status = $2\n\t\t\t\tAND po.expires_at \u003c= now()\n\t\t\t\tAND po.provider_status \u003c\u003e $3\n\t\t\tORDER BY po.expires_at, po.id\n\t\t\tLIMIT $1\n\t\t\tFOR UPDATE OF po SKIP LOCKED",
+      "queryid": "3604211773233453474",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 2,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.06782099999999947,
+      "userid": "10"
+    },
+    {
+      "calls": 2,
+      "mean_exec_time_ms": 0.03260949999999996,
+      "query": "WITH candidates AS (\n            SELECT po.id\n            FROM payment_order po\n            WHERE po.reconcile_after \u003c= now()\n                AND (\n                    (\n                        po.status = $2 AND po.provider_status \u003c\u003e $3\n                        AND po.updated_at \u003c now() - interval $4\n                    )\n                    OR (\n                        po.status = $5 AND po.purpose = $6\n                        AND EXISTS (\n                            SELECT $7 FROM subscription_period sp\n                            WHERE sp.payment_order_id = po.id AND sp.activation_processed_at IS NULL\n                        )\n                        AND NOT EXISTS (SELECT $8 FROM refund WHERE payment_order_id = po.id)\n                    )\n                )\n            ORDER BY po.reconcile_after, po.id\n            LIMIT $1\n            FOR UPDATE OF po SKIP LOCKED\n        )\n        UPDATE payment_order po\n        SET reconcile_after = now() + interval $9\n        FROM candidates c\n        WHERE po.id = c.id\n        RETURNING po.id, po.provider, COALESCE(po.provider_payment_id, $10)",
+      "queryid": "4839160844806929681",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 2,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.06521899999999992,
+      "userid": "10"
+    },
+    {
+      "calls": 2,
+      "mean_exec_time_ms": 0.031015500000000085,
+      "query": "WITH candidates AS (\n\t\t\t\tSELECT p.id\n\t\t\t\tFROM payout_order p\n\t\t\t\tWHERE p.gateway_id = $1 AND p.status IN ($3, $4) AND p.reconcile_after \u003c= now()\n\t\t\t\tORDER BY p.reconcile_after, p.id\n\t\t\t\tLIMIT $2\n\t\t\t\tFOR UPDATE OF p SKIP LOCKED\n\t\t\t), claimed AS (\n\t\t\t\tUPDATE payout_order p\n\t\t\t\tSET reconcile_after = now() + interval $5\n\t\t\t\tFROM candidates c\n\t\t\t\tWHERE p.id = c.id\n\t\t\t\tRETURNING p.*\n\t\t\t)\n\t\t\tSELECT\n\t\t\t\n\tp.id, p.request_key, p.author_id, p.gateway_id, p.payout_token, p.amount_minor, p.currency,\n\tp.status, p.provider_status, p.provider_payout_id, p.processing_started_at, p.completed_at, p.failure_reason,\n\tp.created_at\n\n\t\t\tFROM claimed p",
+      "queryid": "8623485342124868201",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 4,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.06203100000000017,
+      "userid": "10"
+    },
+    {
+      "calls": 2,
+      "mean_exec_time_ms": 0.024453500000000794,
+      "query": "SELECT po.id, s.id, st.author_id\n\t\tFROM payment_order po\n\t\tJOIN subscription_period sp ON sp.payment_order_id = po.id\n\t\tJOIN subscription s ON s.id = sp.subscription_id\n\t\tJOIN billing_plan bp ON bp.id = sp.billing_plan_id\n\t\tJOIN subscription_type st ON st.id = bp.subscription_type_id\n\t\tWHERE po.origin = $3 AND po.provider = $1 AND po.status = $4\n\t\t\tAND po.request_key LIKE $5\n\t\t\tAND sp.activation_processed_at IS NULL\n\t\t\tAND NOT EXISTS (SELECT $6 FROM refund WHERE payment_order_id = po.id)\n\t\tORDER BY po.created_at, po.id\n\t\tLIMIT $2",
+      "queryid": "6168742984140427014",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.04890700000000159,
+      "userid": "10"
+    },
+    {
+      "calls": 2,
+      "mean_exec_time_ms": 0.024288499999999935,
+      "query": "WITH candidates AS (\n\t\t\tSELECT r.id FROM refund r\n\t\t\tJOIN payment_order po ON po.id = r.payment_order_id\n\t\t\tWHERE r.status IN ($3, $4) AND r.reconcile_after \u003c= now()\n\t\t\t\tAND po.provider = $1 AND po.provider_status = $5\n\t\t\tORDER BY r.reconcile_after, r.id\n\t\t\tLIMIT $2 \n\t\t\tFOR UPDATE OF r SKIP LOCKED\n\t\t), claimed AS (\n\t\t\tUPDATE refund r\n\t\t\tSET status = $6, processing_started_at = COALESCE(r.processing_started_at, now()),\n\t\t\t\treconcile_after = now() + interval $7\n\t\t\tFROM candidates c \n\t\t\tWHERE r.id = c.id\n\t\t\tRETURNING r.*\n\t\t)\n\t\tSELECT r.id, r.payment_order_id, po.provider, po.provider_payment_id, r.external_refund_id,\n\t\t\t\tr.amount_minor, po.charged_currency, r.reason, r.status, r.provider_status, r.processing_started_at\n\t\tFROM claimed r \n\t\tJOIN payment_order po ON po.id = r.payment_order_id",
+      "queryid": "-2927133557780073271",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 2,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.04857699999999987,
+      "userid": "10"
+    },
+    {
+      "calls": 6,
+      "mean_exec_time_ms": 0.007502833333243568,
+      "query": "begin isolation level read committed",
+      "queryid": "-3522561194240678862",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.045016999999461405,
+      "userid": "10"
+    },
+    {
+      "calls": 2,
+      "mean_exec_time_ms": 0.014625499999999736,
+      "query": "SELECT s.id, previous.payment_order_id, previous.period_end\n\t\tFROM subscription s\n\t\tJOIN LATERAL (\n\t\t\tSELECT spe.payment_order_id, spe.period_end\n\t\t\tFROM subscription_period_with_end spe\n\t\t\tJOIN payment_order po ON po.id = spe.payment_order_id\n\t\t\tWHERE spe.subscription_id = s.id AND spe.revoked_at IS NULL AND po.status = $4\n\t\t\tORDER BY spe.period_start DESC, spe.payment_order_id DESC\n\t\t\tLIMIT $5\n\t\t) previous ON previous.period_end \u003c= now()\n\t\tWHERE s.status = $6 AND s.cancellation_requested_at IS NULL\n\t\t\tAND s.payment_method_id IS NOT NULL\n\t\t\t\tAND EXISTS (\n\t\t\t\t\tSELECT $7 FROM billing_plan bp\n\t\t\t\t\tJOIN subscription_type st ON st.id = bp.subscription_type_id\n\t\t\t\t\tWHERE bp.id = s.billing_plan_id AND st.retired_at IS NULL\n\t\t\t\t)\n\t\t\tAND ($1::timestamptz IS NULL OR (previous.period_end, s.id) \u003e ($1, $2::uuid))\n\t\tORDER BY previous.period_end, s.id\n\t\tLIMIT $3\n\t\tFOR UPDATE OF s SKIP LOCKED",
+      "queryid": "-876228083684191456",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.029250999999999472,
+      "userid": "10"
+    },
+    {
+      "calls": 6,
+      "mean_exec_time_ms": 0.000981833333355553,
+      "query": "commit",
+      "queryid": "2064869707185898531",
+      "shared_blks_dirtied": 0,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "shared_blks_written": 0,
+      "temp_blks_read": 0,
+      "temp_blks_written": 0,
+      "toplevel": true,
+      "total_exec_time": 0.005891000000133317,
+      "userid": "10"
+    }
+  ],
+  "tables": [
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 8192,
+        "before": 8192
+      },
+      "relname": "post_like_notification_fact",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 73,
+      "indexes_bytes": {
+        "after": 16384,
+        "before": 16384
+      },
+      "relname": "monetization_event_outbox",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 49152,
+        "before": 49152
+      },
+      "relname": "author",
+      "schemaname": "public",
+      "seq_scan": 1218,
+      "table_bytes": {
+        "after": 49152,
+        "before": 49152
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 10518528,
+        "before": 10518528
+      },
+      "relname": "author_post",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 6086656,
+        "before": 6086656
+      }
+    },
+    {
+      "idx_scan": 2121,
+      "indexes_bytes": {
+        "after": 57344,
+        "before": 57344
+      },
+      "relname": "comments",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 49152,
+        "before": 49152
+      },
+      "relname": "notification",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 73891840,
+        "before": 73891840
+      },
+      "relname": "post",
+      "schemaname": "public",
+      "seq_scan": 763,
+      "table_bytes": {
+        "after": 50782208,
+        "before": 50782208
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "billing_plan",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 8192,
+        "before": 8192
+      },
+      "relname": "post_view",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 8192,
+        "before": 8192
+      },
+      "relname": "provider_webhook_event",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 8192,
+        "before": 8192
+      },
+      "relname": "post_publication_audience",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "post_block",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 253952,
+        "before": 253952
+      },
+      "relname": "user",
+      "schemaname": "public",
+      "seq_scan": 58,
+      "table_bytes": {
+        "after": 57344,
+        "before": 57344
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "author_balance_entry",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "subscription_type",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 32768,
+        "before": 32768
+      },
+      "relname": "comment_likes",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 2121,
+      "indexes_bytes": {
+        "after": 16384,
+        "before": 16384
+      },
+      "relname": "post_access",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 13,
+      "indexes_bytes": {
+        "after": 4423680,
+        "before": 4423680
+      },
+      "relname": "content_event_outbox",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 25214976,
+        "before": 25214976
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 8192,
+        "before": 8192
+      },
+      "relname": "comment_like_notification_fact",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 2,
+      "indexes_bytes": {
+        "after": 32768,
+        "before": 32768
+      },
+      "relname": "refund",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 16384,
+        "before": 16384
+      },
+      "relname": "schema_migrations",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 2121,
+      "indexes_bytes": {
+        "after": 16384,
+        "before": 16384
+      },
+      "relname": "post_access_stage",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "subscription",
+      "schemaname": "public",
+      "seq_scan": 2,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "subscription_period",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 8192,
+        "before": 8192
+      },
+      "relname": "subscriber_notification_fact",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 71,
+      "indexes_bytes": {
+        "after": 12394496,
+        "before": 12394496
+      },
+      "relname": "notification_event",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 15065088,
+        "before": 15065088
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "media",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 40960,
+        "before": 40960
+      },
+      "relname": "subscriber_profile",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "comment",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 8192,
+        "before": 8192
+      },
+      "relname": "notification_settings",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "comment_like",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "payment_method",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 40960,
+        "before": 40960
+      },
+      "relname": "post_like",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 0,
+        "before": 0
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 24576,
+        "before": 24576
+      },
+      "relname": "donation",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 0,
+      "indexes_bytes": {
+        "after": 16384,
+        "before": 16384
+      },
+      "relname": "notification_like_contribution",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 4,
+      "indexes_bytes": {
+        "after": 57344,
+        "before": 57344
+      },
+      "relname": "payment_order",
+      "schemaname": "public",
+      "seq_scan": 2,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    },
+    {
+      "idx_scan": 2,
+      "indexes_bytes": {
+        "after": 40960,
+        "before": 40960
+      },
+      "relname": "payout_order",
+      "schemaname": "public",
+      "seq_scan": 0,
+      "table_bytes": {
+        "after": 8192,
+        "before": 8192
+      }
+    }
+  ]
+}

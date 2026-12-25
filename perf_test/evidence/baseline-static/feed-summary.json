@@ -1,0 +1,24 @@
+{
+  "requested_rps": 20,
+  "planned": 60,
+  "unit": "seconds",
+  "request_count": 1200,
+  "successful": 58,
+  "error_fraction": 0.9516666666666667,
+  "status_codes": {
+    "0": 1142,
+    "200": 58
+  },
+  "errors": {
+    "Get \"http://127.0.0.1:18082/feed?limit=20\u0026sort=new\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)": 1142
+  },
+  "eof_results": 0,
+  "elapsed_seconds": 70.010467728,
+  "actual_rps": 17.140294000922264,
+  "successful_rps": 0.8284475433779094,
+  "p50_ms": 10000.721499,
+  "p95_ms": 10001.449036,
+  "p99_ms": 10001.917522,
+  "started": 1798158228.5267248,
+  "ended": 1798158298.5371919
+}
